@@ -1,0 +1,63 @@
+# Local development only. Copy .env.example -> .env and change passwords.
+# Nakama = identity/social/matchmaking control plane. It is NOT the world simulator
+# (UE dedicated servers + world-coordinator own simulation; see Documentation/NETWORKING.md).
+name: livingfrontier
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-livingfrontier}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-nakama}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./Backend/migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-livingfrontier} -d ${POSTGRES_DB:-nakama}"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    ports:
+      - "127.0.0.1:5432:5432"
+
+  nakama:
+    image: heroiclabs/nakama:3.24.0
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NAKAMA_DATABASE_ADDRESS: postgres://${POSTGRES_USER:-livingfrontier}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-nakama}?sslmode=disable
+      NAKAMA_SERVER_KEY: ${NAKAMA_SERVER_KEY:-defaultkey}
+      NAKAMA_CONSOLE_USERNAME: ${NAKAMA_CONSOLE_USERNAME:-admin}
+      NAKAMA_CONSOLE_PASSWORD: ${NAKAMA_CONSOLE_PASSWORD:-change-me-dev-only}
+    entrypoint: ["/bin/sh", "-ec", "/nakama/nakama migrate up --database.address \"$${NAKAMA_DATABASE_ADDRESS}\" && exec /nakama/nakama --name livingfrontier --database.address \"$${NAKAMA_DATABASE_ADDRESS}\" --console.username \"$${NAKAMA_CONSOLE_USERNAME}\" --console.password \"$${NAKAMA_CONSOLE_PASSWORD}\""]
+    volumes:
+      - ./Backend/nakama:/nakama/data/modules:ro
+    ports:
+      - "127.0.0.1:7349:7349"   # game client API
+      - "127.0.0.1:7350:7350"   # realtime
+      - "127.0.0.1:7351:7351"   # console
+    healthcheck:
+      # image has no wget/curl; bash is present — TCP probe the realtime port
+      test: ["CMD-SHELL", "timeout 2 bash -c '</dev/tcp/127.0.0.1/7350'"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  # Optional cache — enable with: docker compose --profile cache up -d
+  redis:
+    image: redis:7-alpine
+    profiles: ["cache"]
+    restart: unless-stopped
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:-change-me-dev-only}", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    ports:
+      - "127.0.0.1:6379:6379"
+
+volumes:
+  postgres_data:
+  redis_data:

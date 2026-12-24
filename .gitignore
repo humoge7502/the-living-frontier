@@ -1,0 +1,41 @@
+# OS / editor noise
+Thumbs.db
+Desktop.ini
+.vs/
+.vscode/
+
+# Unreal generated (never commit)
+Game/DerivedDataCache/
+Game/Intermediate/
+Game/Saved/
+Game/Binaries/
+Game/.vs/
+*.sln
+*.vcxproj*
+*.opensdf
+*.sdf
+*.suo
+*.user
+*.log
+
+# Secrets — required, never committed
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Backend / tooling
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+dist/
+build/
+coverage/
+playwright-report/
+artifacts/
+
+# Blender temp
+*.blend1
+*.blend2
