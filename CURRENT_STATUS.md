@@ -22,6 +22,9 @@ Unreal Engine 5.7.4 at `C:\Users\shubh\Epic Games\UE_5.7` · Git+LFS · Docker �
   (patrol/chase/lunge-knockback) with species materials; `ALFWorkbench` crafts the Survey Scanner
   (3x FerriteShard → 650cm interact range, spends via RemoveResource); `ALFDayCycle` sun-sweep + fog drift.
   Verified: build exit 0; headless run logs all creature spawns + `LFDayCycle active (sun=yes fog=yes)`, stable 75s.
+- **HUD (2026-12-25)**: `ALFLandingHUD` + all-C++ UMG widget — Ferrite count, Scanner state, context interact
+  prompt (shared `TraceInteractTarget()`), controls reminder. Build exit 0; headless run: world up for play
+  (first run slow due to Slate font-atlas generation, then cached).
 - **Unreal project compiles**: `LivingFrontier.uproject` (UE 5.7.4) + 8 modules (LFCore…LFUI) + Game/Editor Target.cs.
   Build (UBT, Win64 Development): **Result: Succeeded, exit 0** (2026-12-25). Headless editor smoke
   (`UnrealEditor-Cmd -run=CompileAllBlueprints -nullrhi`): **exit 0, 0 errors/warnings**.
@@ -54,7 +57,7 @@ Infrastructure cost so far: **$0** (local only).
 ## Next five tasks
 1. Owner interactive PIE pass (feel/possession check) + first perf baseline on this laptop.
 2. Real art replacing blockout primitives (Blender character/creature/environment pipeline + LOD/material QA).
-3. HUD (UMG): inventory counts, interact prompt, scanner state; Enhanced Input migration.
+3. Enhanced Input migration (legacy bindings work today; HUD shipped 2026-12-25).
 4. Weather beyond day-cycle-lite (storms/precipitation) + spatial ambience audio (MetaSounds).
 5. Phase 2: Nakama auth + dedicated server (2–10 players, authoritative movement/inventory/crafting).
 

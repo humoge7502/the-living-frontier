@@ -105,11 +105,11 @@ void ALivingFrontierCharacter::EndSprint()
 	GetCharacterMovement()->MaxWalkSpeed = WalkSpeed;
 }
 
-void ALivingFrontierCharacter::Interact()
+AActor* ALivingFrontierCharacter::TraceInteractTarget() const
 {
-	if (!FollowCamera)
+	if (!FollowCamera || !GetWorld())
 	{
-		return;
+		return nullptr;
 	}
 
 	const FVector Start = FollowCamera->GetComponentLocation();
@@ -117,16 +117,19 @@ void ALivingFrontierCharacter::Interact()
 
 	FHitResult Hit;
 	const FCollisionQueryParams Params(FName(TEXT("InteractTrace")), false, this);
-	if (GetWorld() && GetWorld()->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility, Params))
+	return GetWorld()->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility, Params) ? Hit.GetActor() : nullptr;
+}
+
+void ALivingFrontierCharacter::Interact()
+{
+	AActor* Target = TraceInteractTarget();
+	if (ALFResourceNode* Node = Cast<ALFResourceNode>(Target))
 	{
-		if (ALFResourceNode* Node = Cast<ALFResourceNode>(Hit.GetActor()))
-		{
-			Node->Harvest(this);
-		}
-		else if (ALFWorkbench* Bench = Cast<ALFWorkbench>(Hit.GetActor()))
-		{
-			Bench->TryCraftScanner(this);
-		}
+		Node->Harvest(this);
+	}
+	else if (ALFWorkbench* Bench = Cast<ALFWorkbench>(Target))
+	{
+		Bench->TryCraftScanner(this);
 	}
 }
 

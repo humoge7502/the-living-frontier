@@ -41,6 +41,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "LF|Inventory")
 	void GrantScanner();
 
+	/** Shared camera trace used by Interact() and the HUD prompt. Null when nothing in range. */
+	UFUNCTION(BlueprintCallable, Category = "LF|Interact")
+	AActor* TraceInteractTarget() const;
+
 protected:
 	void MoveForward(float Value);
 	void MoveRight(float Value);

@@ -1,0 +1,28 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Blueprint/UserWidget.h"
+#include "LFGameHUDWidget.generated.h"
+
+class UTextBlock;
+
+/** Phase 1 HUD (all-C++ UMG): ferrite count, scanner state, interact prompt, controls reminder. */
+UCLASS()
+class LFGAMEPLAY_API ULFGameHUDWidget : public UUserWidget
+{
+	GENERATED_BODY()
+
+public:
+	virtual void NativeConstruct() override;
+	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
+
+private:
+	UPROPERTY()
+	TObjectPtr<UTextBlock> FerriteText;
+
+	UPROPERTY()
+	TObjectPtr<UTextBlock> ScannerText;
+
+	UPROPERTY()
+	TObjectPtr<UTextBlock> PromptText;
+};

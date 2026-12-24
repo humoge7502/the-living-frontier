@@ -30,3 +30,7 @@
 - LFWorkbench: 3x FerriteShard → Survey Scanner (interact range 350→650cm); character RemoveResource/HasScanner.
 - LFDayCycle: sun pitch sweep + warm tint + fog density drift; M_Grazer/M_Predator materials generated.
 - Verified: build exit 0; headless run logs 4 grazer + 1 predator spawns, day cycle active, stable 75s.
+
+## HUD — 2026-12-25
+- ALFLandingHUD + ULFGameHUDWidget (all-C++ UMG): Ferrite count, Scanner state, interact prompt via shared trace, controls help.
+- Verified: build exit 0; headless -game run reached "Bringing World up for play" (slow first init = Slate font atlas generation).

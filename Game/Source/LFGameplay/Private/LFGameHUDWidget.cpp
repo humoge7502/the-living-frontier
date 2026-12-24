@@ -1,0 +1,99 @@
+#include "LFGameHUDWidget.h"
+
+#include "Blueprint/WidgetTree.h"
+#include "Components/CanvasPanel.h"
+#include "Components/CanvasPanelSlot.h"
+#include "Components/TextBlock.h"
+#include "Components/VerticalBox.h"
+#include "LFResourceNode.h"
+#include "LFWorkbench.h"
+#include "LivingFrontierCharacter.h"
+
+namespace
+{
+	UTextBlock* MakeLabel(UWidgetTree* Tree, UVerticalBox* Parent, const FString& InitialText)
+	{
+		UTextBlock* Text = Tree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
+		Text->SetText(FText::FromString(InitialText));
+		FSlateFontInfo Font = Text->GetFont();
+		Font.Size = 22;
+		Text->SetFont(Font);
+		Text->SetColorAndOpacity(FSlateColor(FLinearColor::White));
+		Text->SetShadowOffset(FVector2D(1.5f, 1.5f));
+		Parent->AddChild(Text);
+		return Text;
+	}
+}
+
+void ULFGameHUDWidget::NativeConstruct()
+{
+	Super::NativeConstruct();
+
+	UCanvasPanel* Root = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("RootCanvas"));
+	WidgetTree->RootWidget = Root;
+
+	UVerticalBox* Stats = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("StatsBox"));
+	if (UCanvasPanelSlot* StatsSlot = Cast<UCanvasPanelSlot>(Root->AddChild(Stats)))
+	{
+		StatsSlot->SetAnchors(FAnchors(0.f, 0.f));
+		StatsSlot->SetOffsets(FMargin(24.f, 20.f, 0.f, 0.f));
+		StatsSlot->SetAutoSize(true);
+	}
+
+	FerriteText = MakeLabel(WidgetTree, Stats, TEXT("Ferrite Shard: 0"));
+	ScannerText = MakeLabel(WidgetTree, Stats, TEXT("Survey Scanner: not crafted"));
+
+	UTextBlock* Controls = MakeLabel(WidgetTree, Stats, TEXT("WASD move | Mouse look | Shift sprint | Space jump | E interact"));
+	Controls->SetColorAndOpacity(FSlateColor(FLinearColor(0.75f, 0.8f, 0.85f)));
+
+	PromptText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("PromptText"));
+	{
+		FSlateFontInfo Font = PromptText->GetFont();
+		Font.Size = 26;
+		PromptText->SetFont(Font);
+	}
+	PromptText->SetColorAndOpacity(FSlateColor(FLinearColor::Yellow));
+	PromptText->SetShadowOffset(FVector2D(2.f, 2.f));
+	PromptText->SetVisibility(ESlateVisibility::Hidden);
+	if (UCanvasPanelSlot* PromptSlot = Cast<UCanvasPanelSlot>(Root->AddChild(PromptText)))
+	{
+		PromptSlot->SetAnchors(FAnchors(0.5f, 1.f, 0.5f, 1.f));
+		PromptSlot->SetAlignment(FVector2D(0.5f, 1.f));
+		PromptSlot->SetOffsets(FMargin(-250.f, -110.f, 250.f, -70.f));
+		PromptSlot->SetAutoSize(false);
+	}
+}
+
+void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
+{
+	Super::NativeTick(MyGeometry, InDeltaTime);
+
+	ALivingFrontierCharacter* Character = Cast<ALivingFrontierCharacter>(GetOwningPlayerPawn());
+	if (!Character)
+	{
+		return;
+	}
+
+	FerriteText->SetText(FText::FromString(
+		FString::Printf(TEXT("Ferrite Shard: %d"), Character->GetResourceCount(TEXT("FerriteShard")))));
+	ScannerText->SetText(FText::FromString(Character->HasScanner()
+		? TEXT("Survey Scanner: ONLINE (extended interact range)")
+		: TEXT("Survey Scanner: not crafted — Workbench needs 3x Ferrite")));
+
+	AActor* Target = Character->TraceInteractTarget();
+	FString Prompt;
+	if (Cast<ALFResourceNode>(Target))
+	{
+		Prompt = TEXT("[E] Harvest Ferrite");
+	}
+	else if (Cast<ALFWorkbench>(Target))
+	{
+		Prompt = Character->HasScanner() ? TEXT("Survey Scanner already crafted") : TEXT("[E] Craft Survey Scanner (3x Ferrite)");
+	}
+
+	PromptText->SetVisibility(Prompt.IsEmpty() ? ESlateVisibility::Hidden : ESlateVisibility::HitTestInvisible);
+	if (!Prompt.IsEmpty())
+	{
+		PromptText->SetText(FText::FromString(Prompt));
+	}
+}
