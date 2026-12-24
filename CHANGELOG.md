@@ -8,3 +8,11 @@
 - Created 28 specialist agents, 18 skills, 8 rules, 7 studio commands under `.claude/`.
 - Added local backend: docker-compose (PostgreSQL + Nakama, optional Redis profile), .env.example, initial migration stub.
 - No game code yet — Unreal/VS/Blender installs pending (owner action).
+
+## Phase 0 installs + first compile — 2026-12-25
+- Installed Blender 5.3.1, VS 2022 Community (NativeDesktop+NativeGame; cl 19.44 verified), UE 5.7.4.
+- Claude-side: unreal-engine-skills plugin installed, Context7 connected, Playwright MCP registered.
+- `LivingFrontier.uproject` + 8 module skeletons + Target.cs files: **UBT build succeeded (exit 0)**;
+  headless editor smoke (CompileAllBlueprints) exit 0, 0 errors/warnings.
+- Known gap: `ModelContextProtocol`/`AllToolsets` engine plugins absent in 5.7.4 binary install — editor MCP
+  pending a plugin/engine that ships them (documented in CURRENT_STATUS.md, not faked).

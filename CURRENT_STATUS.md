@@ -1,63 +1,62 @@
 # CURRENT STATUS — THE LIVING FRONTIER
 
-Last updated: 2026-12-24 (Phase 0 bootstrap). This file is the single living source of truth
-for studio state. Update it whenever status, blockers or metrics change. No manufactured progress.
+Last updated: 2026-12-25 (Phase 0 complete + Phase 1 project compiles). Single living source of truth.
+No manufactured progress: unverified claims are marked as such.
 
 ## Machine (audited)
-Core i7-240H (10c/16t) · 24 GB RAM · RTX 5050 Laptop **8 GB VRAM** · ~785 GB free disk · Windows 11.
-Present: Git 2.56 + LFS, Docker 29/Compose v5, Claude Code 2.1.351, Node 26, Python 3.12.
-Below Epic's recommended UE dev spec (32 GB RAM) → UE editor at reduced scalability, small maps.
+Core i7-240H (10c/16t) · 24 GB RAM · RTX 5050 Laptop **8 GB VRAM** · Windows 11.
+Installed 2026-12-24/25: Blender 5.3.1 · VS 2022 Community (NativeDesktop+NativeGame, cl 19.44, SDK 26100, vswhere-registered) ·
+Unreal Engine 5.7.4 at `C:\Users\shubh\Epic Games\UE_5.7` · Git+LFS · Docker · Claude Code + plugins/MCP below.
 
 ## What works (verified)
-- Git repo initialised (branch `feat/phase0-foundation`), Git LFS rules for UE/Blender binaries, secrets git-ignored.
-- Repo skeleton: Game modules (LFCore…LFUI), Backend, Infrastructure, Tools, Tests, Documentation.
-- Core docs: GAME_DESIGN, TECHNICAL_DESIGN, WORLD_LORE, NETWORKING, ART_BIBLE, SECURITY, TESTING,
-  PERFORMANCE, DEPLOYMENT, PRODUCTION_ROADMAP, ASSET_LICENCES, KNOWN_ISSUES + ADRs 0001–0003.
-- Claude ecosystem generated: **28 agents, 18 skills, 8 rules, 7 commands** (+ CLAUDE.md, settings.json)
-  via `Tools/build-tools/generate_claude_ecosystem.py`.
-- **Local backend runs**: `docker compose up -d postgres nakama` → both **healthy**, Nakama console
-  http://127.0.0.1:7351 returns HTTP 200, Nakama schema migrated, game DB `livingfrontier` created
-  with `lf_schema_meta` = `001_init`. (Three launch bugs found+fixed during verification: binary PATH,
-  `--database.address` on migrate + DSN user, Nakama 3.24 flag/name changes — all losses documented in git history.)
+- Git repo (branch `feat/phase0-foundation`), Git LFS rules, secrets git-ignored (`.env` never committed).
+- Repo skeleton + core docs + ADRs 0001–0003; Claude ecosystem: **28 agents, 18 skills, 8 rules, 7 commands**.
+- **Local backend runs**: Postgres + Nakama both healthy, console HTTP 200, `001_init` migration applied.
+- **Unreal project compiles**: `LivingFrontier.uproject` (UE 5.7.4) + 8 modules (LFCore…LFUI) + Game/Editor Target.cs.
+  Build (UBT, Win64 Development): **Result: Succeeded, exit 0** (2026-12-25). Headless editor smoke
+  (`UnrealEditor-Cmd -run=CompileAllBlueprints -nullrhi`): **exit 0, 0 errors/warnings**.
+- Claude-side integrations: `unreal-engine-skills-for-claude-code` plugin installed · Context7 MCP connected ·
+  Playwright MCP registered in Claude Code (first-run health check timed out on npx download; warms up on next use).
 
 ## What is incomplete
-- No Unreal project, no game code, no client↔Nakama auth yet (Phase 1/2 work).
+- Phase 1 vertical slice not built yet: no map/content/gameplay code beyond module skeletons (next work).
+- **Unreal MCP editor-side plugin absent in this 5.7.4 install** (`ModelContextProtocol`/`AllToolsets` not present under
+  Engine/Plugins — verified by search). Claude-side plugin is installed; engine MCP needs the plugin from a later
+  engine version or Epic's drop-in — do NOT add phantom plugins to the .uproject. Fallback: editor GUI normally.
 - CI (GitHub Actions), hooks enforcement, monitoring: designed, not yet implemented.
-- UE dedicated-server/world-coordinator/persistence services: designed (NETWORKING.md), not built.
+- Nakama client auth + dedicated-server prototype: Phase 2 (server runs; no client connected yet).
 
-## What failed / blockers (owner action — see install checklist)
-- **Unreal Engine 5 not installed** (Epic Games Launcher GUI + Epic account). Blocks T-010+.
-- **Visual Studio 2022 (C++ game-dev workload) not installed**. Blocks UE C++ builds.
-- **Blender not installed** — one command: `winget install --id BlenderFoundation.Blender -e`.
-- Claude plugins/MCP not yet installed in Claude Code (`/plugin install unreal-engine-skills-for-claude-code@claude-plugins-official`, `npx ctx7 setup --claude`, Playwright MCP). Unreal MCP needs UE side enabled first (localhost only).
+## Failures encountered + fixes (evidence trail)
+- Nakama compose: binary PATH, `migrate --database.address`, DSN user, 3.24 flag/name limits — fixed, healthy.
+- VS first install: package download failures (0x8013153b) → partial install; passive-mode elevation refusal (5007);
+  repaired via elevated `vs_installer modify` → cl 19.44 verified.
+- UE build rules error: missing project Target.cs (fixed, committed); stale/incomplete `UE5Rules.dll` until the
+  editor's first launch regenerated rules; Live-Coding lock from auto-launched bare editor (closed) → build green.
 
-## What has been tested
-2026-12-24: hardware/toolchain audit · ecosystem generator execution (counts verified) ·
-`docker compose config` valid · Postgres healthy + `001_init` row queried ·
-Nakama healthy + console HTTP 200. No game/multiplayer tests exist yet — honestly none claimed.
+## Tested (2026-12-24/25)
+Docker healthy + HTTP 200 + SQL migration row · ecosystem generator counts · Blender `--version` ·
+`cl.exe` banner · `vswhere` VC registration · UBT build exit 0 · UnrealEditor-Cmd smoke exit 0.
 
-## Performance metrics
-None yet (no game build). First baseline due in Phase 1 on this laptop (frame-time percentiles,
-VRAM) against PERFORMANCE.md budgets. Infrastructure cost so far: **$0** (local Docker only).
+## Performance / cost
+No game perf numbers yet (empty project); first baseline due with the Phase 1 map (PERFORMANCE.md budgets).
+Infrastructure cost so far: **$0** (local only).
 
 ## Next five tasks
-1. Owner: install Blender + Visual Studio 2022 C++ game-dev workload; install UE5 via Epic Launcher.
-2. Install Claude plugins/MCP; enable Unreal MCP + All Toolsets; generate ClaudeCode client config (localhost).
-3. Create `Game/LivingFrontier.uproject` (modules LFCore…LFUI); prove clean Development-Editor compile.
-4. Phase 1 dev map: landing-basin blockout at reduced scalability; record first perf baseline.
-5. Vertical slice: controller + exploration + gather→craft→use + grazer/predator + weather/audio (GAME_DESIGN exit criteria).
+1. Phase 1 map: landing-basin blockout (reduced scalability profile) + first perf baseline.
+2. Character controller + camera + one interaction (survey scanner), playtested.
+3. Creature pair: grazer wander + predator ambush readability (LFAI).
+4. Gather→craft→use loop slice (server-validated design from day one).
+5. Weather transition + spatial ambience; then Phase 2 Nakama auth + dedicated server (2–10 players).
 
-## Installation checklist (honest count: 4/13 complete)
-- [ ] 1. Unreal Engine + Visual Studio — **pending owner** (T-005/T-006)
-- [~] 2. Git ✓, Git LFS ✓, Docker ✓, Blender ✗ (T-007)
-- [ ] 3. Epic Unreal Claude plugin — pending (T-008)
-- [ ] 4. Unreal MCP + All Toolsets enabled — pending (T-009, needs UE)
-- [ ] 5. Context7 connected — pending `npx ctx7 setup --claude` (T-008)
-- [ ] 6. Playwright connected — pending (T-008)
-- [x] 7. Living Frontier repository created
-- [x] 8. 28 specialist agent definitions generated
-- [x] 9. 18 custom skills generated
-- [x] 10. Project rules + Git governance established
-- [ ] 11. Unreal vertical slice — Phase 1 (T-010–T-012)
-- [~] 12. Nakama local server running ✓ · client auth + dedicated-server prototype pending (Phase 2, T-013)
+## Installation checklist (8/13 complete, 2 partial — honest count)
+- [x] 1. Unreal Engine 5.7.4 + Visual Studio 2022 C++ game-dev
+- [x] 2. Git, Git LFS, Docker, Blender 5.3.1
+- [x] 3. Epic Unreal Claude plugin (Claude-side installed)
+- [ ] 4. Unreal MCP editor plugin — **absent in 5.7.4 install** (see above; not a login problem)
+- [x] 5. Context7 connected
+- [x] 6. Playwright MCP registered (first-run warm-up pending)
+- [x] 7. Living Frontier repository
+- [x] 8. 28 specialist agents · [x] 9. 18 skills · [x] 10. Rules + Git governance
+- [~] 11. UE project compiles ✓ — vertical-slice map/gameplay next (Phase 1)
+- [~] 12. Nakama server running ✓ — client auth + dedicated server prototype next (Phase 2)
 - [ ] 13. Automated QA + CI — Phase 2
