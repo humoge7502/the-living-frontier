@@ -30,6 +30,17 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "LF|Inventory")
 	int32 GetResourceCount(FName ResourceId) const;
 
+	/** Spends resources if affordable. Returns false (no mutation) when short. */
+	UFUNCTION(BlueprintCallable, Category = "LF|Inventory")
+	bool RemoveResource(FName ResourceId, int32 Count);
+
+	UFUNCTION(BlueprintCallable, Category = "LF|Inventory")
+	bool HasScanner() const { return bHasScanner; }
+
+	/** Crafting reward: extends interact range (Survey Scanner). */
+	UFUNCTION(BlueprintCallable, Category = "LF|Inventory")
+	void GrantScanner();
+
 protected:
 	void MoveForward(float Value);
 	void MoveRight(float Value);
@@ -51,5 +62,7 @@ private:
 
 	static constexpr float WalkSpeed = 600.f;
 	static constexpr float SprintSpeed = 950.f;
-	static constexpr float InteractRangeCm = 350.f;
+
+	bool bHasScanner = false;
+	float InteractRangeCm = 350.f; // extended to 650 by the Survey Scanner
 };

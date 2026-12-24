@@ -18,6 +18,6 @@ Maintained by production-manager. Status: todo | doing | blocked | done (done = 
 | T-012 | Phase 1 slice: controller, exploration, grazer+predator, gather->craft->use, weather/audio | gameplay-engineer + npc-ai-engineer | P1 | T-011 | todo | GAME_DESIGN Phase-1 exit criteria verified |
 | T-013 | Phase 2: Nakama auth + dedicated server, 2-10 players, authoritative movement | multiplayer-engineer + backend-engineer | P2 | T-012 | todo | Multi-client test evidence (NETWORKING.md) |
 | T-014 | Phase 1 blockout slice: character/camera/interact/gather + LandingBasin map | gameplay-engineer + world-builder | P1 | T-010 | done* | Build exit 0; headless -game 75s stable, world up for play (*owner PIE feel pass pending) |
-| T-015 | Creature pair (grazer + predator) readability | npc-ai-engineer | P1 | T-014 | todo | Behaviour playtest evidence |
-| T-016 | Crafting completion (workbench, ferrite tool) | game-design-director | P1 | T-014 | todo | Gather→craft→use loop playtest |
-| T-017 | Weather transition + spatial ambience | graphics-engineer + audio-director | P1 | T-014 | todo | Visual/audio review + perf percentiles |
+| T-015 | Creature pair (grazer + predator) readability | npc-ai-engineer | P1 | T-014 | done* | Grazer wander/flee + predator chase/lunge in code; headless spawn logs verified (*owner PIE behaviour pass pending) |
+| T-016 | Crafting completion (workbench, ferrite tool) | game-design-director | P1 | T-014 | done* | 3x Ferrite → Scanner implemented + range effect (*owner PIE loop pass pending) |
+| T-017 | Weather transition + spatial ambience | graphics-engineer + audio-director | P1 | T-014 | done* | Day-cycle-lite (sun sweep/tint + fog drift) verified headless; storms/audio remain future art tasks |

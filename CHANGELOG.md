@@ -24,3 +24,9 @@
 - Generated via headless Python: 5 materials + /Game/Maps/LandingBasin (sun, skylight, generator, PlayerStart).
 - Verified: UBT build exit 0; headless -game run 75s stable ("Bringing World up for play", basin spawned).
 - Pending owner: interactive PIE feel pass; then creatures, crafting completion, weather/audio, real art. Phase 2 = Nakama auth + dedicated server.
+
+## Creatures, crafting, day cycle — 2026-12-25
+- LFAI: LFCreature base (wander/flee/chase steering) + Grazer (passive) + Predator (chase + lunge knockback).
+- LFWorkbench: 3x FerriteShard → Survey Scanner (interact range 350→650cm); character RemoveResource/HasScanner.
+- LFDayCycle: sun pitch sweep + warm tint + fog density drift; M_Grazer/M_Predator materials generated.
+- Verified: build exit 0; headless run logs 4 grazer + 1 predator spawns, day cycle active, stable 75s.

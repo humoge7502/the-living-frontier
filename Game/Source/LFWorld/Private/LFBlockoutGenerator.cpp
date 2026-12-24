@@ -3,6 +3,9 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
 #include "LFResourceNode.h"
+#include "LFWorkbench.h"
+#include "LFGrazer.h"
+#include "LFPredator.h"
 #include "LFWorld.h"
 #include "Materials/MaterialInterface.h"
 #include "UObject/ConstructorHelpers.h"
@@ -81,7 +84,39 @@ void ALFBlockoutGenerator::BeginPlay()
 		}
 	}
 
-	UE_LOG(LogLFWorld, Display, TEXT("LFBlockoutGenerator: landing basin spawned (seed 1337)."));
+	// Workbench near spawn: craft the Survey Scanner from 3x FerriteShard.
+	{
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		const FTransform BenchT = FTransform(FRotator(0.f, 180.f, 0.f), FVector(420.f, 0.f, 55.f), FVector::OneVector);
+		if (ALFWorkbench* Bench = World->SpawnActor<ALFWorkbench>(ALFWorkbench::StaticClass(), BenchT, Params))
+		{
+			Bench->SetActorLabel(TEXT("LF_Workbench"));
+		}
+	}
+
+	// Creatures: passive grazers near the basin, one predator deeper out.
+	for (int32 i = 0; i < 4; ++i)
+	{
+		const FVector Pos = RandomGroundPoint(Stream, 2500.f, 7000.f) + FVector(0.f, 0.f, 125.f);
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		if (ALFGrazer* Grazer = World->SpawnActor<ALFGrazer>(ALFGrazer::StaticClass(), FTransform(FRotator(0.f, Stream.FRandRange(0.f, 360.f), 0.f), Pos, FVector::OneVector), Params))
+		{
+			Grazer->SetActorLabel(FString::Printf(TEXT("LF_Grazer_%02d"), i));
+		}
+	}
+	{
+		const FVector Pos = RandomGroundPoint(Stream, 7500.f, 9000.f) + FVector(0.f, 0.f, 125.f);
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		if (ALFPredator* Predator = World->SpawnActor<ALFPredator>(ALFPredator::StaticClass(), FTransform(FRotator(0.f, Stream.FRandRange(0.f, 360.f), 0.f), Pos, FVector::OneVector), Params))
+		{
+			Predator->SetActorLabel(TEXT("LF_Predator_00"));
+		}
+	}
+
+	UE_LOG(LogLFWorld, Display, TEXT("LFBlockoutGenerator: landing basin spawned (seed 1337) + workbench + creatures."));
 }
 
 void ALFBlockoutGenerator::SpawnBlock(const FString& MeshPath, const FString& MaterialPath, const FTransform& Transform)

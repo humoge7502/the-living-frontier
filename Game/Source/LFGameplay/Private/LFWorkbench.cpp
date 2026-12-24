@@ -1,0 +1,80 @@
+#include "LFWorkbench.h"
+
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "LivingFrontierCharacter.h"
+#include "Materials/MaterialInterface.h"
+#include "UObject/ConstructorHelpers.h"
+
+ALFWorkbench::ALFWorkbench()
+{
+	PrimaryActorTick.bCanEverTick = false;
+
+	BaseMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("BaseMesh"));
+	RootComponent = BaseMesh;
+
+	TopMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("TopMesh"));
+	TopMesh->SetupAttachment(RootComponent);
+
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeMesh(TEXT("/Engine/BasicShapes/Cube"));
+	if (CubeMesh.Succeeded())
+	{
+		BaseMesh->SetStaticMesh(CubeMesh.Object);
+		TopMesh->SetStaticMesh(CubeMesh.Object);
+	}
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> RockMat(TEXT("/Game/Materials/M_Rock"));
+	if (RockMat.Succeeded())
+	{
+		BaseMesh->SetMaterial(0, RockMat.Object);
+	}
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> CrystalMat(TEXT("/Game/Materials/M_Crystal"));
+	if (CrystalMat.Succeeded())
+	{
+		TopMesh->SetMaterial(0, CrystalMat.Object);
+	}
+
+	BaseMesh->SetRelativeScale3D(FVector(2.4f, 1.2f, 1.1f));
+	TopMesh->SetRelativeLocation(FVector(0.f, 0.f, 62.f));
+	TopMesh->SetRelativeScale3D(FVector(2.0f, 0.9f, 0.22f));
+
+	for (UStaticMeshComponent* Part : { BaseMesh, TopMesh })
+	{
+		Part->SetCollisionObjectType(ECC_WorldDynamic);
+		Part->SetCollisionResponseToAllChannels(ECR_Ignore);
+		Part->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+		Part->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
+	}
+}
+
+bool ALFWorkbench::TryCraftScanner(ALivingFrontierCharacter* Collector)
+{
+	if (!Collector)
+	{
+		return false;
+	}
+	if (Collector->HasScanner())
+	{
+		if (GEngine)
+		{
+			GEngine->AddOnScreenDebugMessage(-1, 3.f, FColor::Yellow, TEXT("Survey Scanner already crafted."));
+		}
+		return false;
+	}
+	if (!Collector->RemoveResource(RecipeResourceId, RecipeCost))
+	{
+		if (GEngine)
+		{
+			GEngine->AddOnScreenDebugMessage(-1, 3.f, FColor::Red,
+				FString::Printf(TEXT("Need %d x %s to craft Survey Scanner (have %d)."),
+					RecipeCost, *RecipeResourceId.ToString(), Collector->GetResourceCount(RecipeResourceId)));
+		}
+		return false;
+	}
+
+	Collector->GrantScanner();
+	if (GEngine)
+	{
+		GEngine->AddOnScreenDebugMessage(-1, 4.f, FColor::Green, TEXT("Survey Scanner crafted! Interact range extended."));
+	}
+	return true;
+}

@@ -48,6 +48,8 @@ def main():
     make_material("M_Trunk", (0.30, 0.19, 0.10), 0.9)
     make_material("M_Canopy", (0.10, 0.30, 0.12), 0.9)
     make_material("M_Crystal", (0.05, 0.45, 0.55), 0.35, emissive=(0.1, 1.6, 1.9))
+    make_material("M_Grazer", (0.45, 0.38, 0.25), 0.95)
+    make_material("M_Predator", (0.42, 0.12, 0.08), 0.85)
 
     if unreal.EditorAssetLibrary.does_asset_exist(LEVEL_PATH):
         unreal.EditorAssetLibrary.delete_asset(LEVEL_PATH)
@@ -66,6 +68,8 @@ def main():
         sky.light_component.set_intensity(0.7)
 
     spawn("/Script/LFWorld.LFBlockoutGenerator", unreal.Vector(0, 0, 0), label="LF_BlockoutGenerator")
+    spawn("/Script/LFWorld.LFDayCycle", unreal.Vector(0, 0, 0), label="LF_DayCycle")
+    spawn(unreal.ExponentialHeightFog, unreal.Vector(0, 0, 0), label="LF_Fog")
     spawn(unreal.PlayerStart, unreal.Vector(0, 0, 250),
           unreal.Rotator(pitch=0.0, yaw=35.0, roll=0.0), "LF_PlayerStart")
 

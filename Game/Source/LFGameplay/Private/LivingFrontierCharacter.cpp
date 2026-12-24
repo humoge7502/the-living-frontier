@@ -7,6 +7,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "LFResourceNode.h"
+#include "LFWorkbench.h"
 #include "UObject/ConstructorHelpers.h"
 
 ALivingFrontierCharacter::ALivingFrontierCharacter()
@@ -122,6 +123,10 @@ void ALivingFrontierCharacter::Interact()
 		{
 			Node->Harvest(this);
 		}
+		else if (ALFWorkbench* Bench = Cast<ALFWorkbench>(Hit.GetActor()))
+		{
+			Bench->TryCraftScanner(this);
+		}
 	}
 }
 
@@ -145,4 +150,24 @@ int32 ALivingFrontierCharacter::GetResourceCount(FName ResourceId) const
 {
 	const int32* Found = Inventory.Find(ResourceId);
 	return Found ? *Found : 0;
+}
+
+bool ALivingFrontierCharacter::RemoveResource(FName ResourceId, int32 Count)
+{
+	if (Count <= 0 || GetResourceCount(ResourceId) < Count)
+	{
+		return false;
+	}
+	Inventory[ResourceId] -= Count;
+	return true;
+}
+
+void ALivingFrontierCharacter::GrantScanner()
+{
+	bHasScanner = true;
+	InteractRangeCm = 650.f;
+	if (GEngine)
+	{
+		GEngine->AddOnScreenDebugMessage(-1, 4.f, FColor::Cyan, TEXT("Survey Scanner online: interact range extended."));
+	}
 }

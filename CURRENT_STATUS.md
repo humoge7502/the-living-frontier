@@ -18,6 +18,10 @@ Unreal Engine 5.7.4 at `C:\Users\shubh\Epic Games\UE_5.7` · Git+LFS · Docker �
   (3 charges, shrink, 20s respawn, on-screen inventory feedback) + 5 generated materials.
   Headless game run (-game -nullrhi, 75s): GameMode correct, basin spawned, `Bringing World ... up for play`, no crash.
   (Headless has no local player session, so possession/feel needs one interactive PIE pass by the owner.)
+- **Creatures + crafting + day cycle (2026-12-25)**: `ALFGrazer` x4 (wander/graze/flee), `ALFPredator` x1
+  (patrol/chase/lunge-knockback) with species materials; `ALFWorkbench` crafts the Survey Scanner
+  (3x FerriteShard → 650cm interact range, spends via RemoveResource); `ALFDayCycle` sun-sweep + fog drift.
+  Verified: build exit 0; headless run logs all creature spawns + `LFDayCycle active (sun=yes fog=yes)`, stable 75s.
 - **Unreal project compiles**: `LivingFrontier.uproject` (UE 5.7.4) + 8 modules (LFCore…LFUI) + Game/Editor Target.cs.
   Build (UBT, Win64 Development): **Result: Succeeded, exit 0** (2026-12-25). Headless editor smoke
   (`UnrealEditor-Cmd -run=CompileAllBlueprints -nullrhi`): **exit 0, 0 errors/warnings**.
@@ -49,10 +53,10 @@ Infrastructure cost so far: **$0** (local only).
 
 ## Next five tasks
 1. Owner interactive PIE pass (feel/possession check) + first perf baseline on this laptop.
-2. Creature pair: grazer wander + predator ambush readability (LFAI).
-3. Gather→craft→use completion (craft ferrite tool at a workbench station; server-validated design).
-4. Weather transition + spatial ambience; real character/environment art replacing blockout primitives.
-5. Phase 2: Nakama auth + dedicated server (2–10 players, authoritative movement).
+2. Real art replacing blockout primitives (Blender character/creature/environment pipeline + LOD/material QA).
+3. HUD (UMG): inventory counts, interact prompt, scanner state; Enhanced Input migration.
+4. Weather beyond day-cycle-lite (storms/precipitation) + spatial ambience audio (MetaSounds).
+5. Phase 2: Nakama auth + dedicated server (2–10 players, authoritative movement/inventory/crafting).
 
 ## Installation checklist (8/13 complete, 2 partial — honest count)
 - [x] 1. Unreal Engine 5.7.4 + Visual Studio 2022 C++ game-dev
