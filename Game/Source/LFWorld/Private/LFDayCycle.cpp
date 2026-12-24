@@ -19,11 +19,15 @@ void ALFDayCycle::BeginPlay()
 	for (TActorIterator<ADirectionalLight> It(GetWorld()); It; ++It)
 	{
 		Sun = *It;
+		SunLight = Cast<UDirectionalLightComponent>(Sun->GetLightComponent());
 		break;
 	}
 	for (TActorIterator<AExponentialHeightFog> It(GetWorld()); It; ++It)
 	{
 		Fog = *It;
+		// GetComponent() on AExponentialHeightFog is editor-only data; resolve at runtime so
+		// Game/Server targets compile and the day cycle still drives the fog density.
+		FogComponent = Fog->FindComponentByClass<UExponentialHeightFogComponent>();
 		break;
 	}
 	UE_LOG(LogLFWorld, Display, TEXT("LFDayCycle active (sun=%s fog=%s)"), Sun ? TEXT("yes") : TEXT("no"), Fog ? TEXT("yes") : TEXT("no"));
@@ -44,7 +48,7 @@ void ALFDayCycle::Tick(float DeltaSeconds)
 		Rot.Pitch = Pitch;
 		Sun->SetActorRotation(Rot);
 
-		if (UDirectionalLightComponent* Light = Sun->GetComponent())
+		if (UDirectionalLightComponent* Light = SunLight)
 		{
 			const float Warmth = 1.f - FMath::Abs(SunHeight); // warmer near horizon
 			Light->SetLightColor(FLinearColor(1.f, 1.f - 0.25f * Warmth, 1.f - 0.45f * Warmth));
@@ -54,7 +58,7 @@ void ALFDayCycle::Tick(float DeltaSeconds)
 
 	if (Fog)
 	{
-		if (UExponentialHeightFogComponent* FogComp = Fog->GetComponent())
+		if (UExponentialHeightFogComponent* FogComp = FogComponent)
 		{
 			FogComp->SetFogDensity(0.012f + 0.006f * (0.5f + 0.5f * FMath::Sin(Angle * 2.f + 1.3f)));
 		}

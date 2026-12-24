@@ -11,4 +11,7 @@ void FLFCoreModule::StartupModule()
 
 #undef LOCTEXT_NAMESPACE
 
-IMPLEMENT_MODULE(FLFCoreModule, LFCore)
+// LFCore is the primary game module: in monolithic Game/Server targets this macro defines
+// GInternalProjectName / GIsGameAgnosticExe / GForeignEngineDir (Core.h). Without it the
+// LivingFrontier Game target links with unresolved externals.
+IMPLEMENT_PRIMARY_GAME_MODULE(FLFCoreModule, LFCore, "LFCore");

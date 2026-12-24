@@ -17,6 +17,20 @@ namespace
 	const TCHAR* TrunkMesh = TEXT("/Engine/BasicShapes/Cylinder");
 	const TCHAR* CanopyMesh = TEXT("/Engine/BasicShapes/Cone");
 
+	/** Actor labels are editor-only (AActor::SetActorLabel lives behind WITH_EDITOR). */
+	void SetSpawnedLabel(AActor* Actor, const FString& Label)
+	{
+#if WITH_EDITOR
+		if (Actor)
+		{
+			Actor->SetActorLabel(Label);
+		}
+#else
+		(void)Actor;
+		(void)Label;
+#endif
+	}
+
 	const TCHAR* GroundMat = TEXT("/Game/Materials/M_Ground");
 	const TCHAR* RockMat = TEXT("/Game/Materials/M_Rock");
 	const TCHAR* TrunkMat = TEXT("/Game/Materials/M_Trunk");
@@ -80,7 +94,7 @@ void ALFBlockoutGenerator::BeginPlay()
 			FTransform(FRotator(0.f, Stream.FRandRange(0.f, 360.f), 0.f), Pos + FVector(0.f, 0.f, 130.f), FVector::OneVector), Params);
 		if (Node)
 		{
-			Node->SetActorLabel(FString::Printf(TEXT("LF_Ferrite_%02d"), i));
+			SetSpawnedLabel(Node, FString::Printf(TEXT("LF_Ferrite_%02d"), i));
 		}
 	}
 
@@ -91,7 +105,7 @@ void ALFBlockoutGenerator::BeginPlay()
 		const FTransform BenchT = FTransform(FRotator(0.f, 180.f, 0.f), FVector(420.f, 0.f, 55.f), FVector::OneVector);
 		if (ALFWorkbench* Bench = World->SpawnActor<ALFWorkbench>(ALFWorkbench::StaticClass(), BenchT, Params))
 		{
-			Bench->SetActorLabel(TEXT("LF_Workbench"));
+			SetSpawnedLabel(Bench, TEXT("LF_Workbench"));
 		}
 	}
 
@@ -103,7 +117,7 @@ void ALFBlockoutGenerator::BeginPlay()
 		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 		if (ALFGrazer* Grazer = World->SpawnActor<ALFGrazer>(ALFGrazer::StaticClass(), FTransform(FRotator(0.f, Stream.FRandRange(0.f, 360.f), 0.f), Pos, FVector::OneVector), Params))
 		{
-			Grazer->SetActorLabel(FString::Printf(TEXT("LF_Grazer_%02d"), i));
+			SetSpawnedLabel(Grazer, FString::Printf(TEXT("LF_Grazer_%02d"), i));
 		}
 	}
 	{
@@ -112,7 +126,7 @@ void ALFBlockoutGenerator::BeginPlay()
 		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 		if (ALFPredator* Predator = World->SpawnActor<ALFPredator>(ALFPredator::StaticClass(), FTransform(FRotator(0.f, Stream.FRandRange(0.f, 360.f), 0.f), Pos, FVector::OneVector), Params))
 		{
-			Predator->SetActorLabel(TEXT("LF_Predator_00"));
+			SetSpawnedLabel(Predator, TEXT("LF_Predator_00"));
 		}
 	}
 
@@ -142,7 +156,7 @@ void ALFBlockoutGenerator::SpawnBlock(const FString& MeshPath, const FString& Ma
 		{
 			Actor->GetStaticMeshComponent()->SetMaterial(0, Mat);
 		}
-		Actor->SetActorLabel(TEXT("LF_Blockout"));
+		SetSpawnedLabel(Actor, TEXT("LF_Blockout"));
 	}
 	// Collision stays off for blockout scenery in Phase 1 (character walks the flat basin);
 	// resource nodes keep their own pawn/visibility collision.
