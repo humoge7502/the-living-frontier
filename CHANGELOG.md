@@ -16,3 +16,11 @@
   headless editor smoke (CompileAllBlueprints) exit 0, 0 errors/warnings.
 - Known gap: `ModelContextProtocol`/`AllToolsets` engine plugins absent in 5.7.4 binary install — editor MCP
   pending a plugin/engine that ships them (documented in CURRENT_STATUS.md, not faked).
+
+## Phase 1 vertical slice (blockout) — 2026-12-25
+- C++: LivingFrontierCharacter (move/camera/sprint/jump/interact + inventory), LivingFrontierGameMode,
+  LFResourceNode (harvest/deplete/respawn), LFBlockoutGenerator (seeded basin: ground, rocks, trees, 26 nodes).
+- Config: DefaultInput.ini legacy bindings, DefaultEngine GameDefaultMap/GlobalDefaultGameMode.
+- Generated via headless Python: 5 materials + /Game/Maps/LandingBasin (sun, skylight, generator, PlayerStart).
+- Verified: UBT build exit 0; headless -game run 75s stable ("Bringing World up for play", basin spawned).
+- Pending owner: interactive PIE feel pass; then creatures, crafting completion, weather/audio, real art. Phase 2 = Nakama auth + dedicated server.

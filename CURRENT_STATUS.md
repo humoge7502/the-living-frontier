@@ -12,6 +12,12 @@ Unreal Engine 5.7.4 at `C:\Users\shubh\Epic Games\UE_5.7` · Git+LFS · Docker �
 - Git repo (branch `feat/phase0-foundation`), Git LFS rules, secrets git-ignored (`.env` never committed).
 - Repo skeleton + core docs + ADRs 0001–0003; Claude ecosystem: **28 agents, 18 skills, 8 rules, 7 commands**.
 - **Local backend runs**: Postgres + Nakama both healthy, console HTTP 200, `001_init` migration applied.
+- **Phase 1 playable slice (headless-verified)**: `LandingBasin` map + `ALivingFrontierGameMode` +
+  `ALivingFrontierCharacter` (WASD/mouse move, Shift sprint, Space jump, E interact) +
+  `ALFBlockoutGenerator` (seeded ground/rocks/trees/26 ferrite nodes) + `ALFResourceNode` harvest loop
+  (3 charges, shrink, 20s respawn, on-screen inventory feedback) + 5 generated materials.
+  Headless game run (-game -nullrhi, 75s): GameMode correct, basin spawned, `Bringing World ... up for play`, no crash.
+  (Headless has no local player session, so possession/feel needs one interactive PIE pass by the owner.)
 - **Unreal project compiles**: `LivingFrontier.uproject` (UE 5.7.4) + 8 modules (LFCore…LFUI) + Game/Editor Target.cs.
   Build (UBT, Win64 Development): **Result: Succeeded, exit 0** (2026-12-25). Headless editor smoke
   (`UnrealEditor-Cmd -run=CompileAllBlueprints -nullrhi`): **exit 0, 0 errors/warnings**.
@@ -42,11 +48,11 @@ No game perf numbers yet (empty project); first baseline due with the Phase 1 ma
 Infrastructure cost so far: **$0** (local only).
 
 ## Next five tasks
-1. Phase 1 map: landing-basin blockout (reduced scalability profile) + first perf baseline.
-2. Character controller + camera + one interaction (survey scanner), playtested.
-3. Creature pair: grazer wander + predator ambush readability (LFAI).
-4. Gather→craft→use loop slice (server-validated design from day one).
-5. Weather transition + spatial ambience; then Phase 2 Nakama auth + dedicated server (2–10 players).
+1. Owner interactive PIE pass (feel/possession check) + first perf baseline on this laptop.
+2. Creature pair: grazer wander + predator ambush readability (LFAI).
+3. Gather→craft→use completion (craft ferrite tool at a workbench station; server-validated design).
+4. Weather transition + spatial ambience; real character/environment art replacing blockout primitives.
+5. Phase 2: Nakama auth + dedicated server (2–10 players, authoritative movement).
 
 ## Installation checklist (8/13 complete, 2 partial — honest count)
 - [x] 1. Unreal Engine 5.7.4 + Visual Studio 2022 C++ game-dev
