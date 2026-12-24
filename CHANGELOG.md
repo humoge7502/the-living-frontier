@@ -34,3 +34,10 @@
 ## HUD — 2026-12-25
 - ALFLandingHUD + ULFGameHUDWidget (all-C++ UMG): Ferrite count, Scanner state, interact prompt via shared trace, controls help.
 - Verified: build exit 0; headless -game run reached "Bringing World up for play" (slow first init = Slate font atlas generation).
+
+## Phase 2 foundation — 2026-12-25
+- Character replication enabled (SetReplicates + replicate movement); editor build green after change.
+- Nakama REST auth smoke PASS (Tools/build-tools/nakama_smoke.py, token issued by local server).
+- LivingFrontierServer.Target.cs added; build blocked by engine distribution (launcher UE lacks Server-target
+  support until optional download) — documented with editor-as-server interim path.
+- GitHub Actions CI workflow added (backend config + generator + secret scan; UE job on self-hosted runner, disabled until one exists).

@@ -25,6 +25,12 @@ Unreal Engine 5.7.4 at `C:\Users\shubh\Epic Games\UE_5.7` · Git+LFS · Docker �
 - **HUD (2026-12-25)**: `ALFLandingHUD` + all-C++ UMG widget — Ferrite count, Scanner state, context interact
   prompt (shared `TraceInteractTarget()`), controls reminder. Build exit 0; headless run: world up for play
   (first run slow due to Slate font-atlas generation, then cached).
+- **Phase 2 foundation (2026-12-25)**: character now `SetReplicates(true)` + replicate movement (editor build green);
+  Nakama REST auth smoke **PASS** (`Tools/build-tools/nakama_smoke.py`: register/login returns token, local server);
+  GitHub Actions CI added (`.github/workflows/ci.yml`, not yet pushed — no remote configured).
+  **Blocker found:** `LivingFrontierServer` target fails *"Server targets are not currently supported from this
+  engine distribution"* — launcher UE 5.7.4 needs its optional server-support download (GUI option in Launcher);
+  interim dev path is editor-as-server (`UnrealEditor-Cmd -server`). Server Target.cs added for when support lands.
 - **Unreal project compiles**: `LivingFrontier.uproject` (UE 5.7.4) + 8 modules (LFCore…LFUI) + Game/Editor Target.cs.
   Build (UBT, Win64 Development): **Result: Succeeded, exit 0** (2026-12-25). Headless editor smoke
   (`UnrealEditor-Cmd -run=CompileAllBlueprints -nullrhi`): **exit 0, 0 errors/warnings**.

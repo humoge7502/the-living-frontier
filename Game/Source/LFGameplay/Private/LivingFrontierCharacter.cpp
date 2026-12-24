@@ -12,6 +12,10 @@
 
 ALivingFrontierCharacter::ALivingFrontierCharacter()
 {
+	// Phase 2 prep: replicated pawn (dedicated-server target builds; listen/dedicated sessions next).
+	SetReplicates(true);
+	SetReplicateMovement(true);
+
 	GetCapsuleComponent()->InitCapsuleSize(42.f, 96.f);
 	GetCapsuleComponent()->SetCollisionProfileName(TEXT("Pawn"));
 

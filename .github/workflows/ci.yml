@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main, develop, feat/**]
+
+jobs:
+  backend-config:
+    name: Backend compose + tooling checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate docker-compose (dev placeholders only)
+        run: |
+          cp .env.example .env
+          docker compose config --quiet
+          echo "compose config OK"
+      - name: Ecosystem generation is reproducible
+        run: |
+          python3 Tools/build-tools/generate_claude_ecosystem.py > /dev/null
+          test "$(find .claude/agents -name '*.md' | wc -l)" -ge 28
+          test "$(find .claude/skills -name 'SKILL.md' | wc -l)" -ge 18
+          echo "ecosystem OK"
+      - name: No secrets in tracked files (pattern scan)
+        run: |
+          if git grep -n -I -E '(sk-[A-Za-z0-9_-]{20,}|BEGIN [A-Z ]*PRIVATE KEY)' -- .; then
+            echo "secret pattern found"; exit 1
+          fi
+          echo "secret scan OK"
+
+  unreal-build:
+    name: Unreal build (self-hosted runner with UE 5.7 + VS2022)
+    # Runs only on a self-hosted Windows runner that has the engine installed;
+    # GitHub-hosted runners do not have UE. Local proof: Build.bat exit 0 (see CURRENT_STATUS.md).
+    if: false
+    runs-on: [self-hosted, Windows]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build LivingFrontierEditor
+        shell: cmd
+        run: '"%UE_PATH%\Engine\Build\BatchFiles\Build.bat" LivingFrontierEditor Win64 Development -Project="%GITHUB_WORKSPACE%\Game\LivingFrontier.uproject" -WaitMutex'
