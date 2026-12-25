@@ -1,10 +1,27 @@
 # KNOWN ISSUES
 
+Open issues only, kept truthful. Resolved items move to the table at the bottom with the evidence
+that closed them. Severity: Blocker = stops the phase · Major = degrades it · Minor = cosmetic.
+
 | # | Issue | Severity | Status |
 |---|---|---|---|
-| KI-001 | Unreal Engine 5 not installed (Epic Launcher GUI + account step) — blocks Phase 1 | Blocker (owner) | Open |
-| KI-002 | Visual Studio 2022 C++ game-dev workload not installed — blocks UE C++ builds | Blocker (owner) | Open |
-| KI-003 | Blender not installed — blocks asset pipeline | Blocker (owner, one winget command) | Open |
-| KI-004 | Dev machine below Epic recommended UE spec (24 GB RAM vs 32 GB) — editor must use reduced scalability; large-map iteration will be slow | Major | Accepted mitigation |
+| KI-004 | Dev machine below Epic's recommended UE spec (24 GB RAM vs 32 GB). Editor runs reduced scalability; UBA link actions were killed at "Low on memory (48.0/50.5 GB)" and needed `-MaxParallelActions=2`. Large-map iteration is slow and full-quality photoreal work needs a better workstation or cloud GPU. | Major | Accepted mitigation |
 | KI-005 | Free cloud GPU tiers are ephemeral/quota-limited — unsuitable for production servers | Major | Accepted (experiments only) |
 | KI-006 | Working title "THE LIVING FRONTIER" — trademark/domain availability unverified | Minor | Check before release |
+| KI-007 | **Dedicated-server target cannot be built.** The Launcher installed build has no Win64 `Server` platform in `[InstalledPlatforms]`; UBT fails at `UEBuildTarget.cs:1298` with *"Server targets are not currently supported from this engine distribution"*. `LivingFrontierServer.Target.cs` exists and is ready. Interim path is a listen server (`LivingFrontier.exe "LandingBasin?Listen"`), which is **not** equivalent. | Blocker (external) | Open — awaiting Epic's optional server-support download |
+| KI-008 | `ServerInteract` RPC round-trip unproven. Headless clients send no input, so the server-side self-check called the same gate directly rather than a client sending the RPC over the wire. The RPC compiles and validates; its network path is untested. | Major | Open — needs an input-injecting client or an owner PIE session with two windows |
+| KI-009 | **No persistence.** Inventory and world state live in server memory for the life of the process. Nothing is written to Nakama or PostgreSQL, so a server restart loses everything and reconnect only works while that process lives. | Blocker for Phase 3 | Open |
+| KI-010 | Cook emits `LogActor: Warning: SetReplicates called on non-initialized actor Default__LFResourceNode` (and `Default__LFWorkbench`). Cosmetic — the constructor sets the flag on the CDO before the actor exists. Intended fix is assigning `bReplicates = true` directly. | Minor | Open |
+| KI-011 | No real character or creature art; the player is an engine Cube primitive and creatures are basic shapes. Phase 1 blockout only. | Major (visual) | Open — P3 art work |
+| KI-012 | Unreal MCP editor plugin absent in this 5.7.4 install; editor automation is CLI/Python only | Minor | Open — revisit on an engine that ships it |
+
+## Resolved
+
+| # | Issue | Closed by |
+|---|---|---|
+| KI-001 | Unreal Engine 5 not installed | UE 5.7.4 installed 2026-12-24; UBT builds exit 0 |
+| KI-002 | Visual Studio 2022 C++ workload missing | VS 2022 Community installed; cl 19.44 + SDK 26100 verified via vswhere |
+| KI-003 | Blender not installed | Blender 5.3.1 installed; `--version` verified |
+| KI-013 | Clients spawned a duplicate unowned copy of the basin and creatures | `ALFBlockoutGenerator::BeginPlay` returns without authority; verified 1 spawn on server, 0 on each client (2026-12-25) |
+| KI-014 | UHT rejected a replicated `TMap` inventory (*"Replicated maps are not supported"*) | Inventory converted to `TArray<FLFInventoryEntry>` + `USTRUCT` (2026-12-25) |
+| KI-015 | Cooker missed materials loaded via runtime `LoadObject` string paths | `DirectoriesToAlwaysCook` for `/Game/Materials` and `/Game/Maps` in `DefaultGame.ini`; verified all 7 materials cooked |

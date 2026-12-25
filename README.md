@@ -3,7 +3,10 @@
 Original persistent-world sci-fi exploration / survival / civilization-building game.
 **"A world that remembers."** Player actions change regions, ecosystems and settlements persistently.
 
-> Status: **Phase 0 — studio foundation.** No playable game exists yet. See `CURRENT_STATUS.md`.
+> Status: **Phase 2 in progress — multiplayer foundation.** A blockout vertical slice is playable and
+> runs as a listen server with server-authoritative inventory/crafting; two clients are verified.
+> There is no dedicated-server target and no persistence yet. See `CURRENT_STATUS.md` and
+> `Documentation/KNOWN_ISSUES.md` for exactly what is and is not done.
 > Honest scope: PC vertical slice first → small multiplayer → persistent world → scale by measurement.
 > We do **not** attempt a simultaneous global photoreal MMO. Architecture is designed to scale into one.
 
@@ -24,8 +27,9 @@ Core i7-240H (10c/16t) · 24 GB RAM · RTX 5050 Laptop **8 GB VRAM** · ~785 GB 
 Implication: UE editor at **reduced scalability**, small dev maps, incremental builds.
 Full-quality photoreal iteration needs better workstation/cloud GPU later — planned, not assumed.
 
-Present: Git+LFS, Docker, Claude Code, Node 26, Python 3.12.
-**Missing (owner action, see checklist):** Unreal Engine 5, Visual Studio 2022 (C++ game dev), Blender.
+Present: Git+LFS, Docker, Claude Code, Node 26, Python 3.12, **Unreal Engine 5.7.4, Visual Studio 2022
+(C++ game dev), Blender 5.3.1**. The only toolchain gap left is Epic's optional dedicated-server support
+for the installed build (see KI-007) — not an install the owner can fix from this repo.
 
 ## Repo layout
 
