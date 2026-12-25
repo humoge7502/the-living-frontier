@@ -10,6 +10,10 @@ ALFWorkbench::ALFWorkbench()
 {
 	PrimaryActorTick.bCanEverTick = false;
 
+	// Clients see the bench; the crafting transaction itself is server-only (NETWORKING.md §7).
+	SetReplicates(true);
+	SetReplicateMovement(false);
+
 	BaseMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("BaseMesh"));
 	RootComponent = BaseMesh;
 
@@ -48,7 +52,7 @@ ALFWorkbench::ALFWorkbench()
 
 bool ALFWorkbench::TryCraftScanner(ALivingFrontierCharacter* Collector)
 {
-	if (!Collector)
+	if (!HasAuthority() || !Collector)
 	{
 		return false;
 	}

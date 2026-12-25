@@ -12,6 +12,10 @@ ALFCreature::ALFCreature()
 {
 	PrimaryActorTick.bCanEverTick = true;
 
+	// Phase 2: server-simulated creatures with replicated movement.
+	SetReplicates(true);
+	SetReplicateMovement(true);
+
 	GetCapsuleComponent()->InitCapsuleSize(55.f, 70.f);
 	GetCapsuleComponent()->SetCollisionProfileName(TEXT("Pawn"));
 
@@ -40,6 +44,12 @@ void ALFCreature::BeginPlay()
 void ALFCreature::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+
+	// Clients receive replicated movement; only the server simulates behaviour.
+	if (!HasAuthority())
+	{
+		return;
+	}
 	DecideState(DeltaSeconds);
 }
 

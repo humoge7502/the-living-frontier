@@ -7,10 +7,23 @@
 class USpringArmComponent;
 class UCameraComponent;
 
+/** One inventory row. UnrealHeaderTool cannot replicate TMap, so stacks live in a TArray. */
+USTRUCT()
+struct FLFInventoryEntry
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	FName ResourceId;
+
+	UPROPERTY()
+	int32 Count = 0;
+};
+
 /**
- * Phase 1 player character: third-person movement/camera, sprint, jump, and a
- * server-ready interaction verb (currently local slice; Phase 2 moves authority
- * to the dedicated server — see Documentation/NETWORKING.md).
+ * Player character: third-person movement/camera, sprint, jump, and the interaction verbs.
+ * Phase 2: inventory/scanner state is server-authoritative and replicated; interaction is a
+ * server RPC that re-traces on the server (Documentation/NETWORKING.md §4/§7).
  * Placeholder cube mesh: replaced by the character-artist pipeline in Phase 1 art tasks.
  */
 UCLASS()
@@ -23,7 +36,9 @@ public:
 
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 
-	/** Server-ready inventory mutations (single source of truth moves server-side in Phase 2). */
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+	/** Inventory mutations. Server-authoritative: these no-op on clients. */
 	UFUNCTION(BlueprintCallable, Category = "LF|Inventory")
 	void AddResource(FName ResourceId, int32 Count);
 
@@ -37,13 +52,17 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "LF|Inventory")
 	bool HasScanner() const { return bHasScanner; }
 
-	/** Crafting reward: extends interact range (Survey Scanner). */
+	/** Crafting reward: extends interact range (Survey Scanner). Server-only mutation. */
 	UFUNCTION(BlueprintCallable, Category = "LF|Inventory")
 	void GrantScanner();
 
 	/** Shared camera trace used by Interact() and the HUD prompt. Null when nothing in range. */
 	UFUNCTION(BlueprintCallable, Category = "LF|Interact")
 	AActor* TraceInteractTarget() const;
+
+	/** Server-side harvest/craft entry point (re-validates range against the given target). */
+	UFUNCTION(BlueprintCallable, Category = "LF|Interact")
+	bool TryInteractWith(AActor* Target);
 
 protected:
 	void MoveForward(float Value);
@@ -54,19 +73,43 @@ protected:
 	void EndSprint();
 	void Interact();
 
+	/**
+	 * Client -> server interaction request. The server re-runs the trace itself, so a client
+	 * cannot name an arbitrary actor as the target (NETWORKING.md: never trust the client).
+	 */
+	UFUNCTION(Server, Reliable, WithValidation)
+	void ServerInteract();
+
+	UFUNCTION()
+	void OnRep_Inventory();
+
+	UFUNCTION()
+	void OnRep_HasScanner();
+
 private:
+	void ApplyScannerState(bool bNewHasScanner);
+
 	UPROPERTY(VisibleAnywhere, Category = "LF|Camera")
 	TObjectPtr<USpringArmComponent> CameraBoom;
 
 	UPROPERTY(VisibleAnywhere, Category = "LF|Camera")
 	TObjectPtr<UCameraComponent> FollowCamera;
 
-	UPROPERTY()
-	TMap<FName, int32> Inventory;
+	/** Server-owned source of truth; clients receive replicas. */
+	UPROPERTY(ReplicatedUsing = OnRep_Inventory)
+	TArray<FLFInventoryEntry> Inventory;
+
+	UPROPERTY(ReplicatedUsing = OnRep_HasScanner)
+	bool bHasScanner = false;
 
 	static constexpr float WalkSpeed = 600.f;
 	static constexpr float SprintSpeed = 950.f;
+	static constexpr float BaseInteractRangeCm = 350.f;
+	static constexpr float ScannerInteractRangeCm = 650.f;
 
-	bool bHasScanner = false;
-	float InteractRangeCm = 350.f; // extended to 650 by the Survey Scanner
+	/** Returns the stack for ResourceId, or nullptr when absent. */
+	FLFInventoryEntry* FindInventoryEntry(FName ResourceId);
+	const FLFInventoryEntry* FindInventoryEntry(FName ResourceId) const;
+
+	float InteractRangeCm = BaseInteractRangeCm; // extended to 650 by the Survey Scanner
 };

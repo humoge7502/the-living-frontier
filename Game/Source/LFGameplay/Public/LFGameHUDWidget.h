@@ -25,4 +25,8 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UTextBlock> PromptText;
+
+	/** Replicated server counters; only visible when the run uses -lfautotest. */
+	UPROPERTY()
+	TObjectPtr<UTextBlock> NetTestText;
 };

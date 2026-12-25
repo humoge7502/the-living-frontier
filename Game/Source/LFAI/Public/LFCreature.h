@@ -8,7 +8,8 @@ class UStaticMeshComponent;
 
 /**
  * Phase 1 creature base: tick-driven simple behaviours (wander / flee / chase)
- * with readable speeds. Full behaviour-tree AI arrives with the content phase.
+ * with readable speeds. Phase 2: the server runs the behaviour loop and movement
+ * replicates to clients; clients never simulate AI (NETWORKING.md §4).
  * Subclasses configure body plan + tuning; the loop lives here.
  */
 UCLASS()

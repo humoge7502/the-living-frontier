@@ -41,3 +41,28 @@
 - LivingFrontierServer.Target.cs added; build blocked by engine distribution (launcher UE lacks Server-target
   support until optional download) — documented with editor-as-server interim path.
 - GitHub Actions CI workflow added (backend config + generator + secret scan; UE job on self-hosted runner, disabled until one exists).
+
+## Phase 2 authority + replication — 2026-12-25
+- **Server exists.** Monolithic `Game` builds have `WITH_SERVER_CODE=1` but `IsRunningDedicatedServer()` is
+  false, so `-server` creates no net driver. Launching the cooked exe as `"LandingBasin?Listen" -port=7777`
+  does create a `GameNetDriver` and bind the port. That is the verified multiplayer path today; a true
+  `LivingFrontierServer` target remains blocked by the Launcher installed build (no Win64 Server platform).
+- **Server-authoritative gameplay.** Inventory moved from `TMap` to `TArray<FLFInventoryEntry>` (UHT rejects
+  replicated maps) and replicates with `ReplicatedUsing`; scanner flag replicates; `ServerInteract` is a
+  Server/Reliable/WithValidation RPC that re-traces on the server, so a client cannot pick the target actor or
+  fake its distance; `Harvest`, `TryCraftScanner`, `AddResource`, `RemoveResource`, `GrantScanner` all refuse
+  without authority.
+- **Replicated actors.** `ALFResourceNode` charges replicate with an `OnRep` that applies depletion; creatures
+  replicate with server-only AI (`Tick` early-returns clients); `ALFBlockoutGenerator` builds the basin on the
+  server only, fixing the duplicate-spawn defect found on clients earlier the same day.
+- **Verification harness.** `ALFAutoTestReporter` (replicated `AInfo`), spawned only under `-lfautotest`. Runs a
+  server self-check through the shipped interaction gate and a client-side write-refusal check; the HUD shows
+  the counters. Inert without the switch.
+- **Evidence** (`Documentation/AUDITS/2026-12-25-phase2-authority-evidence.md`): server + 2 clients, 2 `Join
+  succeeded`; server self-check 2 passed / 0 failed (out-of-range rejected, in-range accepted, `inventory 0 -> 1`);
+  both clients refused a direct `AddResource(...,99)`; replicated counters advanced on both clients from server
+  values only (`net mode 3`); reconnect produced a 3rd join and re-synced to current world state (tick 121).
+- **Cook.** `Game/Config/DefaultGame.ini` adds `DirectoriesToAlwaysCook` for `/Game/Materials` and `/Game/Maps`;
+  without it the cooker missed materials referenced by runtime `LoadObject` string paths.
+- **Not done, not claimed:** dedicated-server target, Nakama↔game-session integration, persistence across
+  restart, >2 concurrent clients, latency/packet-loss/load testing, and the human PIE feel pass.

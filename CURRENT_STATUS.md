@@ -1,7 +1,7 @@
 # CURRENT STATUS — THE LIVING FRONTIER
 
-Last updated: 2026-12-25 (Phase 0 complete + Phase 1 project compiles). Single living source of truth.
-No manufactured progress: unverified claims are marked as such.
+Last updated: 2026-12-25 (Phase 2 listen-server authority + replication proven with 2 clients).
+Single living source of truth. No manufactured progress: unverified claims are marked as such.
 
 ## Machine (audited)
 Core i7-240H (10c/16t) · 24 GB RAM · RTX 5050 Laptop **8 GB VRAM** · Windows 11.
@@ -29,13 +29,32 @@ Unreal Engine 5.7.4 at `C:\Users\shubh\Epic Games\UE_5.7` · Git+LFS · Docker �
   Nakama REST auth smoke **PASS** (`Tools/build-tools/nakama_smoke.py`: register/login returns token, local server);
   GitHub Actions CI added (`.github/workflows/ci.yml`, not yet pushed — no remote configured).
   **Blocker found:** `LivingFrontierServer` target fails *"Server targets are not currently supported from this
-  engine distribution"* — launcher UE 5.7.4 needs its optional server-support download (GUI option in Launcher);
-  interim dev path is editor-as-server (`UnrealEditor-Cmd -server`). Server Target.cs added for when support lands.
+  engine distribution"* — launcher UE 5.7.4 needs its optional server-support download (GUI option in Launcher).
+  **Resolved to a working substitute, not to a dedicated server (2026-12-25):** a monolithic `Game` build has
+  `WITH_SERVER_CODE=1` but `IsRunningDedicatedServer()` is false, so the `-server` switch creates no net driver.
+  A cooked monolithic exe launched with the URL `"LandingBasin?Listen"` does create a `GameNetDriver` and bind a
+  port, and that is what the Phase 2 evidence above was gathered on. The dedicated-server target is still blocked
+  by the installed build; Server Target.cs stays for when support lands.
 - **Unreal project compiles**: `LivingFrontier.uproject` (UE 5.7.4) + 8 modules (LFCore…LFUI) + Game/Editor Target.cs.
   Build (UBT, Win64 Development): **Result: Succeeded, exit 0** (2026-12-25). Headless editor smoke
   (`UnrealEditor-Cmd -run=CompileAllBlueprints -nullrhi`): **exit 0, 0 errors/warnings**.
 - Claude-side integrations: `unreal-engine-skills-for-claude-code` plugin installed · Context7 MCP connected ·
   Playwright MCP registered in Claude Code (first-run health check timed out on npx download; warms up on next use).
+- **Phase 2 authority + replication (2026-12-25)** — evidence in
+  `Documentation/AUDITS/2026-12-25-phase2-authority-evidence.md`:
+  - **A real server runs and clients join it.** Monolithic `LivingFrontier.exe "LandingBasin?Listen" -port=7777`
+    → `IpNetDriver listening on port 7777`; two client processes → two `Join succeeded`.
+  - **Server → client replication proven.** Replicated `ALFAutoTestReporter` counters arrive and advance on both
+    clients (`replicated server tick 50, harvests 1 ... local net mode 3`), and no client increments them locally.
+  - **Server-authoritative gameplay.** Server self-check through the shipped `TryInteractWith` gate:
+    out-of-range harvest **rejected**, in-range harvest **accepted** (`inventory 0 -> 1`), 2 passed / 0 failed.
+  - **Clients cannot write inventory.** Both clients attempted a direct `AddResource(..., 99)` and were refused
+    (`client-side inventory write rejected (0 -> 0)`).
+  - **Reconnect works.** Killing a client mid-session and rejoining produced a 3rd `Join succeeded`, and the new
+    process received current world state (tick 121, harvests 1) rather than a reset.
+  - Replicated gameplay actors: character (inventory `TArray<FLFInventoryEntry>`, scanner flag, `ServerInteract`
+    RPC with server-side re-trace + range re-validation), `ALFResourceNode` charges, creatures with server-only AI;
+    the blockout basin is now server-built only (fixed the client duplicate-spawn defect found 2026-12-25).
 
 ## What is incomplete
 - Phase 1 vertical slice not built yet: no map/content/gameplay code beyond module skeletons (next work).
@@ -44,6 +63,10 @@ Unreal Engine 5.7.4 at `C:\Users\shubh\Epic Games\UE_5.7` · Git+LFS · Docker �
   engine version or Epic's drop-in — do NOT add phantom plugins to the .uproject. Fallback: editor GUI normally.
 - CI (GitHub Actions), hooks enforcement, monitoring: designed, not yet implemented.
 - Nakama client auth + dedicated-server prototype: Phase 2 (server runs; no client connected yet).
+- **Phase 2 gaps that the evidence does not close** (all tracked in KNOWN_ISSUES):
+  no dedicated-server build (launcher engine limitation); the `ServerInteract` RPC's network round-trip is
+  unproven because headless clients send no input; no latency/packet-loss/bot-load testing; no persistence —
+  inventory is in-memory for the life of the server process and is not written to Nakama/PostgreSQL.
 
 ## Failures encountered + fixes (evidence trail)
 - Nakama compose: binary PATH, `migrate --database.address`, DSN user, 3.24 flag/name limits — fixed, healthy.

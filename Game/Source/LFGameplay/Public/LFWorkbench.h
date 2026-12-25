@@ -8,8 +8,9 @@ class UStaticMeshComponent;
 class ALivingFrontierCharacter;
 
 /**
- * Phase 1 crafting station: spends 3x FerriteShard to grant the Survey Scanner
- * (longer interact range). Phase 2 moves this transaction server-side.
+ * Crafting station: spends 3x FerriteShard to grant the Survey Scanner (longer interact
+ * range). Phase 2: the transaction runs on the server only; the bench replicates so
+ * clients see it, but holds no client-authoritative state.
  */
 UCLASS()
 class LFGAMEPLAY_API ALFWorkbench : public AActor
@@ -19,6 +20,7 @@ class LFGAMEPLAY_API ALFWorkbench : public AActor
 public:
 	ALFWorkbench();
 
+	/** Server-only. Returns false without authority, when already owned, or when short. */
 	UFUNCTION(BlueprintCallable, Category = "LF|Crafting")
 	bool TryCraftScanner(ALivingFrontierCharacter* Collector);
 

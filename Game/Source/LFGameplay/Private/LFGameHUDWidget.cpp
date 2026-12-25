@@ -5,6 +5,8 @@
 #include "Components/CanvasPanelSlot.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
+#include "Kismet/GameplayStatics.h"
+#include "LFAutoTestReporter.h"
 #include "LFResourceNode.h"
 #include "LFWorkbench.h"
 #include "LivingFrontierCharacter.h"
@@ -42,6 +44,11 @@ void ULFGameHUDWidget::NativeConstruct()
 
 	FerriteText = MakeLabel(WidgetTree, Stats, TEXT("Ferrite Shard: 0"));
 	ScannerText = MakeLabel(WidgetTree, Stats, TEXT("Survey Scanner: not crafted"));
+
+	// Hidden until -lfautotest spawns the reporter; shows the replicated server counters.
+	NetTestText = MakeLabel(WidgetTree, Stats, FString());
+	NetTestText->SetColorAndOpacity(FSlateColor(FLinearColor(0.4f, 0.9f, 1.f)));
+	NetTestText->SetVisibility(ESlateVisibility::Collapsed);
 
 	UTextBlock* Controls = MakeLabel(WidgetTree, Stats, TEXT("WASD move | Mouse look | Shift sprint | Space jump | E interact"));
 	Controls->SetColorAndOpacity(FSlateColor(FLinearColor(0.75f, 0.8f, 0.85f)));
@@ -95,5 +102,20 @@ void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 	if (!Prompt.IsEmpty())
 	{
 		PromptText->SetText(FText::FromString(Prompt));
+	}
+
+	// -lfautotest: display the server-authored counters. A client shows values it cannot write.
+	if (NetTestText)
+	{
+		const ALFAutoTestReporter* Reporter = Cast<ALFAutoTestReporter>(
+			UGameplayStatics::GetActorOfClass(GetWorld(), ALFAutoTestReporter::StaticClass()));
+		if (Reporter)
+		{
+			NetTestText->SetVisibility(ESlateVisibility::HitTestInvisible);
+			NetTestText->SetText(FText::FromString(FString::Printf(
+				TEXT("NET TEST | server ticks: %d | harvests: %d | authority: %d pass / %d fail"),
+				Reporter->ServerTicks, Reporter->ServerHarvests,
+				Reporter->AuthorityChecksPassed, Reporter->AuthorityChecksFailed)));
+		}
 	}
 }

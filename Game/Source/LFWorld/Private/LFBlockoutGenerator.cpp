@@ -53,6 +53,13 @@ void ALFBlockoutGenerator::BeginPlay()
 		return;
 	}
 
+	// The basin is server-built and replicated to clients. Without this gate every client
+	// spawns its own unowned copy (observed 2026-12-25: duplicate creatures on the client).
+	if (!HasAuthority())
+	{
+		return;
+	}
+
 	FRandomStream Stream(1337); // deterministic basin layout for reproducible playtests
 
 	// Ground slab: 400m x 400m, top surface at Z=0.

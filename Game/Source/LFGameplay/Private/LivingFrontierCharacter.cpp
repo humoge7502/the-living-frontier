@@ -4,15 +4,19 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/SpringArmComponent.h"
+#include "Kismet/GameplayStatics.h"
+#include "LFAutoTestReporter.h"
 #include "LFResourceNode.h"
 #include "LFWorkbench.h"
+#include "Net/UnrealNetwork.h"
 #include "UObject/ConstructorHelpers.h"
 
 ALivingFrontierCharacter::ALivingFrontierCharacter()
 {
-	// Phase 2 prep: replicated pawn (dedicated-server target builds; listen/dedicated sessions next).
+	// Phase 2: replicated pawn with server-authoritative inventory/scanner (listen and dedicated).
 	SetReplicates(true);
 	SetReplicateMovement(true);
 
@@ -51,6 +55,14 @@ ALivingFrontierCharacter::ALivingFrontierCharacter()
 	FollowCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("FollowCamera"));
 	FollowCamera->SetupAttachment(CameraBoom, USpringArmComponent::SocketName);
 	FollowCamera->bUsePawnControlRotation = false;
+}
+
+void ALivingFrontierCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+
+	DOREPLIFETIME(ALivingFrontierCharacter, Inventory);
+	DOREPLIFETIME(ALivingFrontierCharacter, bHasScanner);
 }
 
 void ALivingFrontierCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
@@ -111,13 +123,29 @@ void ALivingFrontierCharacter::EndSprint()
 
 AActor* ALivingFrontierCharacter::TraceInteractTarget() const
 {
-	if (!FollowCamera || !GetWorld())
+	if (!GetWorld())
 	{
 		return nullptr;
 	}
 
-	const FVector Start = FollowCamera->GetComponentLocation();
-	const FVector End = Start + FollowCamera->GetComponentRotation().Vector() * InteractRangeCm;
+	// The camera exists on the owning client and on a listen server's local player. A dedicated
+	// server has no camera for remote clients, so fall back to the pawn's eye view point.
+	FVector Start;
+	FVector Direction;
+	if (FollowCamera && FollowCamera->IsActive())
+	{
+		Start = FollowCamera->GetComponentLocation();
+		Direction = FollowCamera->GetComponentRotation().Vector();
+	}
+	else
+	{
+		FVector ViewLocation;
+		FRotator ViewRotation;
+		GetActorEyesViewPoint(ViewLocation, ViewRotation);
+		Start = ViewLocation;
+		Direction = ViewRotation.Vector();
+	}
+	const FVector End = Start + Direction * InteractRangeCm;
 
 	FHitResult Hit;
 	const FCollisionQueryParams Params(FName(TEXT("InteractTrace")), false, this);
@@ -126,54 +154,153 @@ AActor* ALivingFrontierCharacter::TraceInteractTarget() const
 
 void ALivingFrontierCharacter::Interact()
 {
-	AActor* Target = TraceInteractTarget();
+	if (!IsLocallyControlled())
+	{
+		return;
+	}
+
+	if (HasAuthority())
+	{
+		TryInteractWith(TraceInteractTarget());
+		return;
+	}
+
+	// Client: request the interaction; the server re-traces and validates range itself.
+	ServerInteract();
+}
+
+bool ALivingFrontierCharacter::ServerInteract_Validate()
+{
+	return true;
+}
+
+void ALivingFrontierCharacter::ServerInteract_Implementation()
+{
+	TryInteractWith(TraceInteractTarget());
+}
+
+bool ALivingFrontierCharacter::TryInteractWith(AActor* Target)
+{
+	if (!HasAuthority() || !Target)
+	{
+		return false;
+	}
+
+	// Server-side range re-validation: a client can neither choose the actor nor its own distance.
+	const float MaxRange = InteractRangeCm + 150.f; // slack for interp/latency between poses
+	if (FVector::Dist(Target->GetActorLocation(), GetActorLocation()) > MaxRange)
+	{
+		return false;
+	}
+
 	if (ALFResourceNode* Node = Cast<ALFResourceNode>(Target))
 	{
-		Node->Harvest(this);
+		const bool bHarvested = Node->Harvest(this);
+		if (bHarvested)
+		{
+			// Dev harness only: the reporter exists solely under -lfautotest.
+			if (ALFAutoTestReporter* Reporter = Cast<ALFAutoTestReporter>(
+				UGameplayStatics::GetActorOfClass(GetWorld(), ALFAutoTestReporter::StaticClass())))
+			{
+				Reporter->RecordServerHarvest();
+			}
+		}
+		return bHarvested;
 	}
-	else if (ALFWorkbench* Bench = Cast<ALFWorkbench>(Target))
+	if (ALFWorkbench* Bench = Cast<ALFWorkbench>(Target))
 	{
-		Bench->TryCraftScanner(this);
+		return Bench->TryCraftScanner(this);
 	}
+	return false;
+}
+
+FLFInventoryEntry* ALivingFrontierCharacter::FindInventoryEntry(FName ResourceId)
+{
+	return Inventory.FindByPredicate([ResourceId](const FLFInventoryEntry& Entry)
+	{
+		return Entry.ResourceId == ResourceId;
+	});
+}
+
+const FLFInventoryEntry* ALivingFrontierCharacter::FindInventoryEntry(FName ResourceId) const
+{
+	return Inventory.FindByPredicate([ResourceId](const FLFInventoryEntry& Entry)
+	{
+		return Entry.ResourceId == ResourceId;
+	});
 }
 
 void ALivingFrontierCharacter::AddResource(FName ResourceId, int32 Count)
 {
-	if (Count == 0)
+	if (!HasAuthority() || Count == 0)
 	{
 		return;
 	}
-	const int32 NewTotal = Inventory.FindOrAdd(ResourceId) + Count;
-	Inventory[ResourceId] = FMath::Max(0, NewTotal);
 
-	if (GEngine)
+	if (FLFInventoryEntry* Entry = FindInventoryEntry(ResourceId))
 	{
-		GEngine->AddOnScreenDebugMessage(-1, 3.f, FColor::Green,
-			FString::Printf(TEXT("Collected %s x%d (total %d)"), *ResourceId.ToString(), Count, FMath::Max(0, NewTotal)));
+		Entry->Count = FMath::Max(0, Entry->Count + Count);
 	}
+	else
+	{
+		FLFInventoryEntry NewEntry;
+		NewEntry.ResourceId = ResourceId;
+		NewEntry.Count = FMath::Max(0, Count);
+		Inventory.Add(NewEntry);
+	}
+	OnRep_Inventory();
 }
 
 int32 ALivingFrontierCharacter::GetResourceCount(FName ResourceId) const
 {
-	const int32* Found = Inventory.Find(ResourceId);
-	return Found ? *Found : 0;
+	const FLFInventoryEntry* Entry = FindInventoryEntry(ResourceId);
+	return Entry ? Entry->Count : 0;
 }
 
 bool ALivingFrontierCharacter::RemoveResource(FName ResourceId, int32 Count)
 {
-	if (Count <= 0 || GetResourceCount(ResourceId) < Count)
+	if (!HasAuthority() || Count <= 0)
 	{
 		return false;
 	}
-	Inventory[ResourceId] -= Count;
+
+	FLFInventoryEntry* Entry = FindInventoryEntry(ResourceId);
+	if (!Entry || Entry->Count < Count)
+	{
+		return false;
+	}
+	Entry->Count -= Count;
+	OnRep_Inventory();
 	return true;
 }
 
 void ALivingFrontierCharacter::GrantScanner()
 {
+	if (!HasAuthority() || bHasScanner)
+	{
+		return;
+	}
 	bHasScanner = true;
-	InteractRangeCm = 650.f;
-	if (GEngine)
+	ApplyScannerState(true);
+	OnRep_HasScanner();
+}
+
+void ALivingFrontierCharacter::ApplyScannerState(bool bNewHasScanner)
+{
+	InteractRangeCm = bNewHasScanner ? ScannerInteractRangeCm : BaseInteractRangeCm;
+}
+
+void ALivingFrontierCharacter::OnRep_Inventory()
+{
+	// Replicated map changed (initial replication or a server mutation). The HUD polls
+	// GetResourceCount() while drawing, so nothing to cache here; presentation feedback
+	// (pickup VFX/SFX) hooks in at this point without ever touching authority code.
+}
+
+void ALivingFrontierCharacter::OnRep_HasScanner()
+{
+	ApplyScannerState(bHasScanner);
+	if (bHasScanner && IsLocallyControlled() && GEngine)
 	{
 		GEngine->AddOnScreenDebugMessage(-1, 4.f, FColor::Cyan, TEXT("Survey Scanner online: interact range extended."));
 	}

@@ -8,9 +8,8 @@ class UStaticMeshComponent;
 class ALivingFrontierCharacter;
 
 /**
- * Harvestable resource node (Phase 1 slice: local authority; Phase 2 moves
- * validation server-side — the verb stays Harvest(collector)).
- * Depletes per charge, then respawns after RespawnDelaySeconds.
+ * Harvestable ferrite node. Phase 2: charges are server-authoritative and replicated;
+ * Harvest() only mutates on the server. Depletes per charge, then respawns.
  */
 UCLASS()
 class LFGAMEPLAY_API ALFResourceNode : public AActor
@@ -20,6 +19,9 @@ class LFGAMEPLAY_API ALFResourceNode : public AActor
 public:
 	ALFResourceNode();
 
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+	/** Server-only. Returns false when out of charges or called without authority. */
 	UFUNCTION(BlueprintCallable, Category = "LF|Resource")
 	bool Harvest(ALivingFrontierCharacter* Collector);
 
@@ -35,12 +37,20 @@ public:
 protected:
 	virtual void BeginPlay() override;
 
+	/** Applies charge-dependent presentation (scale / hidden / collision) on every machine. */
+	void ApplyDepletionState();
+
+	UFUNCTION()
+	void OnRep_Charges();
+
 private:
 	void Respawn();
 
 	UPROPERTY(VisibleAnywhere, Category = "LF|Resource")
 	TObjectPtr<UStaticMeshComponent> Mesh;
 
+	UPROPERTY(ReplicatedUsing = OnRep_Charges)
 	int32 ChargesRemaining = 0;
+
 	FTimerHandle RespawnTimer;
 };
