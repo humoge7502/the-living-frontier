@@ -42,6 +42,23 @@ public:
 	UPROPERTY(Replicated)
 	int32 AuthorityChecksFailed = 0;
 
+	/**
+	 * Client -> server RPC probe (KI-008). The server positions a *remote* client's pawn near a node
+	 * and arms this flag; the client then calls the real ALivingFrontierCharacter::Interact(), which
+	 * sends the ServerInteract RPC over the wire. The server decides pass/fail from its own harvest
+	 * counter, so a client cannot produce a pass by merely claiming success.
+	 */
+	UPROPERTY(Replicated)
+	bool bRpcProbeActive = false;
+
+	/** 1 once a client-originated ServerInteract has been applied by the server. */
+	UPROPERTY(Replicated)
+	int32 RpcProbePassed = 0;
+
+	/** 1 if the probe was armed and no harvest arrived before the timeout. */
+	UPROPERTY(Replicated)
+	int32 RpcProbeFailed = 0;
+
 	/** Server-only: increments ServerHarvests when an authoritative harvest succeeds. */
 	void RecordServerHarvest();
 
@@ -53,8 +70,18 @@ private:
 	 */
 	void RunAuthoritySelfCheck();
 
+	/** Server-only. Waits for a remote client pawn, aims it at a node, then arms the RPC probe. */
+	void ArmRpcProbe();
+
+	/** Server-only. Fails the probe if no authoritative harvest arrived before the deadline. */
+	void FailRpcProbeIfNoHarvest();
+
 	float TickAccumulator = 0.f;
 	int32 SelfCheckAttempts = 0;
+	int32 RpcProbeAttempts = 0;
+	int32 RpcProbeBaseline = 0;
 	bool bClientWriteChecked = false;
+	bool bRpcProbeFired = false;
 	FTimerHandle SelfCheckTimer;
+	FTimerHandle RpcProbeTimer;
 };

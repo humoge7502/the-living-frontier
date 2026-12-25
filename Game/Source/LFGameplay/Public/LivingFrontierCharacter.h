@@ -64,6 +64,14 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "LF|Interact")
 	bool TryInteractWith(AActor* Target);
 
+	/**
+	 * The interact verb, bound to the Interact input action. Public so the multiplayer harness can
+	 * drive the *same* path a player does — including the client -> ServerInteract RPC — instead of
+	 * calling server-side functions directly, which would leave the RPC wire path unproven (KI-008).
+	 */
+	UFUNCTION(BlueprintCallable, Category = "LF|Interact")
+	void Interact();
+
 protected:
 	void MoveForward(float Value);
 	void MoveRight(float Value);
@@ -71,7 +79,6 @@ protected:
 	void LookUpAtRate(float Value);
 	void BeginSprint();
 	void EndSprint();
-	void Interact();
 
 	/**
 	 * Client -> server interaction request. The server re-runs the trace itself, so a client

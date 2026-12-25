@@ -13,7 +13,9 @@ ALFResourceNode::ALFResourceNode()
 	PrimaryActorTick.bCanEverTick = false;
 
 	// Phase 2: node state is owned by the server and replicated to clients.
-	SetReplicates(true);
+	// Assign the flag directly rather than via SetReplicates(): the setter runs against the class
+	// default object before the actor is initialized and emits LogActor warnings at cook (KI-010).
+	bReplicates = true;
 	SetReplicateMovement(false);
 
 	Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mesh"));

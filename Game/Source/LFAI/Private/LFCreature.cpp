@@ -13,7 +13,8 @@ ALFCreature::ALFCreature()
 	PrimaryActorTick.bCanEverTick = true;
 
 	// Phase 2: server-simulated creatures with replicated movement.
-	SetReplicates(true);
+	// Direct flag assignment — SetReplicates() on the CDO warns at cook (KI-010).
+	bReplicates = true;
 	SetReplicateMovement(true);
 
 	GetCapsuleComponent()->InitCapsuleSize(55.f, 70.f);

@@ -17,7 +17,8 @@
 ALivingFrontierCharacter::ALivingFrontierCharacter()
 {
 	// Phase 2: replicated pawn with server-authoritative inventory/scanner (listen and dedicated).
-	SetReplicates(true);
+	// Direct flag assignment — SetReplicates() on the CDO warns at cook (KI-010).
+	bReplicates = true;
 	SetReplicateMovement(true);
 
 	GetCapsuleComponent()->InitCapsuleSize(42.f, 96.f);

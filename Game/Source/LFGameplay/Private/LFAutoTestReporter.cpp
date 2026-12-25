@@ -3,7 +3,6 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
-#include "GameFramework/PlayerState.h"
 #include "Kismet/GameplayStatics.h"
 #include "LFGameplay.h"
 #include "LFResourceNode.h"
@@ -28,6 +27,9 @@ void ALFAutoTestReporter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	DOREPLIFETIME(ALFAutoTestReporter, ServerHarvests);
 	DOREPLIFETIME(ALFAutoTestReporter, AuthorityChecksPassed);
 	DOREPLIFETIME(ALFAutoTestReporter, AuthorityChecksFailed);
+	DOREPLIFETIME(ALFAutoTestReporter, bRpcProbeActive);
+	DOREPLIFETIME(ALFAutoTestReporter, RpcProbePassed);
+	DOREPLIFETIME(ALFAutoTestReporter, RpcProbeFailed);
 }
 
 void ALFAutoTestReporter::BeginPlay()
@@ -42,6 +44,10 @@ void ALFAutoTestReporter::BeginPlay()
 	// One-shot, server-only proof of the interaction gate. Delayed so a client can connect first
 	// and observe the resulting counter change arrive over the wire.
 	GetWorldTimerManager().SetTimer(SelfCheckTimer, this, &ALFAutoTestReporter::RunAuthoritySelfCheck, 8.f, false);
+
+	// The RPC probe needs a *remote* pawn, so it waits for one instead of running on a timer from
+	// the start; a listen server's own local player would not exercise the wire path.
+	GetWorldTimerManager().SetTimer(RpcProbeTimer, this, &ALFAutoTestReporter::ArmRpcProbe, 10.f, false);
 }
 
 void ALFAutoTestReporter::Tick(float DeltaSeconds)
@@ -81,14 +87,30 @@ void ALFAutoTestReporter::Tick(float DeltaSeconds)
 			}
 		}
 
+		// RPC probe: when the server has aimed this client's pawn at a node and armed the probe,
+		// fire the *real* interact verb. This is what sends ServerInteract over the wire; a build
+		// where the RPC never arrives cannot produce the server-side harvest the server checks for.
+		if (bRpcProbeActive && !bRpcProbeFired)
+		{
+			if (ALivingFrontierCharacter* ClientPawn = Cast<ALivingFrontierCharacter>(
+				UGameplayStatics::GetPlayerPawn(this, 0)))
+			{
+				bRpcProbeFired = true;
+				UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest CLIENT: RPC probe firing Interact() (net mode %d)."),
+					static_cast<int32>(World->GetNetMode()));
+				ClientPawn->Interact();
+			}
+		}
+
 		// Prove the counter arrived from the server rather than being simulated here.
 		// Print once per second using the replicated value only.
 		TickAccumulator += DeltaSeconds;
 		if (TickAccumulator >= 1.f)
 		{
 			TickAccumulator -= 1.f;
-			UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest CLIENT: replicated server tick %d, harvests %d, authority checks %d pass / %d fail (local net mode %d)"),
-				ServerTicks, ServerHarvests, AuthorityChecksPassed, AuthorityChecksFailed, static_cast<int32>(World->GetNetMode()));
+			UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest CLIENT: replicated server tick %d, harvests %d, authority checks %d pass / %d fail, rpc probe %d pass / %d fail (local net mode %d)"),
+				ServerTicks, ServerHarvests, AuthorityChecksPassed, AuthorityChecksFailed,
+				RpcProbePassed, RpcProbeFailed, static_cast<int32>(World->GetNetMode()));
 		}
 		return;
 	}
@@ -200,4 +222,99 @@ void ALFAutoTestReporter::RunAuthoritySelfCheck()
 	// runs in the !HasAuthority() branch of Tick() and reports "authority check 3" there.
 
 	UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: authority self-check complete - %d passed, %d failed."), AuthorityChecksPassed, AuthorityChecksFailed);
+}
+
+void ALFAutoTestReporter::ArmRpcProbe()
+{
+	if (!HasAuthority() || bRpcProbeActive || RpcProbePassed || RpcProbeFailed)
+	{
+		return;
+	}
+
+	// Find a remote (client-owned) pawn. On a listen server the host's controller is local and each
+	// client's controller is not, so a non-local controller is a genuine remote client. The host's
+	// own pawn would not exercise the client -> server RPC path at all.
+	ALivingFrontierCharacter* RemotePawn = nullptr;
+	APlayerController* RemotePC = nullptr;
+	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+	{
+		APlayerController* PC = It->Get();
+		if (!PC || PC->IsLocalController())
+		{
+			continue;
+		}
+		if (ALivingFrontierCharacter* Candidate = Cast<ALivingFrontierCharacter>(PC->GetPawn()))
+		{
+			RemotePawn = Candidate;
+			RemotePC = PC;
+			break;
+		}
+	}
+
+	if (!RemotePawn)
+	{
+		if (++RpcProbeAttempts < 90)
+		{
+			GetWorldTimerManager().SetTimer(RpcProbeTimer, this, &ALFAutoTestReporter::ArmRpcProbe, 2.f, false);
+			return;
+		}
+		++RpcProbeFailed;
+		UE_LOG(LogLFGameplay, Warning, TEXT("LFAutoTest SERVER: RPC probe skipped - no remote client pawn after %d attempts."), RpcProbeAttempts);
+		return;
+	}
+
+	ALFResourceNode* Node = nullptr;
+	for (TActorIterator<ALFResourceNode> It(GetWorld()); It; ++It)
+	{
+		if (It->GetActorLocation().Z > -1000.f)
+		{
+			Node = *It;
+			break;
+		}
+	}
+	if (!Node)
+	{
+		++RpcProbeFailed;
+		UE_LOG(LogLFGameplay, Warning, TEXT("LFAutoTest SERVER: RPC probe skipped - no resource node in world."));
+		return;
+	}
+
+	// Place the client's pawn in range, then aim its controller straight at the node so the
+	// client-side trace in Interact() hits the node and the RPC is actually sent.
+	const FVector StandPoint = Node->GetActorLocation() + FVector(160.f, 0.f, 40.f);
+	RemotePawn->SetActorLocation(StandPoint, false, nullptr, ETeleportType::TeleportPhysics);
+	const FRotator Aim = (Node->GetActorLocation() - StandPoint).Rotation();
+	RemotePC->SetControlRotation(Aim);
+
+	RpcProbeBaseline = ServerHarvests;
+	bRpcProbeActive = true;
+
+	UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: RPC probe armed for pawn '%s' aimed at node at %s (baseline harvests %d)."),
+		*RemotePawn->GetName(), *Node->GetActorLocation().ToCompactString(), RpcProbeBaseline);
+
+	// Check the outcome at the deadline rather than trusting the client to report success.
+	GetWorldTimerManager().SetTimer(RpcProbeTimer, this, &ALFAutoTestReporter::FailRpcProbeIfNoHarvest, 12.f, false);
+}
+
+void ALFAutoTestReporter::FailRpcProbeIfNoHarvest()
+{
+	if (!HasAuthority() || !bRpcProbeActive)
+	{
+		return;
+	}
+
+	if (ServerHarvests > RpcProbeBaseline)
+	{
+		++RpcProbePassed;
+		UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: RPC probe PASS - a client-originated ServerInteract produced an authoritative harvest (%d -> %d)."),
+			RpcProbeBaseline, ServerHarvests);
+	}
+	else
+	{
+		++RpcProbeFailed;
+		UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: RPC PROBE FAILED - no authoritative harvest arrived after a client fired Interact() (harvests stayed %d)."),
+			RpcProbeBaseline);
+	}
+
+	bRpcProbeActive = false;
 }

@@ -11,7 +11,8 @@ ALFWorkbench::ALFWorkbench()
 	PrimaryActorTick.bCanEverTick = false;
 
 	// Clients see the bench; the crafting transaction itself is server-only (NETWORKING.md §7).
-	SetReplicates(true);
+	// Direct flag assignment — SetReplicates() on the CDO warns at cook (KI-010).
+	bReplicates = true;
 	SetReplicateMovement(false);
 
 	BaseMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("BaseMesh"));
