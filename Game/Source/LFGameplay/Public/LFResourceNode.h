@@ -34,6 +34,16 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "LF|Resource")
 	int32 MaxCharges = 3;
 
+	/**
+	 * Credits paid per successful harvest.
+	 *
+	 * Credits were previously unreachable: nothing in the shipped game ever called AddCredits,
+	 * so the currency existed only in tests. Paying a small bounty per unit gathered makes the
+	 * balance a real consequence of play, which also means it is worth persisting.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "LF|Resource")
+	int32 CreditBountyPerHarvest = 5;
+
 protected:
 	virtual void BeginPlay() override;
 

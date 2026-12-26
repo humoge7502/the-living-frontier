@@ -79,6 +79,9 @@ bool ALFResourceNode::Harvest(ALivingFrontierCharacter* Collector)
 
 	--ChargesRemaining;
 	Collector->AddResource(ResourceId, YieldPerHarvest);
+	// Server-authoritative bounty: paid from the same gate as the resource, so a client cannot
+	// mint credits by calling this directly (AddCredits no-ops without authority anyway).
+	Collector->AddCredits(CreditBountyPerHarvest);
 	ApplyDepletionState();
 
 	if (ChargesRemaining <= 0)
