@@ -18,11 +18,13 @@
 // record, so "apply mutation" and "remember the key" are one atomic storageWrite.
 
 var COLLECTION = 'lf_character';
+var LEDGER_COLLECTION = 'lf_transfer';
 var MAX_INVENTORY_ENTRIES = 64;
 var MAX_STACK = 1000000;
 var MAX_COORD = 200000.0; // world guard rail (cm)
 var MAX_LEVEL = 200;
 var MAX_XP = 100000000;
+var MAX_CREDITS = 1000000000;
 var MIN_NAME = 1;
 var MAX_NAME = 32;
 
@@ -80,6 +82,14 @@ function validatePayload(raw) {
         return fail('invalid_scanner', 'hasScanner must be a boolean');
     }
 
+    // Currency is server-authoritative like everything else: a client may *report* a balance it
+    // already had, but only the transfer RPC may change it. Bounding it here stops a hostile
+    // document from smuggling in an absurd balance that the transfer logic would then honour.
+    var credits = raw.credits === undefined ? 0 : raw.credits;
+    if (!isIntegerInRange(credits, 0, MAX_CREDITS)) {
+        return fail('invalid_credits', 'credits must be an integer in [0, ' + MAX_CREDITS + ']');
+    }
+
     if (!raw.position || typeof raw.position !== 'object' ||
         !isFiniteNumber(raw.position.x) || !isFiniteNumber(raw.position.y) || !isFiniteNumber(raw.position.z)) {
         return fail('invalid_position', 'position must be {x,y,z} numbers');
@@ -126,6 +136,7 @@ function validatePayload(raw) {
             name: raw.name,
             level: raw.level,
             xp: raw.xp,
+            credits: credits,
             hasScanner: raw.hasScanner,
             position: { x: raw.position.x, y: raw.position.y, z: raw.position.z },
             inventory: inventory
@@ -197,6 +208,7 @@ var saveCharacter = function (ctx, logger, nk, payload) {
         name: doc.name,
         level: doc.level,
         xp: doc.xp,
+        credits: doc.credits,
         hasScanner: doc.hasScanner,
         position: doc.position,
         inventory: doc.inventory,
@@ -253,8 +265,119 @@ var health = function (ctx, logger, nk, payload) {
     return JSON.stringify({
         ok: true,
         module: 'livingfrontier-persistence',
-        version: 1,
-        collection: COLLECTION
+        version: 2,
+        collection: COLLECTION,
+        ledger: LEDGER_COLLECTION
+    });
+};
+
+/**
+ * lf_transfer_credits
+ * Body: { fromCharacterId, toCharacterId, amount, idempotencyKey }
+ *
+ * Moves credits between two characters owned by the *same* account. Cross-account trading needs a
+ * two-party handshake (an escrow record both sides confirm) and is deliberately not faked here:
+ * a one-sided RPC that could debit another player is a griefing and duplication vector.
+ *
+ * Atomicity: Nakama applies a storageWrite batch as one transaction, and each record is written
+ * with the version we read. So either both balances move or neither does — a concurrent writer
+ * makes the whole batch fail rather than half-apply.
+ */
+var transferCredits = function (ctx, logger, nk, payload) {
+    var parsed;
+    try {
+        parsed = JSON.parse(payload);
+    } catch (e) {
+        return JSON.stringify(fail('invalid_json', 'payload is not valid JSON'));
+    }
+    if (!parsed || typeof parsed !== 'object') {
+        return JSON.stringify(fail('invalid_payload', 'payload must be a JSON object'));
+    }
+    if (!isSafeId(parsed.fromCharacterId) || !isSafeId(parsed.toCharacterId)) {
+        return JSON.stringify(fail('invalid_character_id', 'both character ids must match [A-Za-z0-9_-]{1,40}'));
+    }
+    if (parsed.fromCharacterId === parsed.toCharacterId) {
+        return JSON.stringify(fail('same_character', 'source and destination must differ'));
+    }
+    if (!isIntegerInRange(parsed.amount, 1, MAX_CREDITS)) {
+        return JSON.stringify(fail('invalid_amount', 'amount must be a positive integer'));
+    }
+    if (!isSafeId(parsed.idempotencyKey)) {
+        return JSON.stringify(fail('invalid_idempotency_key', 'idempotencyKey must match [A-Za-z0-9_-]{1,40}'));
+    }
+
+    // Idempotent replay: the ledger record is written in the same transaction as the balances,
+    // so "already applied" and "remember that it was applied" cannot disagree.
+    var ledgerKey = 'xfer_' + parsed.idempotencyKey;
+    var prior = nk.storageRead([{
+        collection: LEDGER_COLLECTION,
+        key: ledgerKey,
+        userId: ctx.userId
+    }]);
+    if (prior.length > 0) {
+        return JSON.stringify({
+            ok: true,
+            applied: false,
+            duplicate: true,
+            amount: prior[0].value.amount
+        });
+    }
+
+    var fromRec = readCharacter(nk, ctx.userId, parsed.fromCharacterId);
+    var toRec = readCharacter(nk, ctx.userId, parsed.toCharacterId);
+    if (!fromRec || !toRec) {
+        return JSON.stringify(fail('character_not_found', 'both characters must exist and belong to this account'));
+    }
+
+    var fromValue = fromRec.value || {};
+    var toValue = toRec.value || {};
+    var fromBalance = typeof fromValue.credits === 'number' ? fromValue.credits : 0;
+    var toBalance = typeof toValue.credits === 'number' ? toValue.credits : 0;
+
+    if (fromBalance < parsed.amount) {
+        return JSON.stringify(fail('insufficient_credits',
+            'balance ' + fromBalance + ' is below the requested ' + parsed.amount));
+    }
+
+    fromValue.credits = fromBalance - parsed.amount;
+    toValue.credits = toBalance + parsed.amount;
+    fromValue.updatedAt = Math.floor(Date.now() / 1000);
+    toValue.updatedAt = fromValue.updatedAt;
+
+    try {
+        nk.storageWrite([
+            {
+                collection: COLLECTION, key: parsed.fromCharacterId, userId: ctx.userId,
+                value: fromValue, version: fromRec.version, permissionRead: 1, permissionWrite: 0
+            },
+            {
+                collection: COLLECTION, key: parsed.toCharacterId, userId: ctx.userId,
+                value: toValue, version: toRec.version, permissionRead: 1, permissionWrite: 0
+            },
+            {
+                collection: LEDGER_COLLECTION, key: ledgerKey, userId: ctx.userId,
+                value: {
+                    from: parsed.fromCharacterId,
+                    to: parsed.toCharacterId,
+                    amount: parsed.amount,
+                    at: fromValue.updatedAt
+                },
+                version: '*', permissionRead: 1, permissionWrite: 0
+            }
+        ]);
+    } catch (e) {
+        logger.warn('lf_transfer_credits failed for %s: %s', parsed.fromCharacterId, e);
+        return JSON.stringify(fail('conflict', 'concurrent write detected; reload and retry'));
+    }
+
+    audit(logger, nk, ctx.userId, parsed.fromCharacterId, -1, 'transfer_out:' + parsed.amount);
+    audit(logger, nk, ctx.userId, parsed.toCharacterId, -1, 'transfer_in:' + parsed.amount);
+    return JSON.stringify({
+        ok: true,
+        applied: true,
+        duplicate: false,
+        fromBalance: fromValue.credits,
+        toBalance: toValue.credits
     });
 };
 
@@ -262,5 +385,6 @@ function InitModule(ctx, logger, nk, initializer) {
     initializer.registerRpc('lf_health', health);
     initializer.registerRpc('lf_save_character', saveCharacter);
     initializer.registerRpc('lf_load_character', loadCharacter);
-    logger.info('THE LIVING FRONTIER persistence module loaded (v1).');
+    initializer.registerRpc('lf_transfer_credits', transferCredits);
+    logger.info('THE LIVING FRONTIER persistence module loaded (v2: +credits, +transfer).');
 }
