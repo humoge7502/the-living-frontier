@@ -7,6 +7,7 @@
 #include "Components/VerticalBox.h"
 #include "Kismet/GameplayStatics.h"
 #include "LFAutoTestReporter.h"
+#include "LFPersistenceComponent.h"
 #include "LFResourceNode.h"
 #include "LFWorkbench.h"
 #include "LivingFrontierCharacter.h"
@@ -43,7 +44,14 @@ void ULFGameHUDWidget::NativeConstruct()
 	}
 
 	FerriteText = MakeLabel(WidgetTree, Stats, TEXT("Ferrite Shard: 0"));
+	CreditsText = MakeLabel(WidgetTree, Stats, TEXT("Credits: 0"));
+	CreditsText->SetColorAndOpacity(FSlateColor(FLinearColor(0.85f, 0.92f, 0.55f)));
 	ScannerText = MakeLabel(WidgetTree, Stats, TEXT("Survey Scanner: not crafted"));
+
+	// Shows where the character's state came from, so a player (or QA) can tell at a glance
+	// whether this session is backed by the server or running purely in memory.
+	PersistText = MakeLabel(WidgetTree, Stats, FString());
+	PersistText->SetColorAndOpacity(FSlateColor(FLinearColor(0.6f, 0.75f, 0.8f)));
 
 	// Hidden until -lfautotest spawns the reporter; shows the replicated server counters.
 	NetTestText = MakeLabel(WidgetTree, Stats, FString());
@@ -83,6 +91,27 @@ void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 
 	FerriteText->SetText(FText::FromString(
 		FString::Printf(TEXT("Ferrite Shard: %d"), Character->GetResourceCount(TEXT("FerriteShard")))));
+	if (CreditsText)
+	{
+		CreditsText->SetText(FText::FromString(
+			FString::Printf(TEXT("Credits: %d"), Character->GetCredits())));
+	}
+	if (PersistText)
+	{
+		// The component only exists on the server; clients show the replicated result instead of
+		// a status, so hide the line rather than printing a misleading "disabled".
+		const ULFPersistenceComponent* Persistence = Character->GetPersistence();
+		if (Persistence && Persistence->GetState() != ELFPersistenceState::Disabled)
+		{
+			PersistText->SetVisibility(ESlateVisibility::HitTestInvisible);
+			PersistText->SetText(FText::FromString(
+				FString::Printf(TEXT("%s"), *Persistence->GetStatusText())));
+		}
+		else
+		{
+			PersistText->SetVisibility(ESlateVisibility::Collapsed);
+		}
+	}
 	ScannerText->SetText(FText::FromString(Character->HasScanner()
 		? TEXT("Survey Scanner: ONLINE (extended interact range)")
 		: TEXT("Survey Scanner: not crafted — Workbench needs 3x Ferrite")));

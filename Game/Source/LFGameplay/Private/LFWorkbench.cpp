@@ -42,6 +42,19 @@ ALFWorkbench::ALFWorkbench()
 	TopMesh->SetRelativeLocation(FVector(0.f, 0.f, 62.f));
 	TopMesh->SetRelativeScale3D(FVector(2.0f, 0.9f, 0.22f));
 
+	// Authored bench (Art/Source/generate_assets.py, ~140cm long, origin at the feet). One mesh
+	// replaces the two blockout slabs, so the original "top" part is hidden rather than left
+	// floating where the elevated slab used to be.
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> BenchMesh(TEXT("/Game/Art/Meshes/SM_Workbench"));
+	if (BenchMesh.Succeeded())
+	{
+		BaseMesh->SetStaticMesh(BenchMesh.Object);
+		BaseMesh->SetRelativeScale3D(FVector(1.f, 1.f, 1.f));
+		BaseMesh->SetRelativeLocation(FVector::ZeroVector);
+		TopMesh->SetVisibility(false);
+		TopMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	}
+
 	for (UStaticMeshComponent* Part : { BaseMesh, TopMesh })
 	{
 		Part->SetCollisionObjectType(ECC_WorldDynamic);

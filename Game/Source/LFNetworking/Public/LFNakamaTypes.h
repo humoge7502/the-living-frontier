@@ -57,6 +57,13 @@ struct LFNETWORKING_API FLFNakamaCharacterDoc
 	UPROPERTY()
 	int32 Xp = 0;
 
+	/**
+	 * Credit balance. Server-authoritative: the backend bounds it and only the transfer RPC may
+	 * change it, so the client reports what it was told rather than what it decided.
+	 */
+	UPROPERTY()
+	int32 Credits = 0;
+
 	UPROPERTY()
 	bool bHasScanner = false;
 

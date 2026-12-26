@@ -54,6 +54,18 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "LF|Inventory")
 	bool HasScanner() const { return bHasScanner; }
 
+	/** Server-authoritative credit balance. Clients read the replicated value only. */
+	UFUNCTION(BlueprintCallable, Category = "LF|Economy")
+	int32 GetCredits() const { return Credits; }
+
+	/** Server-only. Credits a character from an authoritative source (harvest bounty, transfer). */
+	UFUNCTION(BlueprintCallable, Category = "LF|Economy")
+	void AddCredits(int32 Amount);
+
+	/** Server-only. Spends credits if affordable; returns false with no mutation when short. */
+	UFUNCTION(BlueprintCallable, Category = "LF|Economy")
+	bool SpendCredits(int32 Amount);
+
 	/** Crafting reward: extends interact range (Survey Scanner). Server-only mutation. */
 	UFUNCTION(BlueprintCallable, Category = "LF|Inventory")
 	void GrantScanner();
@@ -82,6 +94,9 @@ public:
 	TArray<FLFNakamaItemStack> ExportInventoryForPersistence() const;
 	void RestorePersistedState(bool bInHasScanner, const TArray<FLFNakamaItemStack>& Stacks, const FVector& Position);
 
+	/** Server-only. Applies a loaded credit balance, clamped to the backend's ceiling. */
+	void RestoreCredits(int32 InCredits);
+
 	/** Wired by the game mode; friendships live in the game mode, not the pawn. */
 	ULFPersistenceComponent* GetPersistence() const { return PersistenceComponent; }
 
@@ -106,6 +121,9 @@ protected:
 	UFUNCTION()
 	void OnRep_HasScanner();
 
+	UFUNCTION()
+	void OnRep_Credits();
+
 private:
 	void ApplyScannerState(bool bNewHasScanner);
 
@@ -125,6 +143,15 @@ private:
 
 	UPROPERTY(ReplicatedUsing = OnRep_HasScanner)
 	bool bHasScanner = false;
+
+	/**
+	 * Replicated currency. Bounded by the same ceiling the backend enforces so a bug here cannot
+	 * produce a balance the server-side validator would then reject on the next save.
+	 */
+	UPROPERTY(ReplicatedUsing = OnRep_Credits)
+	int32 Credits = 0;
+
+	static constexpr int32 MaxCredits = 1000000000;
 
 	static constexpr float WalkSpeed = 600.f;
 	static constexpr float SprintSpeed = 950.f;

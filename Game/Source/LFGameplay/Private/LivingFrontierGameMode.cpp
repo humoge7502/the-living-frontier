@@ -3,6 +3,7 @@
 #include "Engine/World.h"
 #include "LFAutoTestReporter.h"
 #include "LFLandingHUD.h"
+#include "LFVisualCapture.h"
 #include "LivingFrontierCharacter.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
@@ -26,6 +27,14 @@ void ALivingFrontierGameMode::BeginPlay()
 	}
 	if (!FParse::Param(FCommandLine::Get(), TEXT("lfautotest")))
 	{
+		// Visual QA is a separate switch so a play session is never hijacked by a camera fly-through.
+		if (FParse::Param(FCommandLine::Get(), TEXT("lfvisualqa")))
+		{
+			FActorSpawnParameters Params;
+			Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			World->SpawnActor<ALFVisualCapture>(ALFVisualCapture::StaticClass(),
+				FVector::ZeroVector, FRotator::ZeroRotator, Params);
+		}
 		return;
 	}
 

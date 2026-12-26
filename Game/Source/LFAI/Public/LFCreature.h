@@ -44,6 +44,13 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "LF|Creature")
 	bool bIsPredator = false;
 
+	/**
+	 * Authored species mesh (e.g. /Game/Art/Meshes/SM_Grazer). Loaded in BeginPlay by the
+	 * base class so a subclass only names its art. Empty keeps the Phase 1 primitive body.
+	 */
+	UPROPERTY(EditDefaultsOnly, Category = "LF|Creature")
+	FName SpeciesMeshPath;
+
 	UPROPERTY(VisibleAnywhere, Category = "LF|Creature")
 	TObjectPtr<UStaticMeshComponent> BodyMesh;
 

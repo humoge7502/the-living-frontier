@@ -37,6 +37,27 @@ ALFCreature::ALFCreature()
 void ALFCreature::BeginPlay()
 {
 	Super::BeginPlay();
+
+	// Species art is chosen here rather than in the constructor so subclasses only have to
+	// set a mesh path: the base class owns the loading and the collision/pivot fix-ups.
+	if (SpeciesMeshPath != NAME_None)
+	{
+		if (UStaticMesh* SpeciesMesh = LoadObject<UStaticMesh>(nullptr, *SpeciesMeshPath.ToString()))
+		{
+			BodyMesh->SetStaticMesh(SpeciesMesh);
+			// The generated meshes are authored with the origin at the feet, so aligning the
+			// pivot to the capsule base makes them stand on the ground instead of sinking.
+			BodyMesh->SetRelativeLocation(FVector(0.f, 0.f, -GetCapsuleComponent()->GetScaledCapsuleHalfHeight()));
+			// HeadMesh is a Phase 1 placeholder part; the authored species mesh has its own head.
+			HeadMesh->SetVisibility(false);
+		}
+		else
+		{
+			UE_LOG(LogLFAI, Warning, TEXT("%s: could not load species mesh '%s'; keeping primitive."),
+				*GetClass()->GetName(), *SpeciesMeshPath.ToString());
+		}
+	}
+
 	HomeLocation = GetActorLocation();
 	MoveTarget = HomeLocation;
 	UE_LOG(LogLFAI, Display, TEXT("%s spawned at %s"), *GetClass()->GetName(), *HomeLocation.ToString());

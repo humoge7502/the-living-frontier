@@ -261,13 +261,15 @@ void ULFPersistenceComponent::ApplyDocumentToOwner(const FLFNakamaCharacterDoc& 
 	}
 
 	Character->RestorePersistedState(Doc.bHasScanner, Doc.Inventory, Doc.Position);
+	Character->RestoreCredits(Doc.Credits);
 
 	if (!Doc.Position.IsNearlyZero())
 	{
 		Character->SetActorLocation(Doc.Position, false, nullptr, ETeleportType::TeleportPhysics);
 	}
-	UE_LOG(LogLFGameplay, Log, TEXT("Restored %s: %d stack(s), scanner=%s, seq %d"),
-		*Doc.CharacterId, Doc.Inventory.Num(), Doc.bHasScanner ? TEXT("yes") : TEXT("no"), Doc.Seq);
+	UE_LOG(LogLFGameplay, Log, TEXT("Restored %s: %d stack(s), scanner=%s, credits=%d, seq %d"),
+		*Doc.CharacterId, Doc.Inventory.Num(), Doc.bHasScanner ? TEXT("yes") : TEXT("no"),
+		Doc.Credits, Doc.Seq);
 }
 
 void ULFPersistenceComponent::BuildDocument(FLFNakamaCharacterDoc& OutDoc) const
@@ -287,6 +289,7 @@ void ULFPersistenceComponent::BuildDocument(FLFNakamaCharacterDoc& OutDoc) const
 	OutDoc.CharacterName = CharacterId.Left(32);
 	OutDoc.Level = 1;
 	OutDoc.Xp = 0;
+	OutDoc.Credits = Character->GetCredits();
 	OutDoc.bHasScanner = Character->HasScanner();
 	OutDoc.Position = Character->GetActorLocation();
 

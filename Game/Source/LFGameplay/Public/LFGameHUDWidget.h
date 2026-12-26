@@ -24,6 +24,13 @@ private:
 	TObjectPtr<UTextBlock> ScannerText;
 
 	UPROPERTY()
+	TObjectPtr<UTextBlock> CreditsText;
+
+	/** Persistence status ("loaded seq 3" / "offline: ...") or hidden when persistence is off. */
+	UPROPERTY()
+	TObjectPtr<UTextBlock> PersistText;
+
+	UPROPERTY()
 	TObjectPtr<UTextBlock> PromptText;
 
 	/** Replicated server counters; only visible when the run uses -lfautotest. */

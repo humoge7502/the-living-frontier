@@ -12,6 +12,8 @@ ALFPredator::ALFPredator()
 	ChaseSpeed = 640.f;
 	SenseRadiusCm = 1150.f;
 	HomeRadiusCm = 4200.f;
+	// Authored art (Art/Source/generate_assets.py). This mesh is ~85cm long / ~74cm tall.
+	SpeciesMeshPath = FName(TEXT("/Game/Art/Meshes/SM_Predator.SM_Predator"));
 
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeMesh(TEXT("/Engine/BasicShapes/Cube"));
 	if (CubeMesh.Succeeded())

@@ -1,0 +1,119 @@
+"""Import the generated FBX set into the Unreal project.
+
+Run headless:
+    UnrealEditor-Cmd.exe "<repo>/Game/LivingFrontier.uproject" -run=pythonscript \
+        -script="<repo>/Art/Source/import_assets.py" -unattended -nop4 -nosplash -nullrhi
+
+This is the second half of the art pipeline: Art/Source/generate_assets.py authors the
+meshes in Blender, this imports them as engine content. Re-running is safe: existing
+assets are replaced so the pipeline stays reproducible from source.
+"""
+
+import os
+import unreal
+
+# Repo-relative source folder, resolved from this script's own location.
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+FBX_DIR = os.path.join(SCRIPT_DIR, "fbx")
+DEST_PATH = "/Game/Art/Meshes"
+
+ASSETS = [
+    "SM_Explorer",
+    "SM_Grazer",
+    "SM_Predator",
+    "SM_FerriteCluster",
+    "SM_Rock",
+    "SM_AlienTree",
+    "SM_Workbench",
+]
+
+
+def log(msg):
+    unreal.log(f"[LFImport] {msg}")
+
+
+def set_if_present(obj, attr, value):
+    """Assign an optional engine property only when this engine version has it.
+
+    Import-data field names drift between Unreal releases (5.7 already dropped
+    `generate_lightmap_uvs`), and an unguarded AttributeError aborts the whole
+    commandlet before a single asset is imported. Optional tuning must never be fatal.
+    """
+    if hasattr(obj, attr):
+        try:
+            setattr(obj, attr, value)
+            return True
+        except Exception as exc:  # noqa: BLE001 - engine type mismatch, not a logic bug
+            log(f"WARN could not set {attr}={value}: {exc}")
+    return False
+
+
+def import_one(name):
+    src = os.path.join(FBX_DIR, name + ".fbx")
+    if not os.path.exists(src):
+        log(f"ERROR missing source {src}")
+        return None
+
+    task = unreal.AssetImportTask()
+    task.filename = src
+    task.destination_path = DEST_PATH
+    task.destination_name = name
+    task.automated = True
+    task.replace_existing = True
+    task.save = True
+
+    options = unreal.FbxImportUI()
+    options.import_mesh = True
+    options.import_textures = False
+    options.import_materials = True
+    options.import_as_skeletal = False          # static meshes; creatures are posed, not skinned yet
+    task.options = options
+
+    # Every field below is optional tuning; a renamed one must degrade to the engine
+    # default rather than kill the import.
+    data = options.static_mesh_import_data
+    set_if_present(data, "combine_meshes", True)
+    set_if_present(data, "generate_lightmap_uvs", True)
+    set_if_present(data, "auto_generate_collision", True)
+    # Blender exports metres; the FBX already carries a 100x scale, so no extra conversion.
+    set_if_present(data, "import_uniform_scale", 1.0)
+
+    try:
+        unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
+    except Exception as exc:  # noqa: BLE001 - surface the engine's message verbatim
+        log(f"ERROR importing {name}: {exc}")
+        return None
+
+    imported = task.imported_object_paths
+    if not imported:
+        log(f"ERROR {name} produced no object")
+        return None
+    log(f"IMPORTED {name} -> {imported[0]}")
+    return imported[0]
+
+
+def main():
+    if not os.path.isdir(FBX_DIR):
+        log(f"ERROR no FBX folder at {FBX_DIR}")
+        return 1
+
+    if not unreal.EditorAssetLibrary.does_directory_exist(DEST_PATH):
+        unreal.EditorAssetLibrary.make_directory(DEST_PATH)
+
+    ok, failed = [], []
+    for name in ASSETS:
+        path = import_one(name)
+        (ok if path else failed).append(name)
+
+    # Persist so the assets survive the headless session.
+    unreal.EditorAssetLibrary.save_directory(DEST_PATH, only_if_is_dirty=False, recursive=True)
+
+    log(f"SUMMARY: {len(ok)} imported, {len(failed)} failed")
+    if failed:
+        log("FAILED: " + ", ".join(failed))
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

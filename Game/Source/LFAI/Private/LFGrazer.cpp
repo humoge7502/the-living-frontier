@@ -12,6 +12,9 @@ ALFGrazer::ALFGrazer()
 	FleeSpeed = 540.f;
 	SenseRadiusCm = 650.f;
 	HomeRadiusCm = 2800.f;
+	// Authored art (Art/Source/generate_assets.py). The capsule matches this mesh's
+	// ~93cm length / ~66cm height so it does not clip the ground or float.
+	SpeciesMeshPath = FName(TEXT("/Game/Art/Meshes/SM_Grazer.SM_Grazer"));
 
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeMesh(TEXT("/Engine/BasicShapes/Cube"));
 	if (CubeMesh.Succeeded())

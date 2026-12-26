@@ -13,9 +13,11 @@
 namespace
 {
 	const TCHAR* GroundMesh = TEXT("/Engine/BasicShapes/Cube");
-	const TCHAR* RockMesh = TEXT("/Engine/BasicShapes/Sphere");
-	const TCHAR* TrunkMesh = TEXT("/Engine/BasicShapes/Cylinder");
-	const TCHAR* CanopyMesh = TEXT("/Engine/BasicShapes/Cone");
+	// Authored scenery (Art/Source/generate_assets.py) replaces the Phase 1 primitives. These
+	// meshes are authored at real size, so the scale ranges in BeginPlay are ~0.5-2.0x rather
+	// than the 1.5-9x the basic shapes needed to read at the same distance.
+	const TCHAR* RockMesh = TEXT("/Game/Art/Meshes/SM_Rock");
+	const TCHAR* TreeMesh = TEXT("/Game/Art/Meshes/SM_AlienTree");
 
 	/** Actor labels are editor-only (AActor::SetActorLabel lives behind WITH_EDITOR). */
 	void SetSpawnedLabel(AActor* Actor, const FString& Label)
@@ -32,9 +34,11 @@ namespace
 	}
 
 	const TCHAR* GroundMat = TEXT("/Game/Materials/M_Ground");
-	const TCHAR* RockMat = TEXT("/Game/Materials/M_Rock");
-	const TCHAR* TrunkMat = TEXT("/Game/Materials/M_Trunk");
-	const TCHAR* CanopyMat = TEXT("/Game/Materials/M_Canopy");
+
+	// Empty override: the authored rock/tree meshes carry their own materials from the FBX,
+	// and forcing the old flat M_Rock/M_Trunk over slot 0 would throw that detail away.
+	// SpawnBlock() skips the override when the path does not resolve, so "" is the signal.
+	const TCHAR* KeepAuthoredMaterials = TEXT("");
 }
 
 ALFBlockoutGenerator::ALFBlockoutGenerator()
@@ -66,29 +70,27 @@ void ALFBlockoutGenerator::BeginPlay()
 	SpawnBlock(GroundMesh, GroundMat,
 		FTransform(FRotator::ZeroRotator, FVector(0.f, 0.f, -100.f), FVector(400.f, 400.f, 2.f)));
 
-	// Rocks: flattened spheres with random yaw/scale.
+	// Rocks: authored boulders (~2m wide) with random yaw and size. Non-uniform Y scale and
+	// varying yaw stop the seven-blade silhouette reading as a repeated stamp.
 	for (int32 i = 0; i < 70; ++i)
 	{
 		const FVector Pos = RandomGroundPoint(Stream, 1200.f, 18000.f);
-		const float S = Stream.FRandRange(1.5f, 6.f);
-		const FVector Loc = Pos + FVector(0.f, 0.f, 40.f * S);
+		const float S = Stream.FRandRange(0.5f, 1.8f);
 		const FRotator Rot(0.f, Stream.FRandRange(0.f, 360.f), 0.f);
-		const FVector Scale(S, S * Stream.FRandRange(0.7f, 1.3f), S * 0.55f);
-		const FTransform T = FTransform(Rot, Loc, Scale);
-		SpawnBlock(RockMesh, RockMat, T);
+		// Origin is at the mesh's base, so no vertical offset is needed to sit on the ground.
+		const FVector Loc = Pos + FVector(0.f, 0.f, -8.f * S); // sink slightly so no visible gap
+		const FVector Scale(S, S * Stream.FRandRange(0.75f, 1.25f), S * Stream.FRandRange(0.7f, 1.15f));
+		SpawnBlock(RockMesh, KeepAuthoredMaterials, FTransform(Rot, Loc, Scale));
 	}
 
-	// Trees: cylinder trunk + cone canopy.
+	// Trees: one authored mesh (~3.5m tall) carrying its own trunk and canopy materials.
 	for (int32 i = 0; i < 90; ++i)
 	{
 		const FVector Pos = RandomGroundPoint(Stream, 1500.f, 18500.f);
-		const float H = Stream.FRandRange(5.f, 9.f);
-		const float Yaw = Stream.FRandRange(0.f, 360.f);
-		const FRotator Rot(0.f, Yaw, 0.f);
-		const FTransform TrunkT = FTransform(Rot, Pos + FVector(0.f, 0.f, 50.f * H), FVector(0.55f, 0.55f, H));
-		SpawnBlock(TrunkMesh, TrunkMat, TrunkT);
-		const FTransform CanopyT = FTransform(Rot, Pos + FVector(0.f, 0.f, 100.f * H + 220.f), FVector(3.2f, 3.2f, 4.2f));
-		SpawnBlock(CanopyMesh, CanopyMat, CanopyT);
+		const float S = Stream.FRandRange(0.7f, 1.5f);
+		const FRotator Rot(0.f, Stream.FRandRange(0.f, 360.f), 0.f);
+		const FVector Loc = Pos + FVector(0.f, 0.f, -10.f * S);
+		SpawnBlock(TreeMesh, KeepAuthoredMaterials, FTransform(Rot, Loc, FVector(S)));
 	}
 
 	// Harvestable ferrite crystal nodes (the Phase 1 gather verb target).
@@ -159,9 +161,14 @@ void ALFBlockoutGenerator::SpawnBlock(const FString& MeshPath, const FString& Ma
 	if (AStaticMeshActor* Actor = World->SpawnActor<AStaticMeshActor>(AStaticMeshActor::StaticClass(), Transform, Params))
 	{
 		Actor->GetStaticMeshComponent()->SetStaticMesh(Mesh);
-		if (UMaterialInterface* Mat = LoadObject<UMaterialInterface>(nullptr, *MaterialPath))
+		// A blank path means "keep the mesh's authored materials"; LoadObject("") would only log
+		// a resolution warning for no benefit.
+		if (!MaterialPath.IsEmpty())
 		{
-			Actor->GetStaticMeshComponent()->SetMaterial(0, Mat);
+			if (UMaterialInterface* Mat = LoadObject<UMaterialInterface>(nullptr, *MaterialPath))
+			{
+				Actor->GetStaticMeshComponent()->SetMaterial(0, Mat);
+			}
 		}
 		SetSpawnedLabel(Actor, TEXT("LF_Blockout"));
 	}

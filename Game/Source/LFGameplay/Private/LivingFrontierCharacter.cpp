@@ -29,13 +29,26 @@ ALivingFrontierCharacter::ALivingFrontierCharacter()
 	// Placeholder blockout body (engine basic-shape cube). TODO(Phase 1 art): real character mesh.
 	UStaticMeshComponent* BlockoutMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("BlockoutMesh"));
 	BlockoutMesh->SetupAttachment(RootComponent);
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeMesh(TEXT("/Engine/BasicShapes/Cube"));
-	if (CubeMesh.Succeeded())
+	// Authored explorer mesh (Art/Source/generate_assets.py, ~190cm tall, origin at the feet).
+	// The FBX importer gives us a static mesh at unit scale, so it needs no rescaling here; it
+	// only has to be dropped so its feet meet the capsule base.
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> ExplorerMesh(TEXT("/Game/Art/Meshes/SM_Explorer"));
+	if (ExplorerMesh.Succeeded())
 	{
-		BlockoutMesh->SetStaticMesh(CubeMesh.Object);
+		BlockoutMesh->SetStaticMesh(ExplorerMesh.Object);
+		BlockoutMesh->SetRelativeLocation(FVector(0.f, 0.f, -96.f));
 	}
-	BlockoutMesh->SetRelativeLocation(FVector(0.f, 0.f, -92.f));
-	BlockoutMesh->SetRelativeScale3D(FVector(0.72f, 0.72f, 1.86f));
+	else
+	{
+		// Fall back to the primitive rather than leaving an invisible player.
+		static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeMesh(TEXT("/Engine/BasicShapes/Cube"));
+		if (CubeMesh.Succeeded())
+		{
+			BlockoutMesh->SetStaticMesh(CubeMesh.Object);
+			BlockoutMesh->SetRelativeLocation(FVector(0.f, 0.f, -92.f));
+			BlockoutMesh->SetRelativeScale3D(FVector(0.72f, 0.72f, 1.86f));
+		}
+	}
 	BlockoutMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 
 	bUseControllerRotationPitch = false;
@@ -69,6 +82,7 @@ void ALivingFrontierCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProper
 
 	DOREPLIFETIME(ALivingFrontierCharacter, Inventory);
 	DOREPLIFETIME(ALivingFrontierCharacter, bHasScanner);
+	DOREPLIFETIME(ALivingFrontierCharacter, Credits);
 }
 
 void ALivingFrontierCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
@@ -373,6 +387,16 @@ void ALivingFrontierCharacter::RestorePersistedState(bool bInHasScanner, const T
 	OnRep_HasScanner();
 }
 
+void ALivingFrontierCharacter::RestoreCredits(int32 InCredits)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+	Credits = FMath::Clamp(InCredits, 0, MaxCredits);
+	OnRep_Credits();
+}
+
 void ALivingFrontierCharacter::ApplyScannerState(bool bNewHasScanner)
 {
 	InteractRangeCm = bNewHasScanner ? ScannerInteractRangeCm : BaseInteractRangeCm;
@@ -392,4 +416,47 @@ void ALivingFrontierCharacter::OnRep_HasScanner()
 	{
 		GEngine->AddOnScreenDebugMessage(-1, 4.f, FColor::Cyan, TEXT("Survey Scanner online: interact range extended."));
 	}
+}
+
+void ALivingFrontierCharacter::AddCredits(int32 Amount)
+{
+	// Server-authoritative, like every other mutation on this pawn. A client calling this
+	// mutates nothing, which is the same guard inventory uses.
+	if (!HasAuthority() || Amount <= 0)
+	{
+		return;
+	}
+
+	// Clamp rather than wrap: the backend rejects out-of-range balances, so letting the value
+	// exceed the ceiling here would make the next save fail for a reason that looks unrelated.
+	Credits = FMath::Clamp<int64>(static_cast<int64>(Credits) + Amount, 0, MaxCredits);
+	OnRep_Credits();
+
+	if (PersistenceComponent)
+	{
+		PersistenceComponent->MarkDirty();
+	}
+}
+
+bool ALivingFrontierCharacter::SpendCredits(int32 Amount)
+{
+	if (!HasAuthority() || Amount <= 0 || Credits < Amount)
+	{
+		return false;
+	}
+
+	Credits -= Amount;
+	OnRep_Credits();
+
+	if (PersistenceComponent)
+	{
+		PersistenceComponent->MarkDirty();
+	}
+	return true;
+}
+
+void ALivingFrontierCharacter::OnRep_Credits()
+{
+	// The HUD polls GetCredits() while drawing, so there is nothing to cache here. Presentation
+	// feedback (balance tick, pickup flourish) would hook in at this point.
 }

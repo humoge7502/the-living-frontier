@@ -33,6 +33,20 @@ ALFResourceNode::ALFResourceNode()
 		Mesh->SetMaterial(0, CrystalMat.Object);
 	}
 	Mesh->SetRelativeScale3D(FVector(1.4f, 1.4f, 2.8f));
+
+	// Authored ferrite deposit (Art/Source/generate_assets.py). Replacing the cone means the
+	// charge-dependent scale below must be expressed against a unit-scale mesh, so drop the
+	// blockout-specific 2.8x stretch and let the exported size stand.
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> ClusterMesh(TEXT("/Game/Art/Meshes/SM_FerriteCluster"));
+	if (ClusterMesh.Succeeded())
+	{
+		Mesh->SetStaticMesh(ClusterMesh.Object);
+		// The authored mesh carries its own crystal materials; clear the cone override.
+		Mesh->SetMaterial(0, nullptr);
+		Mesh->SetRelativeScale3D(FVector(1.f, 1.f, 1.f));
+		bUsingAuthoredMesh = true;
+	}
+
 	Mesh->SetCollisionObjectType(ECC_WorldDynamic);
 	Mesh->SetCollisionResponseToAllChannels(ECR_Ignore);
 	Mesh->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
@@ -92,7 +106,16 @@ void ALFResourceNode::ApplyDepletionState()
 	if (!bDepleted)
 	{
 		const float Scale = 0.65f + 0.35f * (static_cast<float>(ChargesRemaining) / FMath::Max(1, MaxCharges));
-		Mesh->SetRelativeScale3D(FVector(1.4f * Scale, 1.4f * Scale, 2.8f * Scale));
+		// Base size differs by art path: the blockout cone needs its 1.4 x 2.8 stretch, the
+		// authored cluster is already authored at real size.
+		if (bUsingAuthoredMesh)
+		{
+			Mesh->SetRelativeScale3D(FVector(Scale, Scale, Scale));
+		}
+		else
+		{
+			Mesh->SetRelativeScale3D(FVector(1.4f * Scale, 1.4f * Scale, 2.8f * Scale));
+		}
 	}
 }
 
@@ -103,7 +126,7 @@ void ALFResourceNode::Respawn()
 		return;
 	}
 	ChargesRemaining = MaxCharges;
-	Mesh->SetRelativeScale3D(FVector(1.4f, 1.4f, 2.8f));
+	Mesh->SetRelativeScale3D(bUsingAuthoredMesh ? FVector(1.f, 1.f, 1.f) : FVector(1.4f, 1.4f, 2.8f));
 	SetActorHiddenInGame(false);
 	SetActorEnableCollision(true);
 }

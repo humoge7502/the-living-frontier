@@ -1,0 +1,65 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "LFVisualCapture.generated.h"
+
+/**
+ * Development-only visual QA harness (PHASE 12/19: "inspect the game visually").
+ *
+ * Spawned by ALivingFrontierGameMode when the process runs with `-lfvisualqa`. It flies a
+ * camera through a fixed set of vantage points over the landing basin, requests a screenshot
+ * at each, and then exits, so visual quality can be checked from images instead of assumed
+ * from a successful build.
+ *
+ * Requires a real renderer: launch WITHOUT -nullrhi or every shot comes back blank.
+ * Inert without the switch: no actor, no ticking, nothing to strip before release.
+ */
+UCLASS()
+class LFGAMEPLAY_API ALFVisualCapture : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	ALFVisualCapture();
+
+	virtual void Tick(float DeltaSeconds) override;
+	virtual void BeginPlay() override;
+
+	/** Directory for the PNGs, relative to Game/Saved/Screenshots/Windows. */
+	UPROPERTY(EditAnywhere, Category = "LF|VisualQA")
+	FString ShotPrefix = TEXT("LFQA");
+
+	/** Seconds to wait at each vantage point before capturing (settles exposure/Lumen). */
+	UPROPERTY(EditAnywhere, Category = "LF|VisualQA")
+	float DwellSeconds = 2.5f;
+
+	/**
+	 * Extra delay before the very first capture. Auto-exposure and Lumen start from a black
+	 * frame and ramp up over the first seconds of a session, so a shot taken too early comes
+	 * back near-black and reads as a broken scene. Measured 2026-12-26: without this the first
+	 * shot was 98% black (mean luma 1.9) while every later shot was correctly exposed.
+	 */
+	UPROPERTY(EditAnywhere, Category = "LF|VisualQA")
+	float StartupDelaySeconds = 8.f;
+
+private:
+	/** One camera pose to inspect. */
+	struct FShot
+	{
+		FVector Location;
+		FRotator Rotation;
+		const TCHAR* Name;
+	};
+
+	void Advance();
+
+	TArray<FShot> Shots;
+	int32 ShotIndex = 0;
+	float DwellTimer = 0.f;
+	bool bShotRequested = false;
+	int32 ShotsCaptured = 0;
+	/** Elapsed time spent waiting out the exposure ramp before the first capture. */
+	float StartupElapsed = 0.f;
+	bool bStartupDelayElapsed = false;
+};

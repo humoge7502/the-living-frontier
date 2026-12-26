@@ -52,5 +52,13 @@ private:
 	UPROPERTY(ReplicatedUsing = OnRep_Charges)
 	int32 ChargesRemaining = 0;
 
+	/**
+	 * True when the authored ferrite-cluster mesh loaded instead of the Phase 1 cone.
+	 * The blockout cone needed a 2.8x stretch to read as a deposit; the authored mesh is
+	 * already authored at real size, so depletion must scale from 1.0 rather than from
+	 * that blockout stretch. Kept out of UPROPERTY: it is fixed at construction.
+	 */
+	bool bUsingAuthoredMesh = false;
+
 	FTimerHandle RespawnTimer;
 };

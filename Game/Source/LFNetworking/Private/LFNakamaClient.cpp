@@ -392,6 +392,7 @@ FString ULFNakamaClient::SerializeCharacterDoc(const FLFNakamaCharacterDoc& Doc)
 	Root->SetStringField(TEXT("name"), Doc.CharacterName);
 	Root->SetNumberField(TEXT("level"), Doc.Level);
 	Root->SetNumberField(TEXT("xp"), Doc.Xp);
+	Root->SetNumberField(TEXT("credits"), Doc.Credits);
 	Root->SetBoolField(TEXT("hasScanner"), Doc.bHasScanner);
 	Root->SetObjectField(TEXT("position"), Position);
 	Root->SetArrayField(TEXT("inventory"), InventoryArray);
@@ -413,6 +414,7 @@ bool ULFNakamaClient::DeserializeCharacterDoc(const FString& Json, FLFNakamaChar
 	Root->TryGetNumberField(TEXT("seq"), Doc.Seq);
 	Root->TryGetNumberField(TEXT("level"), Doc.Level);
 	Root->TryGetNumberField(TEXT("xp"), Doc.Xp);
+	Root->TryGetNumberField(TEXT("credits"), Doc.Credits);
 	Root->TryGetBoolField(TEXT("hasScanner"), Doc.bHasScanner);
 
 	const TSharedPtr<FJsonObject>* Position = nullptr;
