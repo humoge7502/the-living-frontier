@@ -19,6 +19,9 @@
 
 var COLLECTION = 'lf_character';
 var LEDGER_COLLECTION = 'lf_transfer';
+var TRADE_COLLECTION = 'lf_trade';
+/** How long an open offer holds the offerer's escrowed credits before it can be refunded. */
+var TRADE_TTL_SECONDS = 300;
 var MAX_INVENTORY_ENTRIES = 64;
 var MAX_STACK = 1000000;
 var MAX_COORD = 200000.0; // world guard rail (cm)
@@ -265,9 +268,10 @@ var health = function (ctx, logger, nk, payload) {
     return JSON.stringify({
         ok: true,
         module: 'livingfrontier-persistence',
-        version: 2,
+        version: 3,
         collection: COLLECTION,
-        ledger: LEDGER_COLLECTION
+        ledger: LEDGER_COLLECTION,
+        trades: TRADE_COLLECTION
     });
 };
 
@@ -381,10 +385,295 @@ var transferCredits = function (ctx, logger, nk, payload) {
     });
 };
 
+// ---------------------------------------------------------------------------------------------
+// Two-party trading escrow
+//
+// lf_transfer_credits only moves credits between characters on ONE account. Trading between two
+// players needs both sides to agree: a one-sided RPC that could debit another player would be a
+// griefing and duplication vector. This is a hold-and-confirm escrow:
+//
+//   lf_trade_offer   A's offered credits are taken out of A's balance immediately (held in the
+//                    trade record) and the offer is written as `pending`.
+//   lf_trade_accept  Only the named counterparty may accept. One atomic batch debits what B
+//                    promised, pays A, releases the escrow to B and marks the trade accepted.
+//   lf_trade_cancel  Either party may withdraw a pending offer, refunding A's escrow.
+//
+// Every record is written with the version read at the start of the call, so two concurrent
+// accepts cannot both succeed and no half-applied trade is possible.
+// ---------------------------------------------------------------------------------------------
+
+function readTrade(nk, ownerUserId, tradeId) {
+    var records = nk.storageRead([{
+        collection: TRADE_COLLECTION,
+        key: tradeId,
+        userId: ownerUserId
+    }]);
+    return records.length > 0 ? records[0] : null;
+}
+
+function isValidUserId(value) {
+    return typeof value === 'string' && value.length > 0 && value.length <= 64;
+}
+
+/**
+ * lf_trade_offer
+ * Body: { tradeId, partnerUserId, fromCharacterId, toCharacterId, giveCredits, requestCredits }
+ *
+ * tradeId is the idempotency key: re-sending the same offer returns the existing trade instead
+ * of escrowing a second time.
+ */
+var tradeOffer = function (ctx, logger, nk, payload) {
+    var parsed;
+    try {
+        parsed = JSON.parse(payload);
+    } catch (e) {
+        return JSON.stringify(fail('invalid_json', 'payload is not valid JSON'));
+    }
+    if (!parsed || typeof parsed !== 'object') {
+        return JSON.stringify(fail('invalid_payload', 'payload must be a JSON object'));
+    }
+    if (!isSafeId(parsed.tradeId)) {
+        return JSON.stringify(fail('invalid_trade_id', 'tradeId must match [A-Za-z0-9_-]{1,40}'));
+    }
+    if (!isValidUserId(parsed.partnerUserId)) {
+        return JSON.stringify(fail('invalid_partner', 'partnerUserId is required'));
+    }
+    if (parsed.partnerUserId === ctx.userId) {
+        return JSON.stringify(fail('same_account', 'use lf_transfer_credits for characters on the same account'));
+    }
+    if (!isSafeId(parsed.fromCharacterId) || !isSafeId(parsed.toCharacterId)) {
+        return JSON.stringify(fail('invalid_character_id', 'both character ids must match [A-Za-z0-9_-]{1,40}'));
+    }
+    if (!isIntegerInRange(parsed.giveCredits, 0, MAX_CREDITS) ||
+        !isIntegerInRange(parsed.requestCredits, 0, MAX_CREDITS)) {
+        return JSON.stringify(fail('invalid_amount', 'giveCredits and requestCredits must be integers in range'));
+    }
+    if (parsed.giveCredits < 1 && parsed.requestCredits < 1) {
+        return JSON.stringify(fail('empty_trade', 'at least one side must be non-zero'));
+    }
+
+    // Idempotent replay: the trade key is fixed by the caller, so a retry returns the existing
+    // trade rather than escrowing a second time.
+    var existing = readTrade(nk, ctx.userId, parsed.tradeId);
+    if (existing) {
+        return JSON.stringify({
+            ok: true,
+            applied: false,
+            duplicate: true,
+            status: existing.value.status,
+            tradeId: parsed.tradeId
+        });
+    }
+
+    var fromRec = readCharacter(nk, ctx.userId, parsed.fromCharacterId);
+    var toRec = readCharacter(nk, parsed.partnerUserId, parsed.toCharacterId);
+    if (!fromRec || !toRec) {
+        return JSON.stringify(fail('character_not_found', 'both characters must exist'));
+    }
+
+    var fromValue = fromRec.value || {};
+    var available = typeof fromValue.credits === 'number' ? fromValue.credits : 0;
+    if (available < parsed.giveCredits) {
+        return JSON.stringify(fail('insufficient_credits',
+            'balance ' + available + ' is below the offered ' + parsed.giveCredits));
+    }
+
+    var now = Math.floor(Date.now() / 1000);
+    fromValue.credits = available - parsed.giveCredits;
+    fromValue.updatedAt = now;
+
+    var trade = {
+        tradeId: parsed.tradeId,
+        fromUserId: ctx.userId,
+        fromCharacterId: parsed.fromCharacterId,
+        partnerUserId: parsed.partnerUserId,
+        toCharacterId: parsed.toCharacterId,
+        giveCredits: parsed.giveCredits,
+        requestCredits: parsed.requestCredits,
+        status: 'pending',
+        createdAt: now,
+        expiresAt: now + TRADE_TTL_SECONDS
+    };
+
+    try {
+        nk.storageWrite([
+            {
+                collection: COLLECTION, key: parsed.fromCharacterId, userId: ctx.userId,
+                value: fromValue, version: fromRec.version, permissionRead: 1, permissionWrite: 0
+            },
+            {
+                collection: TRADE_COLLECTION, key: parsed.tradeId, userId: ctx.userId,
+                value: trade, version: '*', permissionRead: 1, permissionWrite: 0
+            }
+        ]);
+    } catch (e) {
+        logger.warn('lf_trade_offer failed for %s: %s', parsed.tradeId, e);
+        return JSON.stringify(fail('conflict', 'concurrent write detected; reload and retry'));
+    }
+
+    audit(logger, nk, ctx.userId, parsed.fromCharacterId, -1, 'trade_escrow:' + parsed.giveCredits);
+    return JSON.stringify({ ok: true, applied: true, status: 'pending', tradeId: parsed.tradeId });
+};
+
+/**
+ * lf_trade_accept
+ * Body: { tradeId, ownerUserId, toCharacterId }
+ *
+ * ownerUserId is the offerer's account id (the trade record is stored under that account).
+ * Only trade.partnerUserId may accept, and only with the character the offer named.
+ */
+var tradeAccept = function (ctx, logger, nk, payload) {
+    var parsed;
+    try {
+        parsed = JSON.parse(payload);
+    } catch (e) {
+        return JSON.stringify(fail('invalid_json', 'payload is not valid JSON'));
+    }
+    if (!parsed || typeof parsed !== 'object') {
+        return JSON.stringify(fail('invalid_payload', 'payload must be a JSON object'));
+    }
+    if (!isSafeId(parsed.tradeId) || !isValidUserId(parsed.ownerUserId) || !isSafeId(parsed.toCharacterId)) {
+        return JSON.stringify(fail('invalid_payload', 'tradeId, ownerUserId and toCharacterId are required'));
+    }
+
+    var tradeRec = readTrade(nk, parsed.ownerUserId, parsed.tradeId);
+    if (!tradeRec) {
+        return JSON.stringify(fail('trade_not_found', 'no such trade'));
+    }
+    var trade = tradeRec.value;
+    if (trade.partnerUserId !== ctx.userId || trade.fromUserId !== parsed.ownerUserId) {
+        return JSON.stringify(fail('not_counterparty', 'only the named counterparty may accept'));
+    }
+    if (trade.toCharacterId !== parsed.toCharacterId) {
+        return JSON.stringify(fail('wrong_character', 'this trade is for a different character'));
+    }
+    if (trade.status !== 'pending') {
+        return JSON.stringify(fail('trade_not_pending', 'trade is already ' + trade.status));
+    }
+    var now = Math.floor(Date.now() / 1000);
+    if (now > trade.expiresAt) {
+        return JSON.stringify(fail('trade_expired', 'the offer expired; the offerer can cancel it to reclaim the escrow'));
+    }
+
+    var fromRec = readCharacter(nk, trade.fromUserId, trade.fromCharacterId);
+    var toRec = readCharacter(nk, ctx.userId, trade.toCharacterId);
+    if (!fromRec || !toRec) {
+        return JSON.stringify(fail('character_not_found', 'both characters must still exist'));
+    }
+
+    var fromValue = fromRec.value || {};
+    var toValue = toRec.value || {};
+    var toAvailable = typeof toValue.credits === 'number' ? toValue.credits : 0;
+    if (toAvailable < trade.requestCredits) {
+        return JSON.stringify(fail('insufficient_credits',
+            'balance ' + toAvailable + ' is below the requested ' + trade.requestCredits));
+    }
+
+    fromValue.credits = (typeof fromValue.credits === 'number' ? fromValue.credits : 0) + trade.requestCredits;
+    toValue.credits = toAvailable - trade.requestCredits + trade.giveCredits;
+    fromValue.updatedAt = now;
+    toValue.updatedAt = now;
+    trade.status = 'accepted';
+    trade.acceptedAt = now;
+
+    try {
+        nk.storageWrite([
+            {
+                collection: COLLECTION, key: trade.fromCharacterId, userId: trade.fromUserId,
+                value: fromValue, version: fromRec.version, permissionRead: 1, permissionWrite: 0
+            },
+            {
+                collection: COLLECTION, key: trade.toCharacterId, userId: ctx.userId,
+                value: toValue, version: toRec.version, permissionRead: 1, permissionWrite: 0
+            },
+            {
+                collection: TRADE_COLLECTION, key: parsed.tradeId, userId: parsed.ownerUserId,
+                value: trade, version: tradeRec.version, permissionRead: 1, permissionWrite: 0
+            }
+        ]);
+    } catch (e) {
+        logger.warn('lf_trade_accept failed for %s: %s', parsed.tradeId, e);
+        return JSON.stringify(fail('conflict', 'concurrent write detected; reload and retry'));
+    }
+
+    audit(logger, nk, ctx.userId, trade.fromCharacterId, -1, 'trade_accepted:' + parsed.tradeId);
+    return JSON.stringify({
+        ok: true,
+        applied: true,
+        status: 'accepted',
+        fromBalance: fromValue.credits,
+        toBalance: toValue.credits
+    });
+};
+
+/**
+ * lf_trade_cancel
+ * Body: { tradeId, ownerUserId }
+ *
+ * Either party may withdraw a pending offer. The escrowed credits return to the offerer.
+ */
+var tradeCancel = function (ctx, logger, nk, payload) {
+    var parsed;
+    try {
+        parsed = JSON.parse(payload);
+    } catch (e) {
+        return JSON.stringify(fail('invalid_json', 'payload is not valid JSON'));
+    }
+    if (!parsed || typeof parsed !== 'object' ||
+        !isSafeId(parsed.tradeId) || !isValidUserId(parsed.ownerUserId)) {
+        return JSON.stringify(fail('invalid_payload', 'tradeId and ownerUserId are required'));
+    }
+
+    var tradeRec = readTrade(nk, parsed.ownerUserId, parsed.tradeId);
+    if (!tradeRec) {
+        return JSON.stringify(fail('trade_not_found', 'no such trade'));
+    }
+    var trade = tradeRec.value;
+    if (ctx.userId !== trade.fromUserId && ctx.userId !== trade.partnerUserId) {
+        return JSON.stringify(fail('not_party', 'only a party to the trade may cancel it'));
+    }
+    if (trade.status !== 'pending') {
+        return JSON.stringify(fail('trade_not_pending', 'trade is already ' + trade.status));
+    }
+
+    var fromRec = readCharacter(nk, trade.fromUserId, trade.fromCharacterId);
+    if (!fromRec) {
+        return JSON.stringify(fail('character_not_found', 'the offerer\'s character no longer exists'));
+    }
+    var fromValue = fromRec.value || {};
+    var now = Math.floor(Date.now() / 1000);
+    fromValue.credits = (typeof fromValue.credits === 'number' ? fromValue.credits : 0) + trade.giveCredits;
+    fromValue.updatedAt = now;
+    trade.status = now > trade.expiresAt ? 'expired' : 'cancelled';
+    trade.closedAt = now;
+
+    try {
+        nk.storageWrite([
+            {
+                collection: COLLECTION, key: trade.fromCharacterId, userId: trade.fromUserId,
+                value: fromValue, version: fromRec.version, permissionRead: 1, permissionWrite: 0
+            },
+            {
+                collection: TRADE_COLLECTION, key: parsed.tradeId, userId: parsed.ownerUserId,
+                value: trade, version: tradeRec.version, permissionRead: 1, permissionWrite: 0
+            }
+        ]);
+    } catch (e) {
+        logger.warn('lf_trade_cancel failed for %s: %s', parsed.tradeId, e);
+        return JSON.stringify(fail('conflict', 'concurrent write detected; reload and retry'));
+    }
+
+    audit(logger, nk, ctx.userId, trade.fromCharacterId, -1, 'trade_refund:' + trade.giveCredits);
+    return JSON.stringify({ ok: true, applied: true, status: trade.status, refunded: trade.giveCredits });
+};
+
 function InitModule(ctx, logger, nk, initializer) {
     initializer.registerRpc('lf_health', health);
     initializer.registerRpc('lf_save_character', saveCharacter);
     initializer.registerRpc('lf_load_character', loadCharacter);
     initializer.registerRpc('lf_transfer_credits', transferCredits);
-    logger.info('THE LIVING FRONTIER persistence module loaded (v2: +credits, +transfer).');
+    initializer.registerRpc('lf_trade_offer', tradeOffer);
+    initializer.registerRpc('lf_trade_accept', tradeAccept);
+    initializer.registerRpc('lf_trade_cancel', tradeCancel);
+    logger.info('THE LIVING FRONTIER persistence module loaded (v3: +credits, +transfer, +trade escrow).');
 }
