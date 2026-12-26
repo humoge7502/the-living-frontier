@@ -73,15 +73,28 @@ private:
 	/** Server-only. Waits for a remote client pawn, aims it at a node, then arms the RPC probe. */
 	void ArmRpcProbe();
 
+	/**
+	 * Server-only. Re-aims the probe pawn at the node every second while the probe is armed.
+	 * A single aim at arm time goes stale: the pawn is teleported into the air, falls to the
+	 * ground, and its old rotation then points above the node, so the re-trace misses.
+	 */
+	void KeepProbeAimed();
+
 	/** Server-only. Fails the probe if no authoritative harvest arrived before the deadline. */
 	void FailRpcProbeIfNoHarvest();
 
 	float TickAccumulator = 0.f;
+	/** Server-only: the node the probe pawn is being kept aimed at, and its owning controller. */
+	TWeakObjectPtr<AActor> ProbeTargetNode;
+	TWeakObjectPtr<class APlayerController> ProbeController;
 	int32 SelfCheckAttempts = 0;
 	int32 RpcProbeAttempts = 0;
 	int32 RpcProbeBaseline = 0;
 	bool bClientWriteChecked = false;
 	bool bRpcProbeFired = false;
+	/** Client-side: accumulates time between probe shots so the trace runs after the teleport lands. */
+	float RpcProbeFireTimer = 0.f;
+	int32 RpcProbeShots = 0;
 	FTimerHandle SelfCheckTimer;
 	FTimerHandle RpcProbeTimer;
 };

@@ -1,0 +1,78 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "UObject/Object.h"
+#include "LFNakamaTypes.h"
+#include "LFNakamaClient.generated.h"
+
+class IWebSocket;
+
+DECLARE_DELEGATE_TwoParams(FLFNakamaAuthDone, bool /*bSuccess*/, const FString& /*Error*/);
+DECLARE_DELEGATE_TwoParams(FLFNakamaRpcDone, bool /*bTransportOk*/, const FString& /*JsonPayload*/);
+
+/**
+ * Nakama transport for THE LIVING FRONTIER.
+ *
+ * Transport choice (verified 2026-12-26): authentication goes over HTTP, RPCs go over the
+ * realtime WebSocket. The HTTP /v2/rpc/{id} gateway in the pinned Nakama 3.24.0 container
+ * answers "RPC ID must be set" for every id, including valid ones, so it cannot be used.
+ * The WebSocket RPC path is the same one the shipped integration test exercises.
+ *
+ * The client never decides gameplay values: it only serialises server state and asks the
+ * backend to persist it.
+ */
+UCLASS()
+class LFNETWORKING_API ULFNakamaClient : public UObject
+{
+	GENERATED_BODY()
+
+public:
+	virtual void BeginDestroy() override;
+
+	/** base url like http://127.0.0.1:7350, plus the server key used for authentication. */
+	void Configure(const FString& InBaseUrl, const FString& InServerKey);
+
+	/** Authenticates (creating the account on first run), then opens the realtime socket. */
+	void AuthenticateAndConnect(const FString& Email, const FString& Password, FLFNakamaAuthDone OnDone);
+
+	/**
+	 * Sends an RPC. Callbacks fire on the game thread. Safe to call only once authenticated;
+	 * otherwise the callback fires with bTransportOk=false and an explanatory payload.
+	 */
+	void CallRpc(const FString& RpcId, const FString& JsonPayload, FLFNakamaRpcDone OnDone);
+
+	/** Persists a character document. */
+	void SaveCharacter(const FLFNakamaCharacterDoc& Doc, TFunction<void(const FLFNakamaRpcResult&)> OnDone);
+
+	/** Loads a character document. On success OutDoc holds the stored state. */
+	void LoadCharacter(const FString& CharacterId,
+		TFunction<void(const FLFNakamaRpcResult&, const FLFNakamaCharacterDoc&)> OnDone);
+
+	void Disconnect();
+
+	bool IsConnected() const { return bSocketConnected; }
+	bool IsAuthenticated() const { return !AuthToken.IsEmpty(); }
+
+	/** Exposed for tests: the exact JSON this client would send for a document. */
+	static FString SerializeCharacterDoc(const FLFNakamaCharacterDoc& Doc);
+	static bool DeserializeCharacterDoc(const FString& Json, FLFNakamaCharacterDoc& OutDoc);
+	static FLFNakamaRpcResult ParseSaveResponse(const FString& Json);
+	static FLFNakamaRpcResult ParseLoadResponse(const FString& Json, FLFNakamaCharacterDoc& OutDoc);
+
+private:
+	void HandleAuthResponse(bool bSuccess, const FString& Error, FLFNakamaAuthDone OnDone);
+	void ConnectSocket(FLFNakamaAuthDone OnDone);
+	void HandleMessage(const FString& Message);
+
+	FString BaseUrl;
+	FString ServerKey;
+	FString AuthToken;
+	FString UserId;
+
+	TSharedPtr<IWebSocket> Socket;
+	bool bSocketConnected = false;
+
+	/** Correlation id -> pending callback. */
+	TMap<FString, FLFNakamaRpcDone> PendingRpcs;
+	int32 NextCorrelationId = 1;
+};

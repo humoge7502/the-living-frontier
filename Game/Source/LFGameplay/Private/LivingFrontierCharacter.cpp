@@ -9,6 +9,7 @@
 #include "GameFramework/SpringArmComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "LFAutoTestReporter.h"
+#include "LFGameplay.h"
 #include "LFResourceNode.h"
 #include "LFWorkbench.h"
 #include "Net/UnrealNetwork.h"
@@ -129,23 +130,34 @@ AActor* ALivingFrontierCharacter::TraceInteractTarget() const
 		return nullptr;
 	}
 
-	// The camera exists on the owning client and on a listen server's local player. A dedicated
-	// server has no camera for remote clients, so fall back to the pawn's eye view point.
-	FVector Start;
+	// Aim comes from the camera (that is where the player is looking), but the trace ORIGIN is the
+	// pawn's eye point. Tracing from the camera made the interact range meaningless: the third-person
+	// boom is 450cm long, so a 350cm trace starting at the camera ended ~100cm *behind* the player and
+	// could never reach anything in front of them. Interaction was therefore impossible until the
+	// Survey Scanner extended the range to 650cm - and the scanner itself has to be earned by
+	// harvesting. That deadlock broke the core loop while the server-side self-check still "passed",
+	// because that check calls TryInteractWith() directly and never runs this trace (KI-017).
+	// The camera is a client-side presentation concept. Using it on the server for a *remote*
+	// pawn would re-trace along a boom the server never drives, so the server's re-validation
+	// would evaluate a different ray than the one the client actually sent. Restrict the camera
+	// path to locally controlled pawns and use the eye view everywhere else.
 	FVector Direction;
-	if (FollowCamera && FollowCamera->IsActive())
+	if (FollowCamera && FollowCamera->IsActive() && IsLocallyControlled())
 	{
-		Start = FollowCamera->GetComponentLocation();
 		Direction = FollowCamera->GetComponentRotation().Vector();
 	}
 	else
 	{
-		FVector ViewLocation;
+		FVector UnusedLocation;
 		FRotator ViewRotation;
-		GetActorEyesViewPoint(ViewLocation, ViewRotation);
-		Start = ViewLocation;
+		GetActorEyesViewPoint(UnusedLocation, ViewRotation);
 		Direction = ViewRotation.Vector();
 	}
+
+	FVector Start;
+	FRotator EyeRotation;
+	GetActorEyesViewPoint(Start, EyeRotation);
+
 	const FVector End = Start + Direction * InteractRangeCm;
 
 	FHitResult Hit;
@@ -177,7 +189,16 @@ bool ALivingFrontierCharacter::ServerInteract_Validate()
 
 void ALivingFrontierCharacter::ServerInteract_Implementation()
 {
-	TryInteractWith(TraceInteractTarget());
+	// Diagnostics for the RPC probe (KI-008): log what the server-side re-trace actually resolved.
+	// Without this the probe can only report "no harvest arrived", which is indistinguishable
+	// between "the RPC never arrived" and "the RPC arrived but aimed at nothing".
+	AActor* Target = TraceInteractTarget();
+	UE_LOG(LogLFGameplay, Log, TEXT("LF ServerInteract: pawn '%s' at %s resolved target '%s' (%s)"),
+		*GetName(),
+		*GetActorLocation().ToCompactString(),
+		Target ? *Target->GetName() : TEXT("none"),
+		Target ? *Target->GetClass()->GetName() : TEXT("-"));
+	TryInteractWith(Target);
 }
 
 bool ALivingFrontierCharacter::TryInteractWith(AActor* Target)

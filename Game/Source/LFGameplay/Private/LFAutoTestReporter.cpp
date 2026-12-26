@@ -95,10 +95,23 @@ void ALFAutoTestReporter::Tick(float DeltaSeconds)
 			if (ALivingFrontierCharacter* ClientPawn = Cast<ALivingFrontierCharacter>(
 				UGameplayStatics::GetPlayerPawn(this, 0)))
 			{
-				bRpcProbeFired = true;
-				UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest CLIENT: RPC probe firing Interact() (net mode %d)."),
-					static_cast<int32>(World->GetNetMode()));
-				ClientPawn->Interact();
+				// Fire a few times over several seconds rather than once. The server arms the probe
+				// immediately after teleporting this pawn, and the teleport needs a round trip to
+				// reach us; a single shot placed before that arrives traces from the old position
+				// and proves nothing (KI-008).
+				RpcProbeFireTimer += DeltaSeconds;
+				if (RpcProbeFireTimer >= 1.5f)
+				{
+					RpcProbeFireTimer = 0.f;
+					++RpcProbeShots;
+					UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest CLIENT: RPC probe firing Interact() shot %d (net mode %d)."),
+						RpcProbeShots, static_cast<int32>(World->GetNetMode()));
+					ClientPawn->Interact();
+					if (RpcProbeShots >= 4)
+					{
+						bRpcProbeFired = true;
+					}
+				}
 			}
 		}
 
@@ -122,6 +135,9 @@ void ALFAutoTestReporter::Tick(float DeltaSeconds)
 		++ServerTicks;
 		UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: tick %d (harvests %d)"), ServerTicks, ServerHarvests);
 	}
+
+	// Keep the probe pawn pointed at its node for the whole probe window (KI-008).
+	KeepProbeAimed();
 }
 
 void ALFAutoTestReporter::RecordServerHarvest()
@@ -253,13 +269,16 @@ void ALFAutoTestReporter::ArmRpcProbe()
 
 	if (!RemotePawn)
 	{
-		if (++RpcProbeAttempts < 90)
+		// Keep waiting: a client may join at any point in a long soak run (KI-016). Giving up after a
+		// fixed window reported a false failure when clients connected later than the window, which
+		// reads as "RPC broken" when in fact the probe never ran. Only a fired probe decides pass/fail.
+		++RpcProbeAttempts;
+		if (RpcProbeAttempts % 30 == 0)
 		{
-			GetWorldTimerManager().SetTimer(RpcProbeTimer, this, &ALFAutoTestReporter::ArmRpcProbe, 2.f, false);
-			return;
+			UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: RPC probe still waiting for a remote client pawn (%d attempts, %.0fs)."),
+				RpcProbeAttempts, RpcProbeAttempts * 2.0);
 		}
-		++RpcProbeFailed;
-		UE_LOG(LogLFGameplay, Warning, TEXT("LFAutoTest SERVER: RPC probe skipped - no remote client pawn after %d attempts."), RpcProbeAttempts);
+		GetWorldTimerManager().SetTimer(RpcProbeTimer, this, &ALFAutoTestReporter::ArmRpcProbe, 2.f, false);
 		return;
 	}
 
@@ -286,14 +305,51 @@ void ALFAutoTestReporter::ArmRpcProbe()
 	const FRotator Aim = (Node->GetActorLocation() - StandPoint).Rotation();
 	RemotePC->SetControlRotation(Aim);
 
+	// TraceInteractTarget() prefers the camera when it is active and falls back to the pawn's eye
+	// view otherwise, but the decisive input is the *actor* rotation: orienting only the controller
+	// left the pawn facing its old direction, so the client's trace missed the node and the RPC
+	// never carried a valid target. Rotate the pawn as well (KI-008).
+	RemotePawn->SetActorRotation(Aim);
+
 	RpcProbeBaseline = ServerHarvests;
 	bRpcProbeActive = true;
+	ProbeTargetNode = Node;
+	ProbeController = RemotePC;
 
 	UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: RPC probe armed for pawn '%s' aimed at node at %s (baseline harvests %d)."),
 		*RemotePawn->GetName(), *Node->GetActorLocation().ToCompactString(), RpcProbeBaseline);
 
 	// Check the outcome at the deadline rather than trusting the client to report success.
 	GetWorldTimerManager().SetTimer(RpcProbeTimer, this, &ALFAutoTestReporter::FailRpcProbeIfNoHarvest, 12.f, false);
+}
+
+void ALFAutoTestReporter::KeepProbeAimed()
+{
+	// A single aim at arm time goes stale immediately: the pawn is teleported ~40cm above the
+	// ground and falls, so a rotation computed for the airborne position ends up pointing over
+	// the node. Re-aim every tick from the pawn's *current* location for as long as the probe is
+	// live, so the client's trace and the server's re-trace both look at the node (KI-008).
+	if (!HasAuthority() || !bRpcProbeActive)
+	{
+		return;
+	}
+
+	AActor* Node = ProbeTargetNode.Get();
+	APlayerController* PC = ProbeController.Get();
+	if (!Node || !PC)
+	{
+		return;
+	}
+
+	ALivingFrontierCharacter* Pawn = Cast<ALivingFrontierCharacter>(PC->GetPawn());
+	if (!Pawn)
+	{
+		return;
+	}
+
+	const FRotator Aim = (Node->GetActorLocation() - Pawn->GetActorLocation()).Rotation();
+	PC->SetControlRotation(Aim);
+	Pawn->SetActorRotation(Aim);
 }
 
 void ALFAutoTestReporter::FailRpcProbeIfNoHarvest()

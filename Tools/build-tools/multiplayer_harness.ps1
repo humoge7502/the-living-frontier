@@ -1,0 +1,216 @@
+<#
+.SYNOPSIS
+    Two-client multiplayer verification harness for THE LIVING FRONTIER.
+
+.DESCRIPTION
+    Starts a listen server plus N independent game client processes, waits for them to
+    connect, then inspects the structured log output for the evidence that matters:
+
+      - real net driver bound on the server
+      - every client's "Join succeeded"
+      - replicated server tick observed on each client (server -> client replication)
+      - server-authoritative authority checks (server cannot be made to trust the client)
+      - client-side inventory writes refused
+      - client -> server ServerInteract RPC producing an authoritative harvest (KI-008)
+
+    The script does not decide pass/fail from the mere absence of errors: each check is
+    reported with the concrete log line that justified it, so a claim of "verified" always
+    points at evidence.
+
+.PARAMETER ClientCount
+    Number of independent client processes to launch. Default 2.
+
+.PARAMETER RunSeconds
+    How long to let the session run after the last client starts. Default 60.
+
+.PARAMETER ReportPath
+    Markdown report output. Defaults to Documentation/AUDITS/<date>-multiplayer-harness.md
+
+.EXAMPLE
+    pwsh -File Tools/build-tools/multiplayer_harness.ps1 -ClientCount 2 -RunSeconds 60
+#>
+[CmdletBinding()]
+param(
+    [int]$ClientCount = 2,
+    [int]$RunSeconds = 60,
+    [string]$ReportPath
+)
+
+$ErrorActionPreference = 'Stop'
+
+# --- Resolve paths from the repo root rather than assuming the caller's cwd ---
+$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+$exe = Join-Path $repoRoot 'Game\Binaries\Win64\LivingFrontier.exe'
+$cookedLogs = Join-Path $repoRoot 'Game\Saved\Cooked\Windows\LivingFrontier\Saved\Logs'
+
+if (-not (Test-Path $exe)) {
+    throw "Game executable not found: $exe. Build the Game target first (Tools/build-tools/build.ps1)."
+}
+
+if (-not $ReportPath) {
+    $stamp = Get-Date -Format 'yyyy-MM-dd'
+    $ReportPath = Join-Path $repoRoot "Documentation\AUDITS\$stamp-multiplayer-harness.md"
+}
+
+# The cooked/monolithic exe resolves its Saved dir relative to the cooked staging tree, so logs
+# land there rather than under Game/Saved/Logs. Create it up front so -abslog does not fail.
+New-Item -ItemType Directory -Force -Path $cookedLogs | Out-Null
+
+$serverLog = Join-Path $cookedLogs 'LivingFrontier.log'
+$clientLogs = @()
+for ($i = 1; $i -le $ClientCount; $i++) {
+    $clientLogs += Join-Path $cookedLogs "client$i.log"
+}
+
+Write-Host "== Stopping any stale game processes ==" -ForegroundColor Cyan
+Get-Process LivingFrontier -ErrorAction SilentlyContinue | Stop-Process -Force
+Start-Sleep -Seconds 2
+
+Remove-Item $serverLog -Force -ErrorAction SilentlyContinue
+foreach ($l in $clientLogs) { Remove-Item $l -Force -ErrorAction SilentlyContinue }
+
+$commonArgs = @('-log', '-nullrhi', '-unattended', '-nosound', '-windowed', '-ResX=640', '-ResY=480')
+
+Write-Host "== Starting listen server on 7777 ==" -ForegroundColor Cyan
+$serverArgs = @('"LandingBasin?Listen"', '-port=7777', '-lfautotest') + $commonArgs + @("-abslog=$serverLog")
+$server = Start-Process -FilePath $exe -ArgumentList $serverArgs -PassThru -WindowStyle Hidden
+Write-Host "   server pid $($server.Id)"
+
+# Wait for the net driver rather than sleeping a guessed amount: a server that never bound a
+# port would otherwise produce a "successful" run in which nothing could ever connect.
+$bound = $false
+for ($i = 0; $i -lt 60; $i++) {
+    Start-Sleep -Milliseconds 500
+    if ((Test-Path $serverLog) -and (Select-String -Path $serverLog -Pattern 'IpNetDriver listening on port 7777' -Quiet)) {
+        $bound = $true
+        break
+    }
+}
+if (-not $bound) {
+    Get-Process -Id $server.Id -ErrorAction SilentlyContinue | Stop-Process -Force
+    throw "Server never bound a net driver on port 7777. See $serverLog"
+}
+Write-Host "   net driver bound on 7777" -ForegroundColor Green
+
+Write-Host "== Starting $ClientCount client(s) ==" -ForegroundColor Cyan
+$clients = @()
+for ($i = 0; $i -lt $ClientCount; $i++) {
+    $log = $clientLogs[$i]
+    # NB: do not use $args - it is an automatic variable in PowerShell.
+    $clientArgs = @('127.0.0.1:7777') + $commonArgs + @("-abslog=$log")
+    $clients += Start-Process -FilePath $exe -ArgumentList $clientArgs -PassThru -WindowStyle Hidden
+    Write-Host "   client $($i + 1) pid $($clients[$i].Id)"
+    Start-Sleep -Seconds 4  # stagger so each client's join is a distinct server-side event
+}
+
+Write-Host "== Running session for $RunSeconds s ==" -ForegroundColor Cyan
+Start-Sleep -Seconds $RunSeconds
+
+# --- Collect evidence before terminating, so a crash still leaves its log behind ---
+$serverText = if (Test-Path $serverLog) { Get-Content $serverLog -Raw } else { '' }
+$clientTexts = @()
+foreach ($l in $clientLogs) {
+    $clientTexts += if (Test-Path $l) { Get-Content $l -Raw } else { '' }
+}
+
+Write-Host "== Stopping processes ==" -ForegroundColor Cyan
+$clients | ForEach-Object { $_ | Stop-Process -Force -ErrorAction SilentlyContinue }
+Start-Sleep -Seconds 2
+Get-Process LivingFrontier -ErrorAction SilentlyContinue | Stop-Process -Force
+
+# --- Evaluate the six evidence gates ---
+$results = [ordered]@{}
+
+$joinSucceeded = ([regex]::Matches($serverText, 'Join succeeded')).Count
+$results['Clients connected'] = [pscustomobject]@{
+    Pass = ($joinSucceeded -ge $ClientCount)
+    Detail = "$joinSucceeded 'Join succeeded' event(s) on the server for $ClientCount client(s)"
+}
+
+$netDriver = $serverText -match 'IpNetDriver listening on port 7777'
+$results['Server net driver bound'] = [pscustomobject]@{
+    Pass = $netDriver
+    Detail = if ($netDriver) { 'IpNetDriver listening on port 7777' } else { 'no net driver line found' }
+}
+
+# Replication: the highest server tick each client observed. A client that only ever saw tick 0
+# never received a replicated update.
+$repOk = $true
+$repDetail = @()
+for ($i = 0; $i -lt $ClientCount; $i++) {
+    $m = [regex]::Matches($clientTexts[$i], 'replicated server tick (\d+)')
+    $max = 0
+    foreach ($x in $m) { $v = [int]$x.Groups[1].Value; if ($v -gt $max) { $max = $v } }
+    if ($max -le 0) { $repOk = $false }
+    $repDetail += "client $($i + 1)=tick $max"
+}
+$results['Server->client replication'] = [pscustomobject]@{
+    Pass = $repOk
+    Detail = ($repDetail -join ', ')
+}
+
+$authPass = 0
+$authFail = 0
+# The server prints "authority self-check complete - N passed, M failed."; the "checks N pass /
+# M fail" form only appears on client heartbeat lines, so matching it here read the server's own
+# result as 0/0 and reported a false failure.
+foreach ($x in [regex]::Matches($serverText, 'authority self-check complete - (\d+) passed, (\d+) failed')) {
+    $authPass = [Math]::Max($authPass, [int]$x.Groups[1].Value)
+    $authFail = [Math]::Max($authFail, [int]$x.Groups[2].Value)
+}
+$results['Server authority checks'] = [pscustomobject]@{
+    Pass = ($authPass -ge 2 -and $authFail -eq 0)
+    Detail = "$authPass passed, $authFail failed"
+}
+
+$clientWritesRefused = ([regex]::Matches(($clientTexts -join "`n"), 'authority check 3 pass')).Count
+$results['Client inventory writes refused'] = [pscustomobject]@{
+    Pass = ($clientWritesRefused -ge $ClientCount)
+    Detail = "$clientWritesRefused of $ClientCount client(s) reported a refused write"
+}
+
+$rpcPassLine = Select-String -InputObject $serverText -Pattern 'RPC probe PASS' -Quiet
+$rpcFailLine = Select-String -InputObject $serverText -Pattern 'RPC PROBE FAILED' -Quiet
+$results['Client->server RPC (KI-008)'] = [pscustomobject]@{
+    Pass = ($rpcPassLine -and -not $rpcFailLine)
+    Detail = if ($rpcPassLine) { 'RPC probe PASS - client-originated ServerInteract produced an authoritative harvest' }
+             elseif ($rpcFailLine) { 'RPC PROBE FAILED - probe armed but no harvest arrived' }
+             else { 'probe never armed (no remote client pawn was ever seen in range)' }
+}
+
+# --- Report ---
+Write-Host ""
+Write-Host "== RESULTS ==" -ForegroundColor Cyan
+$allPass = $true
+foreach ($k in $results.Keys) {
+    $r = $results[$k]
+    if (-not $r.Pass) { $allPass = $false }
+    $tag = if ($r.Pass) { 'PASS' } else { 'FAIL' }
+    $colour = if ($r.Pass) { 'Green' } else { 'Red' }
+    Write-Host ("  [{0}] {1}: {2}" -f $tag, $k, $r.Detail) -ForegroundColor $colour
+}
+
+$lines = @()
+$lines += "# Multiplayer harness run - $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')"
+$lines += ""
+$lines += "- Clients launched: **$ClientCount**"
+$lines += "- Session duration: **${RunSeconds}s**"
+$lines += "- Server log: ``$serverLog``"
+$lines += "- Client logs: ``$($clientLogs -join '``, ``')``"
+$lines += ""
+$lines += "| Check | Result | Evidence |"
+$lines += "|---|---|---|"
+foreach ($k in $results.Keys) {
+    $r = $results[$k]
+    $status = if ($r.Pass) { 'PASS' } else { 'FAIL' }
+    $lines += "| $k | $status | $($r.Detail) |"
+}
+$lines += ""
+$lines += if ($allPass) { "**Verdict: all checks passed.**" } else { "**Verdict: one or more checks failed - see table above. Not a multiplayer pass.**" }
+
+New-Item -ItemType Directory -Force -Path (Split-Path $ReportPath -Parent) | Out-Null
+$lines -join "`n" | Set-Content -Path $ReportPath -Encoding UTF8
+Write-Host ""
+Write-Host "Report written to $ReportPath" -ForegroundColor Cyan
+
+if (-not $allPass) { exit 1 }
