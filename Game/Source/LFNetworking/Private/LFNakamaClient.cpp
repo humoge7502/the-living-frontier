@@ -1,4 +1,4 @@
-﻿#include "LFNakamaClient.h"
+#include "LFNakamaClient.h"
 
 #include "Dom/JsonObject.h"
 #include "Dom/JsonValue.h"
@@ -167,6 +167,16 @@ void ULFNakamaClient::AuthenticateAndConnect(const FString& Email, const FString
 	if (!FModuleManager::Get().IsModuleLoaded(TEXT("WebSockets")))
 	{
 		FModuleManager::LoadModuleChecked<FWebSocketsModule>(TEXT("WebSockets"));
+	}
+
+	// Guard the base URL. An empty or host-less base silently produced "http:/v2/..." which
+	// libcurl reports as "Could not resolve host: v2" — a confusing failure a long way from the
+	// real cause (missing config). Fail loudly and locally instead.
+	if (!BaseUrl.Contains(TEXT("://")))
+	{
+		HandleAuthResponse(false,
+			FString::Printf(TEXT("backend base url is not configured (got '%s')"), *BaseUrl), OnDone);
+		return;
 	}
 
 	const FString Url = FString::Printf(

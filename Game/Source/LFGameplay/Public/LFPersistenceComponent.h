@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "TimerManager.h"
 #include "LFPersistenceComponent.generated.h"
 
 class ALivingFrontierCharacter;
@@ -59,6 +60,13 @@ public:
 	static FString MakeCharacterId(const FString& RawPlayerIdentity);
 	static FString MakeAccountEmail(const FString& RawPlayerIdentity, const FString& Domain);
 
+	/**
+	 * Resolves the authoritative player identity from the possessed pawn's PlayerState name.
+	 * Returns false until the pawn is possessed and named (a real identity must never be
+	 * replaced by a shared placeholder).
+	 */
+	bool ResolvePlayerIdentity(FString& OutIdentity) const;
+
 private:
 	void ConnectAndLoad();
 	void HandleAuthResult(bool bSuccess, const FString& Error);
@@ -85,4 +93,6 @@ private:
 	/** Guards against a partial load being overwritten by a save before it arrives. */
 	bool bLoadCompleted = false;
 	int32 SaveRetriesLeft = 1;
+	int32 IdentityAttempts = 0;
+	FTimerHandle IdentityRetryTimer;
 };

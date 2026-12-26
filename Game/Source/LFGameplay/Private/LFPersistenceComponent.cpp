@@ -79,18 +79,12 @@ void ULFPersistenceComponent::BeginPlay()
 		return;
 	}
 
-	CharacterId = MakeCharacterId(FString());
-	if (CharacterId.IsEmpty())
-	{
-		State = ELFPersistenceState::Failed;
-		StatusText = TEXT("no player identity yet");
-		// Retry shortly: on spawn the controller/player state may not be replicated yet.
-		GetWorld()->GetTimerManager().SetTimerForNextTick(this, &ULFPersistenceComponent::ConnectAndLoad);
-		return;
-	}
-
+	// Identity is NOT resolvable here: a pawn begins play before it is possessed, so its
+	// controller (and therefore its PlayerState name) is still null. ConnectAndLoad waits for a
+	// real identity instead of falling back to a shared placeholder, which is what previously
+	// made every player the same character (char_local).
 	State = ELFPersistenceState::Connecting;
-	StatusText = TEXT("connecting");
+	StatusText = TEXT("waiting for player identity");
 	ConnectAndLoad();
 }
 
@@ -106,18 +100,44 @@ void ULFPersistenceComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 
 FString ULFPersistenceComponent::MakeCharacterId(const FString& RawPlayerIdentity)
 {
-	FString Identity = RawPlayerIdentity;
-	if (Identity.IsEmpty())
+	// No placeholder fallback: an empty identity must stay empty so the caller keeps waiting.
+	// Substituting a shared default here collapsed every player onto one character.
+	if (RawPlayerIdentity.IsEmpty())
 	{
-		Identity = TEXT("local");
+		return FString();
 	}
-	return FString::Printf(TEXT("char_%s"), *SanitizeIdPart(Identity));
+	return FString::Printf(TEXT("char_%s"), *SanitizeIdPart(RawPlayerIdentity));
 }
 
 FString ULFPersistenceComponent::MakeAccountEmail(const FString& RawPlayerIdentity, const FString& Domain)
 {
-	FString Identity = RawPlayerIdentity.IsEmpty() ? TEXT("local") : RawPlayerIdentity;
-	return FString::Printf(TEXT("%s@%s"), *SanitizeIdPart(Identity).ToLower(), *Domain);
+	if (RawPlayerIdentity.IsEmpty())
+	{
+		return FString();
+	}
+	return FString::Printf(TEXT("%s@%s"), *SanitizeIdPart(RawPlayerIdentity).ToLower(), *Domain);
+}
+
+bool ULFPersistenceComponent::ResolvePlayerIdentity(FString& OutIdentity) const
+{
+	// The server owns identity: it is the name the game mode assigned to the controller's
+	// PlayerState (from the URL `?Name=` option or the mode's default), not anything a client
+	// can choose at save time.
+	const ALivingFrontierCharacter* Character = GetCharacter();
+	const APlayerController* PC = Character ? Cast<APlayerController>(Character->GetController()) : nullptr;
+	if (!PC || !PC->PlayerState)
+	{
+		return false;
+	}
+
+	const FString Name = PC->PlayerState->GetPlayerName();
+	if (Name.IsEmpty())
+	{
+		return false;
+	}
+
+	OutIdentity = Name;
+	return true;
 }
 
 void ULFPersistenceComponent::ConnectAndLoad()
@@ -130,18 +150,24 @@ void ULFPersistenceComponent::ConnectAndLoad()
 		return;
 	}
 
-	// Resolve the player identity now that the pawn has a controller.
-	ALivingFrontierCharacter* Character = GetCharacter();
-	APlayerController* PC = Character ? Cast<APlayerController>(Character->GetController()) : nullptr;
-
+	// The pawn may begin play before it is possessed (its controller is null at BeginPlay), so
+	// wait for a real identity rather than persisting under a shared placeholder.
 	FString RawIdentity;
-	if (PC && PC->PlayerState && !PC->PlayerState->GetPlayerName().IsEmpty())
+	if (!ResolvePlayerIdentity(RawIdentity))
 	{
-		RawIdentity = PC->PlayerState->GetPlayerName();
-	}
-	else
-	{
-		RawIdentity = TEXT("local");
+		++IdentityAttempts;
+		if (IdentityAttempts < 60 && GetWorld())
+		{
+			GetWorld()->GetTimerManager().SetTimer(IdentityRetryTimer, this,
+				&ULFPersistenceComponent::ConnectAndLoad, 1.f, false);
+			State = ELFPersistenceState::Connecting;
+			StatusText = TEXT("waiting for player identity");
+			return;
+		}
+		State = ELFPersistenceState::Failed;
+		StatusText = TEXT("no player identity");
+		UE_LOG(LogLFGameplay, Warning, TEXT("Persistence disabled: no player identity after %d attempts."), IdentityAttempts);
+		return;
 	}
 
 	CharacterId = MakeCharacterId(RawIdentity);
@@ -151,7 +177,17 @@ void ULFPersistenceComponent::ConnectAndLoad()
 	{
 		NakamaClient = NewObject<ULFNakamaClient>(this);
 	}
-	NakamaClient->Configure(Config->NakamaBaseUrl, Config->NakamaServerKey);
+	const FString BaseUrl = Config->BuildBaseUrl();
+	if (BaseUrl.IsEmpty())
+	{
+		State = ELFPersistenceState::Failed;
+		StatusText = FString::Printf(TEXT("bad backend host '%s'"), *Config->NakamaHost);
+		UE_LOG(LogLFGameplay, Warning,
+			TEXT("Persistence misconfigured: NakamaHost='%s' NakamaPort=%d produced no usable URL."),
+			*Config->NakamaHost, Config->NakamaPort);
+		return;
+	}
+	NakamaClient->Configure(BaseUrl, Config->NakamaServerKey);
 
 	State = ELFPersistenceState::Connecting;
 	StatusText = TEXT("authenticating");
@@ -247,7 +283,8 @@ void ULFPersistenceComponent::BuildDocument(FLFNakamaCharacterDoc& OutDoc) const
 	OutDoc.CharacterId = CharacterId;
 	OutDoc.IdempotencyKey = IdempotencyKey;
 	OutDoc.Seq = Sequence;
-	OutDoc.CharacterName = CharacterId;
+	// Backend MAX_NAME is 32; CharacterId can be "char_" + 32 = 37, so truncate to the contract.
+	OutDoc.CharacterName = CharacterId.Left(32);
 	OutDoc.Level = 1;
 	OutDoc.Xp = 0;
 	OutDoc.bHasScanner = Character->HasScanner();
@@ -309,21 +346,32 @@ void ULFPersistenceComponent::SendDocument()
 		return;
 	}
 
+	// A fresh key per save attempt, generated BEFORE the document is built: the document carries
+	// this key and the backend checks it the moment the RPC arrives. Previously the document was
+	// built with the (still empty) member key and then the member was assigned from the document,
+	// so every save was rejected locally as client_validation_failed and never reached Nakama.
+	IdempotencyKey = MakeIdempotencyKey();
+
 	FLFNakamaCharacterDoc Doc;
 	BuildDocument(Doc);
 	if (Doc.CharacterId.IsEmpty())
 	{
 		return;
 	}
-	IdempotencyKey = Doc.IdempotencyKey;
 
 	bSaveInFlight = true;
 	StatusText = FString::Printf(TEXT("saving seq %d"), Sequence);
 
-	NakamaClient->SaveCharacter(Doc, [this](const FLFNakamaRpcResult& Result)
+	// The socket callback can fire after this component is gone; capture a weak pointer rather
+	// than a raw `this`.
+	TWeakObjectPtr<ULFPersistenceComponent> WeakThis(this);
+	NakamaClient->SaveCharacter(Doc, [WeakThis](const FLFNakamaRpcResult& Result)
 	{
-		bSaveInFlight = false;
-		OnSaveResult(Result);
+		if (ULFPersistenceComponent* Self = WeakThis.Get())
+		{
+			Self->bSaveInFlight = false;
+			Self->OnSaveResult(Result);
+		}
 	});
 }
 
@@ -350,7 +398,10 @@ void ULFPersistenceComponent::OnSaveResult(const FLFNakamaRpcResult& Result)
 	StatusText = FString::Printf(TEXT("save rejected: %s"), *Result.Error);
 	UE_LOG(LogLFGameplay, Warning, TEXT("Save rejected for %s: %s %s"), *CharacterId, *Result.Error, *Result.Message);
 
-	if (SaveRetriesLeft > 0 && Result.Error != TEXT("client_validation_failed"))
+	// Only transient races are worth a retry: a conflict or a stale sequence means someone else
+	// wrote first and a fresh sequence can converge. Validation rejections are real defects and
+	// must not burn the retry budget silently.
+	if (SaveRetriesLeft > 0 && (Result.Error == TEXT("conflict") || Result.Error == TEXT("stale_sequence")))
 	{
 		--SaveRetriesLeft;
 		Sequence = FMath::Max(Sequence, LastStoredSequence) + 1;

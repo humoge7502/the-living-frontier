@@ -16,9 +16,26 @@ class LFGAMEPLAY_API ULFBackendConfig : public UObject
 	GENERATED_BODY()
 
 public:
-	/** Nakama base URL, scheme included. */
+	/**
+	 * Nakama host, without a scheme.
+	 *
+	 * Deliberately not a full URL: UE's config parser strips everything after "//" in a value,
+	 * so "http://127.0.0.1:7350" reaches the game as "http:" and every request fails with the
+	 * misleading libcurl error "Could not resolve host: v2". Host + port + scheme compose the
+	 * URL in code, where nothing can silently truncate it.
+	 */
 	UPROPERTY(Config, EditAnywhere, Category = "Backend")
-	FString NakamaBaseUrl = TEXT("http://127.0.0.1:7350");
+	FString NakamaHost = TEXT("127.0.0.1");
+
+	UPROPERTY(Config, EditAnywhere, Category = "Backend")
+	int32 NakamaPort = 7350;
+
+	/** Plain http for local development; production must terminate TLS in front of Nakama. */
+	UPROPERTY(Config, EditAnywhere, Category = "Backend")
+	bool bUseTls = false;
+
+	/** Returns the composed base URL the client expects. */
+	FString BuildBaseUrl() const;
 
 	/** Nakama server key used for the dev authentication bridge. */
 	UPROPERTY(Config, EditAnywhere, Category = "Backend")
