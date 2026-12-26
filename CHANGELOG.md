@@ -66,3 +66,15 @@
   without it the cooker missed materials referenced by runtime `LoadObject` string paths.
 - **Not done, not claimed:** dedicated-server target, Nakama↔game-session integration, persistence across
   restart, >2 concurrent clients, latency/packet-loss/load testing, and the human PIE feel pass.
+
+
+## Phase 1 - server-authoritative health, damage and respawn (2026-12-26)
+- `ALivingFrontierCharacter` now has replicated Health (100 max), a server-only TakeDamage() and a
+  death -> respawn path (respawn at the basin spawn with full health; items kept while persistence
+  already saves them). The predator's lunge deals 12 damage, so the attack is no longer just a shove.
+- HUD shows "Health: N / 100".
+- Self-check: damage 100 -> 90 (check 4) and lethal damage respawns at 100/100 (check 5) - the harness
+  now reports "authority checks: 4 passed, 0 failed" instead of 2.
+- Fixed a client-check race: `bClientWriteChecked` was latched before its pawn lookup, so a client
+  whose first tick preceded pawn replication skipped the check forever ("1 of 2 clients reported").
+- Verified two-client harness: 6/6 gates pass, authority checks 4/0.

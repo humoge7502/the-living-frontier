@@ -1,6 +1,7 @@
 #include "LFAutoTestReporter.h"
 
 #include "Engine/World.h"
+#include "Engine/DamageEvents.h"
 #include "Engine/StaticMeshActor.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
@@ -67,10 +68,14 @@ void ALFAutoTestReporter::Tick(float DeltaSeconds)
 		// refused by the HasAuthority guard, and its own read must not move. Run once, then report.
 		if (!bClientWriteChecked)
 		{
-			bClientWriteChecked = true;
 			if (ALivingFrontierCharacter* ClientPawn = Cast<ALivingFrontierCharacter>(
 				UGameplayStatics::GetPlayerPawn(this, 0)))
 			{
+				// Only latch once the pawn actually exists. Setting the flag before this lookup
+				// meant a client whose first tick ran before its pawn was replicated skipped the
+				// check forever (observed: "1 of 2 client(s) reported a refused write").
+				bClientWriteChecked = true;
+
 				static const FName ProbeId(TEXT("FerriteShard"));
 				const int32 BeforeWrite = ClientPawn->GetResourceCount(ProbeId);
 				ClientPawn->AddResource(ProbeId, 99);
@@ -237,6 +242,34 @@ void ALFAutoTestReporter::RunAuthoritySelfCheck()
 	// AddResource *must* succeed, because that is what authority means. Writing inventory
 	// directly proves nothing server-side; the meaningful test is that a client cannot, which
 	// runs in the !HasAuthority() branch of Tick() and reports "authority check 3" there.
+
+	// Check 4: damage reduces health by the amount the server applied.
+	const int32 HealthBefore = Pawn->GetHealth();
+	Pawn->TakeDamage(10.f, FDamageEvent(), nullptr, this);
+	const int32 HealthAfter = Pawn->GetHealth();
+	if (HealthAfter == HealthBefore - 10)
+	{
+		++AuthorityChecksPassed;
+		UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: authority check 4 pass - damage reduced health %d -> %d."), HealthBefore, HealthAfter);
+	}
+	else
+	{
+		++AuthorityChecksFailed;
+		UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: AUTHORITY CHECK 4 FAILED - damage did not reduce health (%d -> %d)."), HealthBefore, HealthAfter);
+	}
+
+	// Check 5: lethal damage respawns at full health (death + respawn path).
+	Pawn->TakeDamage(1000.f, FDamageEvent(), nullptr, this);
+	if (Pawn->GetHealth() == Pawn->GetMaxHealth())
+	{
+		++AuthorityChecksPassed;
+		UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: authority check 5 pass - lethal damage respawned pawn at %d/%d health."), Pawn->GetHealth(), Pawn->GetMaxHealth());
+	}
+	else
+	{
+		++AuthorityChecksFailed;
+		UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: AUTHORITY CHECK 5 FAILED - lethal damage left health at %d/%d."), Pawn->GetHealth(), Pawn->GetMaxHealth());
+	}
 
 	UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: authority self-check complete - %d passed, %d failed."), AuthorityChecksPassed, AuthorityChecksFailed);
 }

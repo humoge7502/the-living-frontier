@@ -154,6 +154,20 @@ protected:
 	UFUNCTION()
 	void OnRep_Progression();
 
+public:
+	UFUNCTION()
+	void OnRep_Health();
+
+	/** Server-authoritative health. Clients read the replicated value only. */
+	int32 GetHealth() const { return Health; }
+	int32 GetMaxHealth() const { return MaxHealth; }
+
+	/**
+	 * Damage entry point. Server-only: a client calling this does nothing, so a modified client
+	 * cannot damage itself or another player. The predator calls this on lunge (LFCreature).
+	 */
+	virtual float TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent, AController* EventInstigator, AActor* DamageCauser) override;
+
 private:
 	void ApplyScannerState(bool bNewHasScanner);
 
@@ -194,6 +208,15 @@ private:
 
 	UPROPERTY(ReplicatedUsing = OnRep_Progression)
 	int32 Xp = 0;
+
+	/** Replicated health, 0..MaxHealth. Reaching 0 respawns the pawn (DieAndRespawn). */
+	UPROPERTY(ReplicatedUsing = OnRep_Health)
+	int32 Health = 100;
+
+	static constexpr int32 MaxHealth = 100;
+
+	/** Server-only. Resets health and returns the pawn to the basin spawn after a death. */
+	void DieAndRespawn();
 
 	static constexpr int32 MaxLevel = 200;
 	static constexpr int32 MaxXp = 100000000;

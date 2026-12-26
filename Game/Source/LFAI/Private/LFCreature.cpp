@@ -2,6 +2,7 @@
 
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/DamageEvents.h"
 #include "Engine/StaticMesh.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "LFAI.h"
@@ -117,6 +118,9 @@ void ALFCreature::DecideState(float DeltaSeconds)
 				if (ACharacter* PlayerCharacter = Cast<ACharacter>(PlayerPawn))
 				{
 					PlayerCharacter->LaunchCharacter(Dir * 900.f + FVector(0.f, 0.f, 420.f), true, true);
+					// Server-authoritative damage: the lunge is a real attack, not just a shove.
+					// TakeDamage() is a no-op on clients, so this cannot be triggered remotely.
+					PlayerCharacter->TakeDamage(12.f, FDamageEvent(), nullptr, this);
 				}
 				if (GEngine)
 				{

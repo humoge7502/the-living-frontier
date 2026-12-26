@@ -89,6 +89,7 @@ void ALivingFrontierCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProper
 	DOREPLIFETIME(ALivingFrontierCharacter, Credits);
 	DOREPLIFETIME(ALivingFrontierCharacter, Level);
 	DOREPLIFETIME(ALivingFrontierCharacter, Xp);
+	DOREPLIFETIME(ALivingFrontierCharacter, Health);
 }
 
 void ALivingFrontierCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
@@ -519,6 +520,52 @@ void ALivingFrontierCharacter::OnRep_Credits()
 {
 	// The HUD polls GetCredits() while drawing, so there is nothing to cache here. Presentation
 	// feedback (balance tick, pickup flourish) would hook in at this point.
+}
+
+void ALivingFrontierCharacter::OnRep_Health()
+{
+	// The HUD polls GetHealth() while drawing; nothing to cache here.
+}
+
+float ALivingFrontierCharacter::TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent,
+	AController* EventInstigator, AActor* DamageCauser)
+{
+	// Server-authoritative: a client cannot damage anyone by calling this - the value is
+	// recomputed and replicated from the server's own copy.
+	if (!HasAuthority() || DamageAmount <= 0.f || Health <= 0)
+	{
+		return 0.f;
+	}
+
+	const int32 Applied = FMath::Max(1, FMath::RoundToInt(DamageAmount));
+	Health = FMath::Max(0, Health - Applied);
+
+	UE_LOG(LogLFGameplay, Log, TEXT("LF %s took %d damage from %s (health %d)"),
+		*GetName(), Applied, DamageCauser ? *DamageCauser->GetName() : TEXT("unknown"), Health);
+
+	if (Health <= 0)
+	{
+		DieAndRespawn();
+	}
+	return static_cast<float>(Applied);
+}
+
+void ALivingFrontierCharacter::DieAndRespawn()
+{
+	const FVector DeathLocation = GetActorLocation();
+
+	// A death is currently non-punitive: the character respawns at the basin spawn with full
+	// health, keeping the inventory that persistence has already saved. There is no drop or
+	// corpse system yet, so losing items here would only be an unverified penalty.
+	Health = MaxHealth;
+	SetActorLocation(FVector(0.f, 0.f, 150.f), false, nullptr, ETeleportType::TeleportPhysics);
+	if (UCharacterMovementComponent* Movement = GetCharacterMovement())
+	{
+		Movement->StopMovementImmediately();
+	}
+
+	UE_LOG(LogLFGameplay, Log, TEXT("LF %s died at %s and respawned at the basin spawn (health %d)."),
+		*GetName(), *DeathLocation.ToCompactString(), Health);
 }
 
 int32 ALivingFrontierCharacter::TotalXpForLevel(int32 InLevel)

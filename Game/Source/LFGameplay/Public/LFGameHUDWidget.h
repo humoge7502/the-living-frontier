@@ -20,6 +20,10 @@ private:
 	UPROPERTY()
 	TObjectPtr<UTextBlock> FerriteText;
 
+	/** Server-replicated health ("Health: 88 / 100"). */
+	UPROPERTY()
+	TObjectPtr<UTextBlock> HealthText;
+
 	UPROPERTY()
 	TObjectPtr<UTextBlock> ScannerText;
 
