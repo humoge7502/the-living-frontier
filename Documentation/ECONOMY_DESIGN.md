@@ -1,0 +1,92 @@
+# ECONOMY DESIGN — THE LIVING FRONTIER
+
+This document describes the economy **as implemented and verified on 2026-12-26**. Aspirational
+systems that do not exist yet are collected at the end under *Not implemented*.
+
+## Currency
+
+- **Credits** (integer). One currency, no wallets or accounts abstraction.
+- Server-authoritative: `ALivingFrontierCharacter::Credits` is replicated, and only server code
+  may change it (`AddCredits` / `SpendCredits` / `RestoreCredits` no-op without authority).
+- Bounds everywhere: `0 … 1,000,000,000` (`MaxCredits` in C++; `MAX_CREDITS` in the backend).
+
+## Where credits come from
+
+| Source | Amount | Where |
+|---|---|---|
+| Harvest a ferrite node | **5** per harvest (`ALFResourceNode::CreditBountyPerHarvest`) | server-only `Harvest()` |
+| Two-party trade | whatever the counterparty offers | `lf_trade_accept` |
+
+There is **no sink yet**: no vendor, no market, no upkeep. Credits currently only move.
+
+## Transfers
+
+### Same account — `lf_transfer_credits`
+
+Body `{ fromCharacterId, toCharacterId, amount, idempotencyKey }`. Moves credits between two
+characters owned by the same account. One `storageWrite` batch contains both balance records and
+an idempotency ledger record (`lf_transfer`), each with the version read at the start of the call —
+so a concurrent writer fails the whole batch rather than half-applying.
+
+Evidence: `Tests/Integration/nakama_economy_smoke.mjs` — **18/18**, including replayed key refused
+as duplicate, over-budget / unknown-character / self-transfer / negative amount rejected, and a
+restart check (`alice=300 bob=400` before and after `docker restart`).
+
+### Between two accounts — trade escrow
+
+`lf_trade_offer` · `lf_trade_accept` · `lf_trade_cancel` (see `Backend/nakama/index.js`).
+
+- **Offer** — `{ tradeId, partnerUserId, fromCharacterId, toCharacterId, giveCredits,
+  requestCredits, giveItems?, requestItems? }`.
+  `giveCredits` leaves the offerer's balance immediately and is held by the `lf_trade` record.
+  `giveItems` likewise leaves the inventory. `tradeId` is the idempotency key: re-sending it
+  returns the existing trade (`duplicate: true`), never escrows twice.
+- **Accept** — the named counterparty only, with the character named by the offer. One versioned
+  batch: pay the offerer `requestCredits`, debit the counterparty, add `requestItems` to the
+  offerer, release `giveCredits`/`giveItems` to the counterparty, mark `accepted`.
+- **Cancel** — either party, pending trades only; refunds the escrow (credits and items).
+  An offer also carries `expiresAt = createdAt + 300 s`; after that it is `expired` and only the
+  offerer can still cancel to reclaim the escrow (no sweeper).
+- An accepted trade can be neither accepted nor cancelled again (`trade_not_pending`).
+
+Evidence: `Tests/Integration/nakama_trade_smoke.mjs` — **43/43** on three real accounts (alice,
+bob, an interloper), including item escrow (FerriteShard 10 → 6 on offer, both sides receive on
+accept, cancel refunds), `insufficient_items` for both offer and accept, and restart survival
+(`before alice=300 bob=100 → docker restart → accept → 350/250`).
+
+## Progression
+
+- **XP curve**: `TotalXpForLevel(N) = 100 * (N-1)^2` (level 2 = 100, level 5 = 1,600,
+  level 20 = 36,100). Chosen so the first level-up lands inside the opening harvest run.
+- **XP sources**: harvest **25** (`ALFResourceNode::XpPerHarvest`), craft **120**
+  (`ALFWorkbench::XpPerCraft`).
+- `Level` 1…200 and `Xp` 0…100,000,000 — clamped to the same bounds the backend validates.
+- Replicated (`Level`, `Xp`), HUD shows "Level N (X XP to go)".
+- Level is currently **only a record**: it unlocks nothing and grants no bonus yet.
+
+Evidence: live accumulation `xp 25 → 50 → 75 → 100 → level 2 → 125`, DB row `level 2, xp 125`,
+and `Restored ... level=2 xp=100` after a restart (`edf0e50`).
+
+## Persistence and integrity
+
+- Character documents live in Nakama storage collection `lf_character` with a strictly increasing
+  `seq`; replayed idempotency key returns the previous result; a lower seq is refused
+  (`stale_sequence`). Writes use compare-and-swap versions.
+- Server-side validation of an untrusted document bounds every field (ids, name length, level, xp,
+  credits, position, inventory: ≤64 entries, counts 0…1,000,000, no duplicate ids).
+- The trade helpers (`parseTradeStacks`, `hasStacks`, `canAddStacks`) enforce the same limits, so a
+  trade cannot produce an inventory the next save would reject.
+- Every mutation writes an audit row to `lf_audit_log` (best effort; never fails a committed write).
+- Verified recovery: `docker restart livingfrontier-nakama-1` returns committed credits, XP, level,
+  inventory and pending escrow unchanged.
+
+## Not implemented (as of 2026-12-26)
+
+- No **currency sink**, vendor, market, price list or market-maker.
+- No item durability, equipment, storage containers, or item rarity/economy taxonomy.
+- No **trade UI**: the trade RPCs are backend-only; nothing in the Unreal client calls them.
+- No expired-offer sweeper, no rate limit on trade RPCs, and no transaction-history UI (the audit
+  table exists but is not surfaced).
+- No economy balancing data, telemetry, or analytics beyond the audit log.
+- Trade creation requires the partner's Nakama account id (`partnerUserId`); there is no friends,
+  presence or directory lookup to obtain it.
