@@ -28,9 +28,33 @@ DB:     lf_character value = [{id: FerriteShard, count: 2}]; lf_audit_log rows p
 - Unreal automation tests `LivingFrontier.Networking.*`: **3/3 pass**.
 
 Known limits of this: the dev account bridge derives an account from the player name, so two
-players sharing a name share a save (KI-018); currency/progression are not yet persisted; and
+players sharing a name share a save (KI-018); settlements/buildings are not persisted; and
 the HTTP `/v2/rpc/{id}` gateway rejects every id in the pinned 3.24.0 build, so RPCs must go
 over the realtime socket (KI-019).
+
+## Economy, progression and trading (verified 2026-12-26)
+
+All four were proven end-to-end against the live stack (Nakama + PostgreSQL), not just compiled:
+
+- **Currency** — `lf_transfer_credits` moves credits between two characters on ONE account as one
+  versioned `storageWrite` batch (both balances + an idempotency ledger entry).
+  `Tests/Integration/nakama_economy_smoke.mjs`: **18/18**. Replayed key is refused as a duplicate;
+  over-budget, unknown-character, self-transfer, negative amount all rejected. Restart check:
+  `before alice=300 bob=400 -> docker restart -> after 300/400`.
+- **Credits are earned in play** — a resource node pays `CreditBountyPerHarvest` (5) through the
+  same authority gate as the resource. Live: `Restored ... credits=0` -> harvest -> DB `credits 5`
+  -> restart -> `Restored ... credits=10`.
+- **Progression** — replicated Level/Xp, quadratic curve `100*(N-1)^2`, XP from harvesting (25)
+  and crafting (120), HUD line, persisted. Live: xp 25 -> 50 -> 75 -> **level 2 at xp 100** -> 125;
+  `Restored ... level=2 xp=100` after a restart.
+- **Two-party credit trading escrow** — `lf_trade_offer` escrows the offerer's credits at offer
+  time; only the named counterparty may `lf_trade_accept` (one atomic batch: pay offerer, debit
+  counterparty, release escrow); `lf_trade_cancel` refunds. `Tests/Integration/nakama_trade_smoke.mjs`:
+  **28/28** on three real accounts. Restart: pending escrow still accepted after `docker restart`
+  -> `TRADE_RESTART_SURVIVAL: PASS`.
+
+Limits: trades are credits-only (no items yet); an expired offer needs the offerer to cancel to
+reclaim the escrow (no sweeper); the trade RPCs have no in-game UI yet — they are backend-only.
 
 ## Machine (audited)
 Core i7-240H (10c/16t) · 24 GB RAM · RTX 5050 Laptop **8 GB VRAM** · Windows 11.
