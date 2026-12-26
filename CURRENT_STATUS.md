@@ -47,14 +47,14 @@ All four were proven end-to-end against the live stack (Nakama + PostgreSQL), no
 - **Progression** — replicated Level/Xp, quadratic curve `100*(N-1)^2`, XP from harvesting (25)
   and crafting (120), HUD line, persisted. Live: xp 25 -> 50 -> 75 -> **level 2 at xp 100** -> 125;
   `Restored ... level=2 xp=100` after a restart.
-- **Two-party credit trading escrow** — `lf_trade_offer` escrows the offerer's credits at offer
-  time; only the named counterparty may `lf_trade_accept` (one atomic batch: pay offerer, debit
-  counterparty, release escrow); `lf_trade_cancel` refunds. `Tests/Integration/nakama_trade_smoke.mjs`:
-  **28/28** on three real accounts. Restart: pending escrow still accepted after `docker restart`
-  -> `TRADE_RESTART_SURVIVAL: PASS`.
+- **Two-party trading escrow (credits + items)** — `lf_trade_offer` escrows the offerer's credits
+  and item stacks at offer time; only the named counterparty may `lf_trade_accept` (one atomic
+  batch: pay offerer, debit counterparty, release escrow); `lf_trade_cancel` refunds both.
+  `Tests/Integration/nakama_trade_smoke.mjs`: **43/43** on three real accounts. Restart: pending
+  escrow still accepted after `docker restart` -> `TRADE_RESTART_SURVIVAL: PASS`.
 
-Limits: trades are credits-only (no items yet); an expired offer needs the offerer to cancel to
-reclaim the escrow (no sweeper); the trade RPCs have no in-game UI yet — they are backend-only.
+Limits: an expired offer needs the offerer to cancel to reclaim the escrow (no sweeper); the
+trade RPCs have no in-game UI yet — they are backend-only.
 
 ## Machine (audited)
 Core i7-240H (10c/16t) · 24 GB RAM · RTX 5050 Laptop **8 GB VRAM** · Windows 11.

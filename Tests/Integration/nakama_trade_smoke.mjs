@@ -280,6 +280,89 @@ async function main() {
   });
   check('empty trade refused', empty?.ok === false && empty?.error === 'empty_trade', JSON.stringify(empty));
 
+  // --- item escrow ----------------------------------------------------------------------
+  const aItem = 'char_item_a_' + runId;
+  const bItem = 'char_item_b_' + runId;
+  const withInventory = (d, inv) => ({ ...d, inventory: inv });
+
+  check('item character A saves', (await ac.call('lf_save_character',
+    withInventory(doc(aItem, 1, 0), [{ id: 'FerriteShard', count: 10 }, { id: 'LumenSeed', count: 3 }])))?.ok === true);
+  check('item character B saves', (await bc.call('lf_save_character',
+    withInventory(doc(bItem, 1, 0), [{ id: 'Crystal', count: 4 }])))?.ok === true);
+
+  const invOf = async (client, id) => {
+    const r = await client.call('lf_load_character', { characterId: id });
+    const map = {};
+    for (const s of r?.character?.inventory ?? []) map[s.id] = s.count;
+    return map;
+  };
+
+  const it1 = 'trade_item_' + hex(12);
+  const iOffer = await ac.call('lf_trade_offer', {
+    tradeId: it1,
+    partnerUserId: bob.userId,
+    fromCharacterId: aItem,
+    toCharacterId: bItem,
+    giveCredits: 0,
+    requestCredits: 0,
+    giveItems: [{ id: 'FerriteShard', count: 4 }],
+    requestItems: [{ id: 'Crystal', count: 2 }],
+  });
+  check('item offer escrows the items', iOffer?.ok === true, JSON.stringify(iOffer));
+  check('offerer items left after escrow', (await invOf(ac, aItem)).FerriteShard === 6);
+
+  const iAccept = await bc.call('lf_trade_accept', { tradeId: it1, ownerUserId: alice.userId, toCharacterId: bItem });
+  check('item accept applies', iAccept?.ok === true, JSON.stringify(iAccept));
+  {
+    const a = await invOf(ac, aItem);
+    const b = await invOf(bc, bItem);
+    check('offerer received requested items', a.Crystal === 2 && a.FerriteShard === 6, JSON.stringify(a));
+    check('counterparty received offered items', b.FerriteShard === 4 && b.Crystal === 2, JSON.stringify(b));
+  }
+
+  // cancel refunds items
+  const it2 = 'trade_item_' + hex(12);
+  check('second item offer escrows', (await ac.call('lf_trade_offer', {
+    tradeId: it2,
+    partnerUserId: bob.userId,
+    fromCharacterId: aItem,
+    toCharacterId: bItem,
+    giveCredits: 0,
+    requestCredits: 0,
+    giveItems: [{ id: 'LumenSeed', count: 3 }],
+  }))?.ok === true);
+  check('offerer LumenSeed escrowed', (await invOf(ac, aItem)).LumenSeed === undefined);
+  check('item cancel refunds', (await ac.call('lf_trade_cancel', { tradeId: it2, ownerUserId: alice.userId }))?.ok === true);
+  check('offerer LumenSeed refunded', (await invOf(ac, aItem)).LumenSeed === 3);
+
+  // offer more items than held
+  const iBroke = await ac.call('lf_trade_offer', {
+    tradeId: 'trade_item_' + hex(12),
+    partnerUserId: bob.userId,
+    fromCharacterId: aItem,
+    toCharacterId: bItem,
+    giveCredits: 0,
+    requestCredits: 0,
+    giveItems: [{ id: 'FerriteShard', count: 1000 }],
+  });
+  check('offer of unheld items refused', iBroke?.ok === false && iBroke?.error === 'insufficient_items', JSON.stringify(iBroke));
+
+  // counterparty lacks the requested item
+  const it3 = 'trade_item_' + hex(12);
+  check('offer requesting an unheld item is written', (await ac.call('lf_trade_offer', {
+    tradeId: it3,
+    partnerUserId: bob.userId,
+    fromCharacterId: aItem,
+    toCharacterId: bItem,
+    giveCredits: 0,
+    requestCredits: 0,
+    requestItems: [{ id: 'Unobtainium', count: 1 }],
+  }))?.ok === true);
+  const iNoItem = await bc.call('lf_trade_accept', { tradeId: it3, ownerUserId: alice.userId, toCharacterId: bItem });
+  check('counterparty lacking requested item refused', iNoItem?.ok === false && iNoItem?.error === 'insufficient_items', JSON.stringify(iNoItem));
+  check('escrow still held after refused item accept', (await invOf(ac, aItem)).FerriteShard === 6);
+  await ac.call('lf_trade_cancel', { tradeId: it3, ownerUserId: alice.userId });
+
   console.log(`\nTRADE_IDS: ${tradeId} ${trade2}`);
   ac.close();
   bc.close();

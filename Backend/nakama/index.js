@@ -415,6 +415,95 @@ function isValidUserId(value) {
     return typeof value === 'string' && value.length > 0 && value.length <= 64;
 }
 
+/** Validates an optional [{id, count}] list used by the trade RPCs. */
+function parseTradeStacks(raw, fieldName) {
+    if (raw === undefined || raw === null) {
+        return { ok: true, value: [] };
+    }
+    if (Object.prototype.toString.call(raw) !== '[object Array]') {
+        return fail('invalid_' + fieldName, fieldName + ' must be an array');
+    }
+    if (raw.length > MAX_INVENTORY_ENTRIES) {
+        return fail('invalid_' + fieldName, fieldName + ' has too many entries');
+    }
+    var out = [];
+    var seen = {};
+    for (var i = 0; i < raw.length; i++) {
+        var e = raw[i];
+        if (!e || typeof e !== 'object' || !isSafeId(e.id) || !isIntegerInRange(e.count, 1, MAX_STACK)) {
+            return fail('invalid_' + fieldName, fieldName + '[' + i + '] must be {id, count >= 1}');
+        }
+        if (seen[e.id]) {
+            return fail('duplicate_item_id', fieldName + ' has duplicate id ' + e.id);
+        }
+        seen[e.id] = true;
+        out.push({ id: e.id, count: e.count });
+    }
+    return { ok: true, value: out };
+}
+
+function itemCount(inv, id) {
+    if (!inv) return 0;
+    for (var i = 0; i < inv.length; i++) {
+        if (inv[i].id === id) return inv[i].count;
+    }
+    return 0;
+}
+
+/** True when inv holds at least every stack in stacks. */
+function hasStacks(inv, stacks) {
+    for (var i = 0; i < stacks.length; i++) {
+        if (itemCount(inv, stacks[i].id) < stacks[i].count) return false;
+    }
+    return true;
+}
+
+/** True when every stack in stacks would fit after being added (no overflow, no new slot beyond cap). */
+function canAddStacks(inv, stacks) {
+    for (var i = 0; i < stacks.length; i++) {
+        var s = stacks[i];
+        var cur = itemCount(inv, s.id);
+        if (cur === 0 && inv.length >= MAX_INVENTORY_ENTRIES) return false;
+        if (cur + s.count > MAX_STACK) return false;
+    }
+    return true;
+}
+
+/** Removes stacks from inv in place. Returns false when inv cannot cover them. */
+function removeStacks(inv, stacks) {
+    if (!hasStacks(inv, stacks)) return false;
+    for (var i = 0; i < stacks.length; i++) {
+        for (var j = 0; j < inv.length; j++) {
+            if (inv[j].id === stacks[i].id) {
+                inv[j].count -= stacks[i].count;
+                break;
+            }
+        }
+    }
+    for (var k = inv.length - 1; k >= 0; k--) {
+        if (inv[k].count <= 0) inv.splice(k, 1);
+    }
+    return true;
+}
+
+/** Adds stacks to inv in place. Returns false (leaving it untouched) when they would not fit. */
+function addStacks(inv, stacks) {
+    if (!canAddStacks(inv, stacks)) return false;
+    for (var i = 0; i < stacks.length; i++) {
+        var s = stacks[i];
+        var found = false;
+        for (var j = 0; j < inv.length; j++) {
+            if (inv[j].id === s.id) {
+                inv[j].count += s.count;
+                found = true;
+                break;
+            }
+        }
+        if (!found) inv.push({ id: s.id, count: s.count });
+    }
+    return true;
+}
+
 /**
  * lf_trade_offer
  * Body: { tradeId, partnerUserId, fromCharacterId, toCharacterId, giveCredits, requestCredits }
@@ -448,7 +537,13 @@ var tradeOffer = function (ctx, logger, nk, payload) {
         !isIntegerInRange(parsed.requestCredits, 0, MAX_CREDITS)) {
         return JSON.stringify(fail('invalid_amount', 'giveCredits and requestCredits must be integers in range'));
     }
-    if (parsed.giveCredits < 1 && parsed.requestCredits < 1) {
+    var giveParse = parseTradeStacks(parsed.giveItems, 'giveItems');
+    if (!giveParse.ok) return JSON.stringify(giveParse);
+    var reqParse = parseTradeStacks(parsed.requestItems, 'requestItems');
+    if (!reqParse.ok) return JSON.stringify(reqParse);
+    var giveItems = giveParse.value;
+    var requestItems = reqParse.value;
+    if (parsed.giveCredits < 1 && parsed.requestCredits < 1 && giveItems.length === 0 && requestItems.length === 0) {
         return JSON.stringify(fail('empty_trade', 'at least one side must be non-zero'));
     }
 
@@ -477,6 +572,12 @@ var tradeOffer = function (ctx, logger, nk, payload) {
         return JSON.stringify(fail('insufficient_credits',
             'balance ' + available + ' is below the offered ' + parsed.giveCredits));
     }
+    if (!fromValue.inventory) fromValue.inventory = [];
+    if (!hasStacks(fromValue.inventory, giveItems)) {
+        return JSON.stringify(fail('insufficient_items', 'the offerer does not hold the offered items'));
+    }
+    // Take the offered items out of the offerer's pack now: they are held by the escrow record.
+    if (giveItems.length > 0) removeStacks(fromValue.inventory, giveItems);
 
     var now = Math.floor(Date.now() / 1000);
     fromValue.credits = available - parsed.giveCredits;
@@ -490,6 +591,8 @@ var tradeOffer = function (ctx, logger, nk, payload) {
         toCharacterId: parsed.toCharacterId,
         giveCredits: parsed.giveCredits,
         requestCredits: parsed.requestCredits,
+        giveItems: giveItems,
+        requestItems: requestItems,
         status: 'pending',
         createdAt: now,
         expiresAt: now + TRADE_TTL_SECONDS
@@ -568,9 +671,25 @@ var tradeAccept = function (ctx, logger, nk, payload) {
         return JSON.stringify(fail('insufficient_credits',
             'balance ' + toAvailable + ' is below the requested ' + trade.requestCredits));
     }
+    var giveItems = trade.giveItems || [];
+    var requestItems = trade.requestItems || [];
+    if (!fromValue.inventory) fromValue.inventory = [];
+    if (!toValue.inventory) toValue.inventory = [];
+    if (!hasStacks(toValue.inventory, requestItems)) {
+        return JSON.stringify(fail('insufficient_items', 'the counterparty does not hold the requested items'));
+    }
+    if (!canAddStacks(toValue.inventory, giveItems)) {
+        return JSON.stringify(fail('inventory_full', 'the counterparty cannot hold the offered items'));
+    }
+    if (!canAddStacks(fromValue.inventory, requestItems)) {
+        return JSON.stringify(fail('inventory_full', 'the offerer cannot hold the requested items'));
+    }
 
     fromValue.credits = (typeof fromValue.credits === 'number' ? fromValue.credits : 0) + trade.requestCredits;
     toValue.credits = toAvailable - trade.requestCredits + trade.giveCredits;
+    if (requestItems.length > 0) removeStacks(toValue.inventory, requestItems);
+    if (giveItems.length > 0) addStacks(toValue.inventory, giveItems);
+    if (requestItems.length > 0) addStacks(fromValue.inventory, requestItems);
     fromValue.updatedAt = now;
     toValue.updatedAt = now;
     trade.status = 'accepted';
@@ -642,6 +761,11 @@ var tradeCancel = function (ctx, logger, nk, payload) {
     }
     var fromValue = fromRec.value || {};
     var now = Math.floor(Date.now() / 1000);
+    var giveItems = trade.giveItems || [];
+    if (!fromValue.inventory) fromValue.inventory = [];
+    if (!addStacks(fromValue.inventory, giveItems)) {
+        return JSON.stringify(fail('inventory_full', 'the offerer cannot hold the refunded items'));
+    }
     fromValue.credits = (typeof fromValue.credits === 'number' ? fromValue.credits : 0) + trade.giveCredits;
     fromValue.updatedAt = now;
     trade.status = now > trade.expiresAt ? 'expired' : 'cancelled';
