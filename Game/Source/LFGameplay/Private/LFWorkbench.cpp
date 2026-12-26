@@ -90,6 +90,8 @@ bool ALFWorkbench::TryCraftScanner(ALivingFrontierCharacter* Collector)
 	}
 
 	Collector->GrantScanner();
+	// Crafting is the second XP source: it rewards converting resources, not just hoarding them.
+	Collector->AwardXp(XpPerCraft);
 	if (GEngine)
 	{
 		GEngine->AddOnScreenDebugMessage(-1, 4.f, FColor::Green, TEXT("Survey Scanner crafted! Interact range extended."));

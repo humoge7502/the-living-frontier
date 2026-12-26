@@ -262,14 +262,15 @@ void ULFPersistenceComponent::ApplyDocumentToOwner(const FLFNakamaCharacterDoc& 
 
 	Character->RestorePersistedState(Doc.bHasScanner, Doc.Inventory, Doc.Position);
 	Character->RestoreCredits(Doc.Credits);
+	Character->RestoreProgression(Doc.Level, Doc.Xp);
 
 	if (!Doc.Position.IsNearlyZero())
 	{
 		Character->SetActorLocation(Doc.Position, false, nullptr, ETeleportType::TeleportPhysics);
 	}
-	UE_LOG(LogLFGameplay, Log, TEXT("Restored %s: %d stack(s), scanner=%s, credits=%d, seq %d"),
+	UE_LOG(LogLFGameplay, Log, TEXT("Restored %s: %d stack(s), scanner=%s, credits=%d, level=%d xp=%d, seq %d"),
 		*Doc.CharacterId, Doc.Inventory.Num(), Doc.bHasScanner ? TEXT("yes") : TEXT("no"),
-		Doc.Credits, Doc.Seq);
+		Doc.Credits, Doc.Level, Doc.Xp, Doc.Seq);
 }
 
 void ULFPersistenceComponent::BuildDocument(FLFNakamaCharacterDoc& OutDoc) const
@@ -287,8 +288,8 @@ void ULFPersistenceComponent::BuildDocument(FLFNakamaCharacterDoc& OutDoc) const
 	OutDoc.Seq = Sequence;
 	// Backend MAX_NAME is 32; CharacterId can be "char_" + 32 = 37, so truncate to the contract.
 	OutDoc.CharacterName = CharacterId.Left(32);
-	OutDoc.Level = 1;
-	OutDoc.Xp = 0;
+	OutDoc.Level = Character->GetProgressionLevel();
+	OutDoc.Xp = Character->GetXp();
 	OutDoc.Credits = Character->GetCredits();
 	OutDoc.bHasScanner = Character->HasScanner();
 	OutDoc.Position = Character->GetActorLocation();

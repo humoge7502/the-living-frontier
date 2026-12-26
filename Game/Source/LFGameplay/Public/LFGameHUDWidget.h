@@ -26,6 +26,10 @@ private:
 	UPROPERTY()
 	TObjectPtr<UTextBlock> CreditsText;
 
+	/** Level and XP toward the next level ("Level 2 (35 / 400 XP)"). */
+	UPROPERTY()
+	TObjectPtr<UTextBlock> LevelText;
+
 	/** Persistence status ("loaded seq 3" / "offline: ...") or hidden when persistence is off. */
 	UPROPERTY()
 	TObjectPtr<UTextBlock> PersistText;

@@ -30,6 +30,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "LF|Crafting")
 	int32 RecipeCost = 3;
 
+	/** XP granted for a successful craft. Larger than a harvest: crafting is the rarer verb. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "LF|Crafting")
+	int32 XpPerCraft = 120;
+
 private:
 	UPROPERTY(VisibleAnywhere, Category = "LF|Crafting")
 	TObjectPtr<UStaticMeshComponent> BaseMesh;

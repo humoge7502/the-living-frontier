@@ -44,6 +44,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "LF|Resource")
 	int32 CreditBountyPerHarvest = 5;
 
+	/** XP granted per successful harvest. Tuned so the first level-up lands in the opening run. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "LF|Resource")
+	int32 XpPerHarvest = 25;
+
 protected:
 	virtual void BeginPlay() override;
 

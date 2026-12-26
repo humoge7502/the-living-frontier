@@ -44,6 +44,8 @@ void ULFGameHUDWidget::NativeConstruct()
 	}
 
 	FerriteText = MakeLabel(WidgetTree, Stats, TEXT("Ferrite Shard: 0"));
+	LevelText = MakeLabel(WidgetTree, Stats, TEXT("Level 1 (0 XP)"));
+	LevelText->SetColorAndOpacity(FSlateColor(FLinearColor(0.7f, 0.9f, 1.f)));
 	CreditsText = MakeLabel(WidgetTree, Stats, TEXT("Credits: 0"));
 	CreditsText->SetColorAndOpacity(FSlateColor(FLinearColor(0.85f, 0.92f, 0.55f)));
 	ScannerText = MakeLabel(WidgetTree, Stats, TEXT("Survey Scanner: not crafted"));
@@ -95,6 +97,13 @@ void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 	{
 		CreditsText->SetText(FText::FromString(
 			FString::Printf(TEXT("Credits: %d"), Character->GetCredits())));
+	}
+	if (LevelText)
+	{
+		const int32 ToNext = Character->GetXpToNextLevel();
+		LevelText->SetText(FText::FromString(ToNext > 0
+			? FString::Printf(TEXT("Level %d  (%d XP to go)"), Character->GetProgressionLevel(), ToNext)
+			: FString::Printf(TEXT("Level %d  (max)"), Character->GetProgressionLevel())));
 	}
 	if (PersistText)
 	{

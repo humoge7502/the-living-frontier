@@ -82,6 +82,9 @@ bool ALFResourceNode::Harvest(ALivingFrontierCharacter* Collector)
 	// Server-authoritative bounty: paid from the same gate as the resource, so a client cannot
 	// mint credits by calling this directly (AddCredits no-ops without authority anyway).
 	Collector->AddCredits(CreditBountyPerHarvest);
+	// Gathering is the primary XP source: it rewards the loop the game is actually built around
+	// rather than an abstract kill count. Scaled by yield so richer nodes are worth more.
+	Collector->AwardXp(XpPerHarvest);
 	ApplyDepletionState();
 
 	if (ChargesRemaining <= 0)

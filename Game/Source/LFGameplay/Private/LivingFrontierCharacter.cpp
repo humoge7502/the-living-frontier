@@ -18,6 +18,10 @@
 
 ALivingFrontierCharacter::ALivingFrontierCharacter()
 {
+	// Needed for the out-of-world recovery check in Tick() (KI-018). The interval gate inside
+	// Tick keeps the cost negligible: one transform comparison per half second on the server.
+	PrimaryActorTick.bCanEverTick = true;
+
 	// Phase 2: replicated pawn with server-authoritative inventory/scanner (listen and dedicated).
 	// Direct flag assignment — SetReplicates() on the CDO warns at cook (KI-010).
 	bReplicates = true;
@@ -83,6 +87,8 @@ void ALivingFrontierCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProper
 	DOREPLIFETIME(ALivingFrontierCharacter, Inventory);
 	DOREPLIFETIME(ALivingFrontierCharacter, bHasScanner);
 	DOREPLIFETIME(ALivingFrontierCharacter, Credits);
+	DOREPLIFETIME(ALivingFrontierCharacter, Level);
+	DOREPLIFETIME(ALivingFrontierCharacter, Xp);
 }
 
 void ALivingFrontierCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
@@ -455,8 +461,132 @@ bool ALivingFrontierCharacter::SpendCredits(int32 Amount)
 	return true;
 }
 
+void ALivingFrontierCharacter::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+
+	// Out-of-world recovery is a server decision (KI-018). A client must never be able to
+	// teleport itself by reporting a bad position, and the server already owns the pawn's
+	// authoritative transform, so the check belongs here and runs on a coarse interval.
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	OutOfWorldCheckAccumulator += DeltaSeconds;
+	if (OutOfWorldCheckAccumulator < OutOfWorldCheckInterval)
+	{
+		return;
+	}
+	OutOfWorldCheckAccumulator = 0.f;
+
+	if (IsOutOfWorld())
+	{
+		RecoverFromOutOfWorld();
+	}
+}
+
+bool ALivingFrontierCharacter::IsOutOfWorld() const
+{
+	const float Z = GetActorLocation().Z;
+	return Z < KillZ || Z > MaxWorldZ;
+}
+
+void ALivingFrontierCharacter::RecoverFromOutOfWorld()
+{
+	const FVector Bad = GetActorLocation();
+
+	// Recover to the basin's spawn area rather than to the pawn's last position: the last
+	// position is by definition outside playable space. This also avoids "recovering" a pawn
+	// that is still falling, which would simply drop it again.
+	const FVector SafeSpawn(0.f, 0.f, 150.f);
+
+	SetActorLocation(SafeSpawn, false, nullptr, ETeleportType::TeleportPhysics);
+
+	// A falling pawn carries ~5000 cm/s downward; clearing it stops the recovery from being
+	// immediately undone by that momentum on the next frame.
+	if (UCharacterMovementComponent* Movement = GetCharacterMovement())
+	{
+		Movement->StopMovementImmediately();
+	}
+
+	UE_LOG(LogLFGameplay, Warning,
+		TEXT("LF recovered pawn '%s' from out-of-world position %s -> %s"),
+		*GetName(), *Bad.ToCompactString(), *SafeSpawn.ToCompactString());
+}
+
 void ALivingFrontierCharacter::OnRep_Credits()
 {
 	// The HUD polls GetCredits() while drawing, so there is nothing to cache here. Presentation
 	// feedback (balance tick, pickup flourish) would hook in at this point.
+}
+
+int32 ALivingFrontierCharacter::TotalXpForLevel(int32 InLevel)
+{
+	if (InLevel <= 1)
+	{
+		return 0;
+	}
+	// Quadratic curve: level N costs 100 * (N-1)^2. Level 2 = 100, level 5 = 1600, level 20 =
+	// 36100. Deliberately gentle at the start so the first level-up arrives during the opening
+	// harvest run rather than hours in, which is what makes progression legible to a new player.
+	const int64 N = static_cast<int64>(InLevel) - 1;
+	return static_cast<int32>(FMath::Min<int64>(100 * N * N, MaxXp));
+}
+
+int32 ALivingFrontierCharacter::GetXpToNextLevel() const
+{
+	if (Level >= MaxLevel)
+	{
+		return 0;
+	}
+	return FMath::Max(0, TotalXpForLevel(Level + 1) - Xp);
+}
+
+int32 ALivingFrontierCharacter::AwardXp(int32 Amount)
+{
+	if (!HasAuthority() || Amount <= 0 || Level >= MaxLevel)
+	{
+		return 0;
+	}
+
+	// Clamp rather than wrap: the backend rejects xp outside 0..MaxXp, so overflow here would
+	// turn into a failed save that looks unrelated to its cause.
+	Xp = FMath::Clamp<int64>(static_cast<int64>(Xp) + Amount, 0, MaxXp);
+
+	int32 LevelsGained = 0;
+	while (Level < MaxLevel && Xp >= TotalXpForLevel(Level + 1))
+	{
+		++Level;
+		++LevelsGained;
+	}
+
+	OnRep_Progression();
+
+	if (LevelsGained > 0 && GEngine)
+	{
+		GEngine->AddOnScreenDebugMessage(-1, 5.f, FColor::Green,
+			FString::Printf(TEXT("Level %d reached."), Level));
+	}
+	if (PersistenceComponent)
+	{
+		PersistenceComponent->MarkDirty();
+	}
+	return LevelsGained;
+}
+
+void ALivingFrontierCharacter::RestoreProgression(int32 InLevel, int32 InXp)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+	Level = FMath::Clamp(InLevel, 1, MaxLevel);
+	Xp = FMath::Clamp(InXp, 0, MaxXp);
+	OnRep_Progression();
+}
+
+void ALivingFrontierCharacter::OnRep_Progression()
+{
+	// Polled by the HUD each frame; kept as a hook for level-up presentation on clients.
 }
