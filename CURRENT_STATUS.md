@@ -1,7 +1,36 @@
 # CURRENT STATUS — THE LIVING FRONTIER
 
-Last updated: 2026-12-25 (Phase 2 listen-server authority + replication proven with 2 clients).
+Last updated: 2026-12-26 (player persistence verified end-to-end: save -> restart -> reload).
 Single living source of truth. No manufactured progress: unverified claims are marked as such.
+
+## Persistence (verified 2026-12-26)
+
+Player state now survives a server restart and a backend restart, proven in the running game
+(not only in a test harness):
+
+```
+run 1:  Nakama realtime socket connected
+        Persistence ready for char_Krishna-81EB8CE19089 (new character)
+        Save OK: saved seq 1 (applied=yes duplicate=no)
+[docker restart livingfrontier-nakama-1]
+run 2:  Restored char_Krishna-81EB8CE19089: 1 stack(s), scanner=no, seq 1
+        Save OK: saved seq 2
+DB:     lf_character value = [{id: FerriteShard, count: 2}]; lf_audit_log rows present
+```
+
+- Backend: `Backend/nakama/index.js` RPCs `lf_save_character` / `lf_load_character` / `lf_health`.
+  Idempotency-key replay guard, monotonic-sequence rollback guard, compare-and-swap writes,
+  bounded payload validation, audit log (`002_character_persistence.sql`).
+- Integration suite `Tests/Integration/nakama_persistence_smoke.mjs`: **14/14 pass**, including six
+  hostile-payload rejections and a `RESTART_SURVIVAL: PASS` check.
+- Client: `ULFNakamaClient` (HTTP auth + realtime-socket RPC) and `ULFPersistenceComponent`
+  (server-only, debounced saves, fresh idempotency key + increasing sequence per write).
+- Unreal automation tests `LivingFrontier.Networking.*`: **3/3 pass**.
+
+Known limits of this: the dev account bridge derives an account from the player name, so two
+players sharing a name share a save (KI-018); currency/progression are not yet persisted; and
+the HTTP `/v2/rpc/{id}` gateway rejects every id in the pinned 3.24.0 build, so RPCs must go
+over the realtime socket (KI-019).
 
 ## Machine (audited)
 Core i7-240H (10c/16t) · 24 GB RAM · RTX 5050 Laptop **8 GB VRAM** · Windows 11.
