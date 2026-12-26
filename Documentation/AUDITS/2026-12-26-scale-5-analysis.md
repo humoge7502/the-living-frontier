@@ -75,3 +75,27 @@ separate "probe timeout under load" from "RPC genuinely lost at 5 clients".
 - 10 and 25 clients were not attempted: the machine is already stalling at 5.
 - Root cause of the probe failure is not yet isolated; timeout-under-load is the leading
   hypothesis and is testable in one edit.
+
+## Post-fix re-run — 5 clients PASS (2026-12-26 22:27, report `2026-12-26-scale-5-after-los-fix.md`)
+
+Commit `407fd92` (by the other agent on this tree) changed the probe's node selection: it now
+tests a clear line of sight from several standpoints instead of aiming at the first node blindly.
+The timeout was not changed. Re-running the same 5-client, 45 s window afterwards:
+
+```
+[PASS] Clients connected               5 'Join succeeded' for 5 client(s)
+[PASS] Server net driver bound          port 7777
+[PASS] Server->client replication       client 1=26, 2=26, 3=26, 4=26, 5=26
+[PASS] Server authority checks          2 passed, 0 failed
+[PASS] Client inventory writes refused  5 of 5
+[PASS] Client->server RPC (KI-008)      RPC probe PASS - client-originated ServerInteract
+                                        produced an authoritative harvest
+Verdict: all checks passed.
+```
+
+So the earlier 5-client failures were caused by the probe picking an occluded node (the LOS bug),
+not by the server stalls alone. The stall worry is not gone: tick 26 after 45 s (vs 58 in the
+first 45 s run) shows the machine is still much slower with 5 clients than with 2. Load remains
+high; the gates pass, but this is not a performance measurement.
+
+10 and 25 clients still not attempted.
