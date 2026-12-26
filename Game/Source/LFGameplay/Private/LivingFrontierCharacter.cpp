@@ -10,6 +10,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "LFAutoTestReporter.h"
 #include "LFGameplay.h"
+#include "LFPersistenceComponent.h"
 #include "LFResourceNode.h"
 #include "LFWorkbench.h"
 #include "Net/UnrealNetwork.h"
@@ -57,6 +58,9 @@ ALivingFrontierCharacter::ALivingFrontierCharacter()
 	FollowCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("FollowCamera"));
 	FollowCamera->SetupAttachment(CameraBoom, USpringArmComponent::SocketName);
 	FollowCamera->bUsePawnControlRotation = false;
+
+	// Server-authoritative save/load (Backend/nakama). Inert on clients and when disabled.
+	PersistenceComponent = CreateDefaultSubobject<ULFPersistenceComponent>(TEXT("Persistence"));
 }
 
 void ALivingFrontierCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -271,6 +275,12 @@ void ALivingFrontierCharacter::AddResource(FName ResourceId, int32 Count)
 		Inventory.Add(NewEntry);
 	}
 	OnRep_Inventory();
+
+	// A change to authoritative state is what triggers a debounced write.
+	if (PersistenceComponent)
+	{
+		PersistenceComponent->MarkDirty();
+	}
 }
 
 int32 ALivingFrontierCharacter::GetResourceCount(FName ResourceId) const
@@ -293,6 +303,10 @@ bool ALivingFrontierCharacter::RemoveResource(FName ResourceId, int32 Count)
 	}
 	Entry->Count -= Count;
 	OnRep_Inventory();
+	if (PersistenceComponent)
+	{
+		PersistenceComponent->MarkDirty();
+	}
 	return true;
 }
 
@@ -304,6 +318,58 @@ void ALivingFrontierCharacter::GrantScanner()
 	}
 	bHasScanner = true;
 	ApplyScannerState(true);
+	OnRep_HasScanner();
+	if (PersistenceComponent)
+	{
+		PersistenceComponent->MarkDirty();
+	}
+}
+
+TArray<FLFNakamaItemStack> ALivingFrontierCharacter::ExportInventoryForPersistence() const
+{
+	TArray<FLFNakamaItemStack> Stacks;
+	Stacks.Reserve(Inventory.Num());
+	for (const FLFInventoryEntry& Entry : Inventory)
+	{
+		// Only non-empty stacks go over the wire: the backend rejects duplicate ids, and a
+		// zero-count stack carries no information a fresh join could not infer.
+		if (Entry.Count <= 0)
+		{
+			continue;
+		}
+		FLFNakamaItemStack Stack;
+		Stack.Id = Entry.ResourceId.ToString();
+		Stack.Count = Entry.Count;
+		Stacks.Add(Stack);
+	}
+	return Stacks;
+}
+
+void ALivingFrontierCharacter::RestorePersistedState(bool bInHasScanner, const TArray<FLFNakamaItemStack>& Stacks, const FVector& Position)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	Inventory.Reset();
+	for (const FLFNakamaItemStack& Stack : Stacks)
+	{
+		if (Stack.Id.IsEmpty() || Stack.Count <= 0)
+		{
+			continue;
+		}
+		FLFInventoryEntry Entry;
+		Entry.ResourceId = FName(*Stack.Id);
+		Entry.Count = Stack.Count;
+		Inventory.Add(Entry);
+	}
+
+	bHasScanner = bInHasScanner;
+	ApplyScannerState(bHasScanner);
+
+	// Replicate the restored values to every client watching this pawn.
+	OnRep_Inventory();
 	OnRep_HasScanner();
 }
 

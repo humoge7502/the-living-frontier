@@ -2,10 +2,12 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
+#include "LFNakamaTypes.h"
 #include "LivingFrontierCharacter.generated.h"
 
 class USpringArmComponent;
 class UCameraComponent;
+class ULFPersistenceComponent;
 
 /** One inventory row. UnrealHeaderTool cannot replicate TMap, so stacks live in a TArray. */
 USTRUCT()
@@ -72,6 +74,17 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "LF|Interact")
 	void Interact();
 
+	/**
+	 * Persistence support. Export returns every inventory stack in the wire DTO shape; Restore
+	 * replaces authoritative state with what came back from the backend and replicates it.
+	 * Both are server-only (clients receive the result through normal replication).
+	 */
+	TArray<FLFNakamaItemStack> ExportInventoryForPersistence() const;
+	void RestorePersistedState(bool bInHasScanner, const TArray<FLFNakamaItemStack>& Stacks, const FVector& Position);
+
+	/** Wired by the game mode; friendships live in the game mode, not the pawn. */
+	ULFPersistenceComponent* GetPersistence() const { return PersistenceComponent; }
+
 protected:
 	void MoveForward(float Value);
 	void MoveRight(float Value);
@@ -101,6 +114,10 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category = "LF|Camera")
 	TObjectPtr<UCameraComponent> FollowCamera;
+
+	/** Server-only save/load of authoritative state (Backend/nakama). */
+	UPROPERTY(VisibleAnywhere, Category = "LF|Persistence")
+	TObjectPtr<ULFPersistenceComponent> PersistenceComponent;
 
 	/** Server-owned source of truth; clients receive replicas. */
 	UPROPERTY(ReplicatedUsing = OnRep_Inventory)
