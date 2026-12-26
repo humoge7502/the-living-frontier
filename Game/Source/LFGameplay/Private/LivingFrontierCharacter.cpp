@@ -18,7 +18,7 @@
 
 ALivingFrontierCharacter::ALivingFrontierCharacter()
 {
-	// Needed for the out-of-world recovery check in Tick() (KI-018). The interval gate inside
+	// Needed for the out-of-world recovery check in Tick() (KI-024). The interval gate inside
 	// Tick keeps the cost negligible: one transform comparison per half second on the server.
 	PrimaryActorTick.bCanEverTick = true;
 
@@ -465,7 +465,7 @@ void ALivingFrontierCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
-	// Out-of-world recovery is a server decision (KI-018). A client must never be able to
+	// Out-of-world recovery is a server decision (KI-024). A client must never be able to
 	// teleport itself by reporting a bad position, and the server already owns the pawn's
 	// authoritative transform, so the check belongs here and runs on a coarse interval.
 	if (!HasAuthority())

@@ -33,7 +33,10 @@
 param(
     [int]$ClientCount = 2,
     [int]$RunSeconds = 60,
-    [string]$ReportPath
+    [string]$ReportPath,
+    # A cold start after a full cook measured ~10 s to bind, but a busy machine is slower.
+    # Generous by default: waiting longer costs nothing, whereas aborting early wastes the run.
+    [int]$ServerStartTimeoutSeconds = 180
 )
 
 $ErrorActionPreference = 'Stop'
@@ -78,17 +81,41 @@ Write-Host "   server pid $($server.Id)"
 
 # Wait for the net driver rather than sleeping a guessed amount: a server that never bound a
 # port would otherwise produce a "successful" run in which nothing could ever connect.
+#
+# The wait polls three things, not one: a bind, an early process exit, and elapsed time. A fixed
+# 30 s window used to abort the whole run with a bare file path and no diagnosis whenever the
+# machine was busy (a 12-minute cook had just finished). Because $ErrorActionPreference is Stop,
+# reading a log that the engine still has open must not be allowed to throw, or a sharing
+# violation would look identical to "never bound".
 $bound = $false
-for ($i = 0; $i -lt 60; $i++) {
+$exited = $false
+$deadline = (Get-Date).AddSeconds($ServerStartTimeoutSeconds)
+while ((Get-Date) -lt $deadline) {
     Start-Sleep -Milliseconds 500
-    if ((Test-Path $serverLog) -and (Select-String -Path $serverLog -Pattern 'IpNetDriver listening on port 7777' -Quiet)) {
-        $bound = $true
-        break
+
+    if (Test-Path $serverLog) {
+        $hit = Select-String -Path $serverLog -Pattern 'IpNetDriver listening on port 7777' -Quiet -ErrorAction SilentlyContinue
+        if ($hit) { $bound = $true; break }
     }
+
+    if ($server.HasExited) { $exited = $true; break }
 }
+
 if (-not $bound) {
+    $tail = ''
+    if (Test-Path $serverLog) {
+        $tail = (Get-Content $serverLog -Tail 15 -ErrorAction SilentlyContinue) -join [Environment]::NewLine
+    }
+    $why = if ($exited) { "Server process exited (code $($server.ExitCode)) before binding" }
+           else { "Server did not bind port 7777 within ${ServerStartTimeoutSeconds}s" }
     Get-Process -Id $server.Id -ErrorAction SilentlyContinue | Stop-Process -Force
-    throw "Server never bound a net driver on port 7777. See $serverLog"
+    # Print the evidence inline: a failure that only names a path forces a second investigation.
+    throw @"
+$why.
+Log: $serverLog
+Last lines:
+$tail
+"@
 }
 Write-Host "   net driver bound on 7777" -ForegroundColor Green
 

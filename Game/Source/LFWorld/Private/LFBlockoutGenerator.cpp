@@ -171,9 +171,17 @@ void ALFBlockoutGenerator::SpawnBlock(const FString& MeshPath, const FString& Ma
 			}
 		}
 		SetSpawnedLabel(Actor, TEXT("LF_Blockout"));
+
+		// Blockout scenery is solid to pawns (you cannot walk through a boulder) but it must not
+		// occlude interaction traces. TraceInteractTarget uses ECC_Visibility, and a decorative
+		// rock standing in front of a deposit swallowed the trace: the server re-trace resolved
+		// 'StaticMeshActor_...' instead of the LFResourceNode, so the client's ServerInteract
+		// harvested nothing and the RPC probe reported a broken RPC path that was in fact a
+		// visibility collision problem (KI-008). This is the behaviour the old comment below
+		// claimed to have ("collision stays off") without any code enforcing it.
+		Actor->GetStaticMeshComponent()->SetCollisionResponseToChannel(ECC_Visibility, ECR_Ignore);
 	}
-	// Collision stays off for blockout scenery in Phase 1 (character walks the flat basin);
-	// resource nodes keep their own pawn/visibility collision.
+	// Resource nodes keep their own pawn/visibility collision; scenery only ignores visibility.
 }
 
 FVector ALFBlockoutGenerator::RandomGroundPoint(FRandomStream& Stream, float MinRadiusCm, float MaxRadiusCm) const

@@ -207,7 +207,7 @@ private:
 	static constexpr float ScannerInteractRangeCm = 650.f;
 
 	/**
-	 * Recovery for a pawn that leaves the world (KI-018).
+	 * Recovery for a pawn that leaves the world (KI-024).
 	 *
 	 * Observed 2026-12-26: a client pawn sat at Z=97474 and fell at ~5000 cm/s. The basin ground
 	 * slab is 400 m across at Z=0, so anything far above or well below it is nowhere near playable

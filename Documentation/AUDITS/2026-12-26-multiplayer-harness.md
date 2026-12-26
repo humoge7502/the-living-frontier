@@ -1,7 +1,7 @@
-﻿# Multiplayer harness run - 2026-12-26 10:53:33
+﻿# Multiplayer harness run - 2026-12-26 20:19:55
 
 - Clients launched: **2**
-- Session duration: **70s**
+- Session duration: **75s**
 - Server log: `C:\Users\shubh\game\Game\Saved\Cooked\Windows\LivingFrontier\Saved\Logs\LivingFrontier.log`
 - Client logs: `C:\Users\shubh\game\Game\Saved\Cooked\Windows\LivingFrontier\Saved\Logs\client1.log``, ``C:\Users\shubh\game\Game\Saved\Cooked\Windows\LivingFrontier\Saved\Logs\client2.log`
 
@@ -9,7 +9,7 @@
 |---|---|---|
 | Clients connected | PASS | 2 'Join succeeded' event(s) on the server for 2 client(s) |
 | Server net driver bound | PASS | IpNetDriver listening on port 7777 |
-| Server->client replication | PASS | client 1=tick 96, client 2=tick 95 |
+| Server->client replication | PASS | client 1=tick 108, client 2=tick 108 |
 | Server authority checks | PASS | 2 passed, 0 failed |
 | Client inventory writes refused | PASS | 2 of 2 client(s) reported a refused write |
 | Client->server RPC (KI-008) | PASS | RPC probe PASS - client-originated ServerInteract produced an authoritative harvest |

@@ -1,6 +1,7 @@
 #include "LFAutoTestReporter.h"
 
 #include "Engine/World.h"
+#include "Engine/StaticMeshActor.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
@@ -282,25 +283,91 @@ void ALFAutoTestReporter::ArmRpcProbe()
 		return;
 	}
 
+	// Pick a node the client can actually see. Taking the first node in the world and aiming at it
+	// blindly produced a false "RPC broken" verdict: the trace hit a blockout boulder standing in
+	// front of the deposit, so Interact() resolved 'StaticMeshActor_...' and correctly harvested
+	// nothing. The probe must prove a clear line of sight before it arms (KI-008).
 	ALFResourceNode* Node = nullptr;
+	FVector StandPoint = FVector::ZeroVector;
+	int32 NodesConsidered = 0;
+	int32 NodesOccluded = 0;
+	FString FirstBlocker;
+	FCollisionQueryParams LosParams(SCENE_QUERY_STAT(LFRpcProbeLos), false);
+	LosParams.AddIgnoredActor(RemotePawn);
+
+	// Ignore blockout scenery for this sight test. The basin's rocks, trees and ground slab are
+	// spawned as plain AStaticMeshActor decoration purely to give the world a silhouette; they
+	// are not gameplay occluders and have no bearing on whether a client's ServerInteract can
+	// reach a deposit. Without this the probe reported the same decorative actor at 0cm for all
+	// 26 deposits from every approach angle, which is unsatisfiable by moving the pawn and was
+	// therefore a fault in the test rather than in the RPC path it is meant to exercise (KI-008).
+	for (TActorIterator<AStaticMeshActor> It(GetWorld()); It; ++It)
+	{
+		LosParams.AddIgnoredActor(*It);
+	}
+
 	for (TActorIterator<ALFResourceNode> It(GetWorld()); It; ++It)
 	{
-		if (It->GetActorLocation().Z > -1000.f)
+		if (It->GetActorLocation().Z <= -1000.f)
 		{
-			Node = *It;
-			break;
+			continue; // node has fallen out of the world; unusable as a probe target
 		}
+		++NodesConsidered;
+
+		// Try several standpoints around the node rather than one fixed offset. The diagnostic
+		// proved why: the single offset landed *inside* a blockout boulder (first blocker at
+		// 0cm), so the trace began inside solid geometry and every deposit read as occluded.
+		// Rotating the approach finds a genuinely clear line to the crystal.
+		const FVector NodeLoc = It->GetActorLocation();
+		for (int32 Step = 0; Step < 8; ++Step)
+		{
+			const float Angle = (2.f * PI * Step) / 8.f;
+			const FVector Candidate = NodeLoc + FVector(FMath::Cos(Angle) * 170.f, FMath::Sin(Angle) * 170.f, 40.f);
+			const FVector Eye = Candidate + FVector(0.f, 0.f, 60.f);
+
+			FHitResult Hit;
+			const bool bHit = GetWorld()->LineTraceSingleByChannel(Hit, Eye, NodeLoc, ECC_Visibility, LosParams);
+
+			// Two acceptable outcomes: the trace reaches the node itself, or it reaches nothing
+			// (a clear path). A deposit the camera can see may not block this channel at all, so
+			// treating "no hit" as "occluded" wrongly rejected valid nodes. Only a *different*
+			// actor in the way is a real obstruction.
+			//
+			// An earlier revision also gated on an overlap test at the eye point. That rejected
+			// every standpoint for every node and reported "<none>" as the blocker, so the gate
+			// itself was the fault; rotating the approach is sufficient on its own.
+			if (!bHit || Hit.GetActor() == *It)
+			{
+				Node = *It;
+				StandPoint = Candidate;
+				break;
+			}
+			if (FirstBlocker.IsEmpty() && Hit.GetActor())
+			{
+				// Name the obstruction: without it, "everything is occluded" is unfalsifiable
+				// and sends the investigation back to guessing.
+				FirstBlocker = FString::Printf(TEXT("%s (%s) at %.0fcm"),
+					*Hit.GetActor()->GetName(), *Hit.GetActor()->GetClass()->GetName(), Hit.Distance);
+			}
+		}
+
+		if (Node)
+		{
+			break; // first node with a workable approach wins
+		}
+		++NodesOccluded;
 	}
 	if (!Node)
 	{
 		++RpcProbeFailed;
-		UE_LOG(LogLFGameplay, Warning, TEXT("LFAutoTest SERVER: RPC probe skipped - no resource node in world."));
+		UE_LOG(LogLFGameplay, Warning,
+			TEXT("LFAutoTest SERVER: RPC probe skipped - no resource node has clear line of sight (%d considered, %d occluded). First blocker: %s"),
+			NodesConsidered, NodesOccluded, FirstBlocker.IsEmpty() ? TEXT("<none>") : *FirstBlocker);
 		return;
 	}
 
 	// Place the client's pawn in range, then aim its controller straight at the node so the
 	// client-side trace in Interact() hits the node and the RPC is actually sent.
-	const FVector StandPoint = Node->GetActorLocation() + FVector(160.f, 0.f, 40.f);
 	RemotePawn->SetActorLocation(StandPoint, false, nullptr, ETeleportType::TeleportPhysics);
 	const FRotator Aim = (Node->GetActorLocation() - StandPoint).Rotation();
 	RemotePC->SetControlRotation(Aim);
