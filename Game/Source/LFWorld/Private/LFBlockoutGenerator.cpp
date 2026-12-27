@@ -1,4 +1,4 @@
-﻿#include "LFBlockoutGenerator.h"
+#include "LFBlockoutGenerator.h"
 
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
@@ -145,6 +145,15 @@ void ALFBlockoutGenerator::BeginPlay()
 		{ TEXT("Site_Debris_Lander"), TEXT("First-Lander Wreck"),
 		  TEXT("Not our lander. The hull plating is stamped with a survey sigil that predates the colony charter."),
 		  305.f, 15200.f },
+		{ TEXT("Site_Obsidian_Arch"), TEXT("Obsidian Arch"),
+		  TEXT("A black span of fused stone, too smooth to be volcanic. The shadow it casts points the wrong way at noon."),
+		  70.f, 9500.f },
+		{ TEXT("Site_Singing_Flats"), TEXT("Singing Flats"),
+		  TEXT("Wind over these flats hums a single low note. Grazers gather here and stand motionless for hours."),
+		  200.f, 13000.f },
+		{ TEXT("Site_Choir_Ruins"), TEXT("Choir Ruins"),
+		  TEXT("Nine broken pillars in a ring. Each carries the same worn inscription, but a different letter has been chiselled out."),
+		  275.f, 17500.f },
 	};
 
 	for (const FLFSiteSeed& Seed : SiteSeeds)
