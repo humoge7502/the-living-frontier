@@ -592,3 +592,121 @@ void ULFNakamaClient::LoadCharacter(const FString& CharacterId,
 			OnDone(Result, Doc);
 		}));
 }
+
+FString ULFNakamaClient::SerializeWorldDoc(const FLFNakamaWorldDoc& Doc)
+{
+	TArray<TSharedPtr<FJsonValue>> Structures;
+	Structures.Reserve(Doc.Structures.Num());
+	for (const FLFNakamaStructure& Structure : Doc.Structures)
+	{
+		TSharedRef<FJsonObject> Position = MakeShared<FJsonObject>();
+		Position->SetNumberField(TEXT("x"), Structure.Position.X);
+		Position->SetNumberField(TEXT("y"), Structure.Position.Y);
+		Position->SetNumberField(TEXT("z"), Structure.Position.Z);
+
+		TSharedRef<FJsonObject> Entry = MakeShared<FJsonObject>();
+		Entry->SetStringField(TEXT("id"), Structure.Id);
+		Entry->SetStringField(TEXT("ownerId"), Structure.OwnerId);
+		Entry->SetStringField(TEXT("founderName"), Structure.FounderName);
+		Entry->SetObjectField(TEXT("position"), Position);
+		Entry->SetNumberField(TEXT("yaw"), Structure.Yaw);
+		Structures.Add(MakeShared<FJsonValueObject>(Entry));
+	}
+
+	TSharedRef<FJsonObject> Root = MakeShared<FJsonObject>();
+	Root->SetStringField(TEXT("idempotencyKey"), Doc.IdempotencyKey);
+	Root->SetNumberField(TEXT("seq"), Doc.Seq);
+	Root->SetArrayField(TEXT("structures"), Structures);
+	return WriteJson(Root);
+}
+
+FLFNakamaRpcResult ULFNakamaClient::ParseWorldResponse(const FString& Json, FLFNakamaWorldDoc& OutDoc)
+{
+	FLFNakamaRpcResult Result;
+	const TSharedPtr<FJsonObject> Root = ParseJsonObject(Json);
+	if (!Root.IsValid())
+	{
+		Result.Error = TEXT("malformed_response");
+		Result.Message = TEXT("world response was not valid JSON");
+		return Result;
+	}
+	Result.bTransportOk = true;
+	ApplyVerdict(Root, Result);
+
+	Root->TryGetNumberField(TEXT("seq"), OutDoc.Seq);
+
+	const TArray<TSharedPtr<FJsonValue>>* Structures = nullptr;
+	if (Root->TryGetArrayField(TEXT("structures"), Structures) && Structures)
+	{
+		for (const TSharedPtr<FJsonValue>& Value : *Structures)
+		{
+			const TSharedPtr<FJsonObject>* Entry = nullptr;
+			if (!Value.IsValid() || !Value->TryGetObject(Entry) || !Entry || !Entry->IsValid())
+			{
+				continue;
+			}
+			FLFNakamaStructure Structure;
+			(*Entry)->TryGetStringField(TEXT("id"), Structure.Id);
+			(*Entry)->TryGetStringField(TEXT("ownerId"), Structure.OwnerId);
+			(*Entry)->TryGetStringField(TEXT("founderName"), Structure.FounderName);
+			(*Entry)->TryGetNumberField(TEXT("yaw"), Structure.Yaw);
+
+			const TSharedPtr<FJsonObject>* Position = nullptr;
+			if ((*Entry)->TryGetObjectField(TEXT("position"), Position) && Position && Position->IsValid())
+			{
+				double X = 0.0, Y = 0.0, Z = 0.0;
+				(*Position)->TryGetNumberField(TEXT("x"), X);
+				(*Position)->TryGetNumberField(TEXT("y"), Y);
+				(*Position)->TryGetNumberField(TEXT("z"), Z);
+				Structure.Position = FVector(X, Y, Z);
+			}
+			if (!Structure.Id.IsEmpty())
+			{
+				OutDoc.Structures.Add(Structure);
+			}
+		}
+	}
+	return Result;
+}
+
+void ULFNakamaClient::SaveWorld(const FLFNakamaWorldDoc& Doc, TFunction<void(const FLFNakamaRpcResult&)> OnDone)
+{
+	// Local pre-flight: the backend caps structures at 200 and rejects the whole document, so a
+	// payload that cannot succeed should fail here with a clear cause instead of costing a
+	// round-trip and a rejected save.
+	if (Doc.Structures.Num() > 200)
+	{
+		FLFNakamaRpcResult Result;
+		Result.bTransportOk = true;
+		Result.Error = TEXT("client_validation_failed");
+		Result.Message = TEXT("world structure list exceeds 200 entries");
+		OnDone(Result);
+		return;
+	}
+
+	CallRpc(TEXT("lf_save_world"), SerializeWorldDoc(Doc),
+		FLFNakamaRpcDone::CreateLambda([OnDone](bool bTransportOk, const FString& Json)
+		{
+			FLFNakamaRpcResult Result = ULFNakamaClient::ParseSaveResponse(Json);
+			if (!bTransportOk)
+			{
+				Result.bTransportOk = false;
+			}
+			OnDone(Result);
+		}));
+}
+
+void ULFNakamaClient::LoadWorld(TFunction<void(const FLFNakamaRpcResult&, const FLFNakamaWorldDoc&)> OnDone)
+{
+	CallRpc(TEXT("lf_load_world"), TEXT("{}"),
+		FLFNakamaRpcDone::CreateLambda([OnDone](bool bTransportOk, const FString& Json)
+		{
+			FLFNakamaWorldDoc Doc;
+			FLFNakamaRpcResult Result = ULFNakamaClient::ParseWorldResponse(Json, Doc);
+			if (!bTransportOk)
+			{
+				Result.bTransportOk = false;
+			}
+			OnDone(Result, Doc);
+		}));
+}

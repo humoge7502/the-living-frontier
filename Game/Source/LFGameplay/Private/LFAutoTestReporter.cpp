@@ -35,6 +35,9 @@ void ALFAutoTestReporter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	DOREPLIFETIME(ALFAutoTestReporter, bRpcProbeActive);
 	DOREPLIFETIME(ALFAutoTestReporter, RpcProbePassed);
 	DOREPLIFETIME(ALFAutoTestReporter, RpcProbeFailed);
+	DOREPLIFETIME(ALFAutoTestReporter, BuildChecksPassed);
+	DOREPLIFETIME(ALFAutoTestReporter, BuildChecksFailed);
+	DOREPLIFETIME(ALFAutoTestReporter, WorldStructuresRestored);
 }
 
 void ALFAutoTestReporter::BeginPlay()
@@ -57,6 +60,10 @@ void ALFAutoTestReporter::BeginPlay()
 	// Discovery self-check runs a little after the harvest check so the two do not teleport the
 	// pawn simultaneously and invalidate each other's range assumptions.
 	GetWorldTimerManager().SetTimer(DiscoveryCheckTimer, this, &ALFAutoTestReporter::RunDiscoverySelfCheck, 14.f, false);
+
+	// Last of the checks: it moves the pawn to a fresh spot and waits on the 2s save debounce,
+	// so running it before the others would put a teleport in the middle of their range checks.
+	GetWorldTimerManager().SetTimer(BuildCheckTimer, this, &ALFAutoTestReporter::RunBuildPersistSelfCheck, 22.f, false);
 }
 
 void ALFAutoTestReporter::Tick(float DeltaSeconds)
@@ -473,6 +480,157 @@ void ALFAutoTestReporter::RunDiscoverySelfCheck()
 
 	UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: discovery self-check complete - %d passed, %d failed (journal now %d site(s))."),
 		DiscoveryChecksPassed, DiscoveryChecksFailed, Pawn->GetDiscoveryCount());
+}
+
+void ALFAutoTestReporter::RunBuildPersistSelfCheck()
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	ALivingFrontierCharacter* Pawn = nullptr;
+	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+	{
+		if (APlayerController* PC = It->Get())
+		{
+			Pawn = Cast<ALivingFrontierCharacter>(PC->GetPawn());
+			if (Pawn)
+			{
+				break;
+			}
+		}
+	}
+
+	if (!Pawn)
+	{
+		UE_LOG(LogLFGameplay, Warning, TEXT("LFAutoTest SERVER: build self-check skipped - no player pawn."));
+		return;
+	}
+
+	ALFSettlementRegistry* Registry = ALFSettlementRegistry::GetOrCreate(GetWorld());
+	if (!Registry)
+	{
+		UE_LOG(LogLFGameplay, Warning, TEXT("LFAutoTest SERVER: build self-check skipped - no settlement registry."));
+		return;
+	}
+
+	// The world must have been read before it can be safely written. SaveWorld refuses to run
+	// until bWorldLoaded is set, precisely so a failed load cannot truncate a good document, so
+	// asserting this first stops the check from reporting a save failure that is really a
+	// successful guard.
+	if (!Registry->HasLoadedWorld())
+	{
+		++BuildChecksFailed;
+		UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: BUILD CHECK A FAILED - world document was never loaded, so no save can be trusted."));
+		return;
+	}
+	++BuildChecksPassed;
+	WorldStructuresRestored = Registry->GetRestoredStructureCount();
+	UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: build check A pass - world document loaded (%d structure(s) restored at boot)."),
+		WorldStructuresRestored);
+
+	// Stand somewhere clear so the placement trace lands on open ground rather than inside a
+	// resource node or an existing building, which would make the site dependent on map layout.
+	Pawn->SetActorLocation(Pawn->GetActorLocation() + FVector(0.f, 0.f, 200.f), false, nullptr, ETeleportType::TeleportPhysics);
+
+	const ALFStructure* Defaults = GetDefault<ALFStructure>();
+	if (!Defaults)
+	{
+		UE_LOG(LogLFGameplay, Warning, TEXT("LFAutoTest SERVER: build self-check skipped - no ALFStructure defaults."));
+		return;
+	}
+
+	// Check B (must fail): with the cost stripped away, the shipped gate refuses the build.
+	// Driving TryBuildAt rather than constructing an actor by hand is the whole point: it is the
+	// same entry point ServerBuild_Implementation uses, so a pass here covers the real path.
+	const FName CostId = Defaults->CostResourceId;
+	const int32 Held = Pawn->GetResourceCount(CostId);
+	if (Held > 0)
+	{
+		// Cannot prove the refusal while the pawn holds stock, and burning it could break the
+		// player's real inventory. Record the skip honestly rather than reporting a false pass.
+		UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: build check B skipped - pawn already holds %d x %s, so the under-funded refusal cannot be isolated."),
+			Held, *CostId.ToString());
+	}
+	else
+	{
+		const AActor* Refused = Pawn->TryBuildAt(Pawn->GetActorLocation());
+		if (Refused != nullptr)
+		{
+			++BuildChecksFailed;
+			UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: BUILD CHECK B FAILED - an unaffordable build was accepted."));
+		}
+		else
+		{
+			++BuildChecksPassed;
+			UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: build check B pass - unaffordable build refused."));
+		}
+	}
+
+	// Test setup, not the thing under test: the cost is granted so the build can proceed. What
+	// is being verified is that a completed build reaches the world document.
+	Pawn->AddResource(CostId, Defaults->CostAmount + 4);
+
+	BuildStructuresBefore = Registry->GetRestoredStructureCount();
+	BuildSaveSeqBaseline = Registry->GetWorldSaveSeq();
+
+	const int32 BuiltBefore = Pawn->GetStructuresBuilt();
+	AActor* Built = Pawn->TryBuildAt(Pawn->FindBuildSite());
+	const int32 BuiltAfter = Pawn->GetStructuresBuilt();
+
+	// Check C (must succeed): the production build verb spawns a structure and counts it.
+	if (!Built || BuiltAfter != BuiltBefore + 1)
+	{
+		++BuildChecksFailed;
+		UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: BUILD CHECK C FAILED - funded build did not produce a structure (built %d -> %d, actor %s)."),
+			BuiltBefore, BuiltAfter, Built ? TEXT("present") : TEXT("null"));
+		return;
+	}
+	++BuildChecksPassed;
+	UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: build check C pass - structure '%s' built at %s (owner '%s')."),
+		*Cast<ALFStructure>(Built)->GetStructureId(),
+		*Built->GetActorLocation().ToCompactString(),
+		*Cast<ALFStructure>(Built)->GetOwnerId());
+
+	// The save is debounced by two seconds, so this check is completed later by
+	// VerifyBuildPersistSave rather than here.
+	GetWorldTimerManager().SetTimer(BuildCheckTimer, this, &ALFAutoTestReporter::VerifyBuildPersistSave, 5.f, false);
+}
+
+void ALFAutoTestReporter::VerifyBuildPersistSave()
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	ALFSettlementRegistry* Registry = ALFSettlementRegistry::GetOrCreate(GetWorld());
+	if (!Registry)
+	{
+		return;
+	}
+
+	const int32 SeqNow = Registry->GetWorldSaveSeq();
+
+	// Check D (must succeed): building drove a world write. The sequence is the honest signal -
+	// it advances only when SaveWorld actually serialises and issues the RPC, so it cannot be
+	// satisfied by the actor merely existing.
+	if (SeqNow <= BuildSaveSeqBaseline)
+	{
+		++BuildChecksFailed;
+		UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: BUILD CHECK D FAILED - building did not issue a world save (seq stayed %d)."),
+			SeqNow);
+	}
+	else
+	{
+		++BuildChecksPassed;
+		UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: build check D pass - building issued a world save (seq %d -> %d)."),
+			BuildSaveSeqBaseline, SeqNow);
+	}
+
+	UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: build self-check complete - %d passed, %d failed (world save seq %d)."),
+		BuildChecksPassed, BuildChecksFailed, SeqNow);
 }
 
 void ALFAutoTestReporter::ArmRpcProbe()

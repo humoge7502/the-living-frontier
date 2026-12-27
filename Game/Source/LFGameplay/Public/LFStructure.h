@@ -77,6 +77,23 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "LF|Build")
 	void RestoreOwnership(const FString& InOwnerId, const FString& InOwnerName, const FString& InStructureId);
 
+	/**
+	 * Server-only. True when DemolisherOwnerId is allowed to remove this structure.
+	 *
+	 * Only the owner may demolish. Without this the persistent world could only grow: the world
+	 * document is rewritten in full on every save, so there was no way to remove a building and a
+	 * misplacement was permanent for the life of the world.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "LF|Build")
+	bool CanBeDemolishedBy(const FString& DemolisherOwnerId) const;
+
+	/**
+	 * Server-only. Removes the structure and asks the registry to persist the new world.
+	 * Returns false (and destroys nothing) when the caller is not the owner.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "LF|Build")
+	bool Demolish(const FString& DemolisherOwnerId);
+
 	/** True once the server has charged a builder. A structure exists only after this. */
 	UFUNCTION(BlueprintCallable, Category = "LF|Build")
 	bool IsConstructionComplete() const { return bConstructionComplete; }

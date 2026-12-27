@@ -70,6 +70,18 @@ public:
 	UPROPERTY(Replicated)
 	int32 DiscoveryChecksFailed = 0;
 
+	/** Count of build/persistence checks the server ran and passed. */
+	UPROPERTY(Replicated)
+	int32 BuildChecksPassed = 0;
+
+	/** Count of build/persistence checks the server ran and failed. */
+	UPROPERTY(Replicated)
+	int32 BuildChecksFailed = 0;
+
+	/** Number of structures rebuilt from the world document at server start. */
+	UPROPERTY(Replicated)
+	int32 WorldStructuresRestored = 0;
+
 private:
 	/**
 	 * Server-only. Drives one real harvest attempt through the production interaction gate on a
@@ -85,6 +97,28 @@ private:
 	 * the same site pays nothing (the anti-farm guard).
 	 */
 	void RunDiscoverySelfCheck();
+
+	/**
+	 * Server-only. Drives the shipped build verb and asserts the result reaches persistent
+	 * world state.
+	 *
+	 * This exists because structure persistence was implemented but never exercised in game:
+	 * SaveWorld/LoadWorld had no caller a test could observe, so the claim "structures persist"
+	 * rested on code existing rather than on a run. The check proves three things in order -
+	 * the cost gate refuses a builder who cannot pay, the same gate accepts one who can and
+	 * spawns a registered structure, and that registration drives a world save.
+	 */
+	void RunBuildPersistSelfCheck();
+
+	/**
+	 * Server-only. Runs after the save debounce has had time to elapse and asserts that the
+	 * structure built by the previous step actually produced a world write.
+	 *
+	 * Split from the build step because the registry deliberately debounces saves by two
+	 * seconds: checking the sequence immediately would read "no save" on a perfectly healthy
+	 * build and report a false failure.
+	 */
+	void VerifyBuildPersistSave();
 
 	/** Server-only. Waits for a remote client pawn, aims it at a node, then arms the RPC probe. */
 	void ArmRpcProbe();
@@ -104,6 +138,10 @@ private:
 	TWeakObjectPtr<AActor> ProbeTargetNode;
 	TWeakObjectPtr<class APlayerController> ProbeController;
 	int32 SelfCheckAttempts = 0;
+	/** World save sequence captured immediately before the self-check built its structure. */
+	int32 BuildSaveSeqBaseline = 0;
+	/** Structures present in the registry before the self-check added one. */
+	int32 BuildStructuresBefore = 0;
 	int32 RpcProbeAttempts = 0;
 	int32 RpcProbeBaseline = 0;
 	bool bClientWriteChecked = false;
@@ -113,5 +151,6 @@ private:
 	int32 RpcProbeShots = 0;
 	FTimerHandle SelfCheckTimer;
 	FTimerHandle DiscoveryCheckTimer;
+	FTimerHandle BuildCheckTimer;
 	FTimerHandle RpcProbeTimer;
 };

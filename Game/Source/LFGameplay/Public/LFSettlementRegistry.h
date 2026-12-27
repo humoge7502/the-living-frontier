@@ -136,6 +136,15 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "LF|Settlement")
 	bool HasLoadedWorld() const { return bWorldLoaded; }
 
+	/**
+	 * Monotonic sequence of world saves issued this session.
+	 *
+	 * Exposed so the build persistence self-check can assert that registering a structure
+	 * actually scheduled and issued a write, rather than only that the actor was spawned.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "LF|Settlement")
+	int32 GetWorldSaveSeq() const { return WorldSaveSeq; }
+
 protected:
 	virtual void BeginPlay() override;
 

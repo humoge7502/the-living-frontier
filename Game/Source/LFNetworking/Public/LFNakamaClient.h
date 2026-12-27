@@ -48,6 +48,18 @@ public:
 	void LoadCharacter(const FString& CharacterId,
 		TFunction<void(const FLFNakamaRpcResult&, const FLFNakamaCharacterDoc&)> OnDone);
 
+	/**
+	 * Persists the shared world document (player-built structures).
+	 *
+	 * Separate from SaveCharacter because world state belongs to the frontier, not to whichever
+	 * player happened to save: the backend stores it under the system account, so two players
+	 * building in the same region cannot overwrite each other's saves.
+	 */
+	void SaveWorld(const FLFNakamaWorldDoc& Doc, TFunction<void(const FLFNakamaRpcResult&)> OnDone);
+
+	/** Loads the shared world document. On success OutDoc holds the stored structures. */
+	void LoadWorld(TFunction<void(const FLFNakamaRpcResult&, const FLFNakamaWorldDoc&)> OnDone);
+
 	void Disconnect();
 
 	bool IsConnected() const { return bSocketConnected; }
@@ -58,6 +70,8 @@ public:
 	static bool DeserializeCharacterDoc(const FString& Json, FLFNakamaCharacterDoc& OutDoc);
 	static FLFNakamaRpcResult ParseSaveResponse(const FString& Json);
 	static FLFNakamaRpcResult ParseLoadResponse(const FString& Json, FLFNakamaCharacterDoc& OutDoc);
+	static FString SerializeWorldDoc(const FLFNakamaWorldDoc& Doc);
+	static FLFNakamaRpcResult ParseWorldResponse(const FString& Json, FLFNakamaWorldDoc& OutDoc);
 
 private:
 	void HandleAuthResponse(bool bSuccess, const FString& Error, FLFNakamaAuthDone OnDone);

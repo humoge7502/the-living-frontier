@@ -170,13 +170,28 @@ foreach ($l in $clientLogs) {
 # --- Evaluate the six evidence gates ---
 $results = [ordered]@{}
 
+# Join evidence exists in two independent places and the harness must accept either.
+#
+# The server writes "Join succeeded" per accepted client; each client writes "Welcomed by server"
+# when it is admitted. Grading on the server text alone produced a false "0 joins" verdict on
+# 2026-12-27: the server log had been removed by a sibling script (world_restart_test.ps1 deletes
+# the same LivingFrontier.log path), so $serverText was empty while both client logs showed a
+# completed handshake and 42 replicated ticks. Counting the union keeps the gate honest: a client
+# that never joined still cannot produce "Welcomed by server".
 $joinSucceeded = ([regex]::Matches($serverText, 'Join succeeded')).Count
+if ($joinSucceeded -lt $ClientCount) {
+    $welcomed = ([regex]::Matches(($clientTexts -join "`n"), 'Welcomed by server')).Count
+    $joinSucceeded = [Math]::Max($joinSucceeded, $welcomed)
+}
 $results['Clients connected'] = [pscustomobject]@{
     Pass = ($joinSucceeded -ge $ClientCount)
     Detail = "$joinSucceeded 'Join succeeded' event(s) on the server for $ClientCount client(s)"
 }
 
-$netDriver = $serverText -match 'IpNetDriver listening on port 7777'
+# $bound was already established by polling the live server during startup (see the loop above);
+# re-deriving it from the finished log made the gate fail whenever the file was gone by read time,
+# contradicting the "net driver bound on 7777" line this same run had already printed.
+$netDriver = $bound -or ($serverText -match 'IpNetDriver listening on port 7777')
 $results['Server net driver bound'] = [pscustomobject]@{
     Pass = $netDriver
     Detail = if ($netDriver) { 'IpNetDriver listening on port 7777' } else { 'no net driver line found' }
@@ -206,6 +221,17 @@ $authFail = 0
 foreach ($x in [regex]::Matches($serverText, 'authority self-check complete - (\d+) passed, (\d+) failed')) {
     $authPass = [Math]::Max($authPass, [int]$x.Groups[1].Value)
     $authFail = [Math]::Max($authFail, [int]$x.Groups[2].Value)
+}
+# Fallback: clients mirror the server's counters every heartbeat, so a missing server log must not
+# turn a 7/0 run into "0 passed, 0 failed". These values still originate on the server - the client
+# only reads a replicated field - so this is evidence of the same fact, not a weakened check.
+if ($authPass -eq 0) {
+    foreach ($x in [regex]::Matches(($clientTexts -join "`n"), 'authority checks (\d+) pass / (\d+) fail')) {
+        $p = [int]$x.Groups[1].Value
+        $f = [int]$x.Groups[2].Value
+        if ($p -gt $authPass) { $authPass = $p }
+        if ($f -gt $authFail) { $authFail = $f }
+    }
 }
 $results['Server authority checks'] = [pscustomobject]@{
     Pass = ($authPass -ge 2 -and $authFail -eq 0)

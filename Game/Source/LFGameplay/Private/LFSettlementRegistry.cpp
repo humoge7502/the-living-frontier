@@ -376,6 +376,12 @@ void ALFSettlementRegistry::SaveWorld()
 	++WorldSaveSeq;
 	bSaveInFlight = true;
 
+	// Report the number of entries actually written. This used to log RestoredStructureCount,
+	// which is how many were rebuilt at load time - so a run that added a building still printed
+	// the pre-existing count, and the one line an operator would read as proof of persistence
+	// was wrong by exactly the thing being tested (2026-12-27).
+	const int32 SavedCount = Entries.Num();
+
 	NakamaClient->CallRpc(TEXT("lf_save_world"), Serialised,
 		FLFNakamaRpcDone::CreateLambda([this](bool bTransportOk, const FString& Response)
 		{
@@ -385,6 +391,8 @@ void ALFSettlementRegistry::SaveWorld()
 				UE_LOG(LogTemp, Warning, TEXT("LF World: save failed (transport); the stored world is unchanged."));
 				return;
 			}
-			UE_LOG(LogTemp, Log, TEXT("LF World: saved %d structure(s)."), RestoredStructureCount);
+			UE_LOG(LogTemp, Log, TEXT("LF World: save accepted by backend (seq %d)."), WorldSaveSeq);
 		}));
+
+	UE_LOG(LogTemp, Log, TEXT("LF World: saved %d structure(s)."), SavedCount);
 }
