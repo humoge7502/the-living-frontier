@@ -344,6 +344,15 @@ $results['Settings panel (Escape open/close)'] = [pscustomobject]@{
              else { 'settings probe did not report (client logs missing or probe not reached)' }
 }
 
+$settingsQualityPass = Select-String -InputObject $clientAll -Pattern 'settings quality probe PASS' -Quiet
+$settingsQualityFail = Select-String -InputObject $clientAll -Pattern 'SETTINGS QUALITY PROBE FAILED' -Quiet
+$results['Settings quality preset applied'] = [pscustomobject]@{
+    Pass = ($settingsQualityPass -and -not $settingsQualityFail)
+    Detail = if ($settingsQualityPass) { 'settings quality probe PASS - preset 1 applied and engine scalability level changed' }
+             elseif ($settingsQualityFail) { 'SETTINGS QUALITY PROBE FAILED - see client logs' }
+             else { 'settings quality probe did not report' }
+}
+
 # --- Report ---
 Write-Host ""
 Write-Host "== RESULTS ==" -ForegroundColor Cyan

@@ -5,6 +5,7 @@
 #include "Engine/StaticMeshActor.h"
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/GameUserSettings.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
 #include "Kismet/GameplayStatics.h"
@@ -304,7 +305,7 @@ void ALFAutoTestReporter::Tick(float DeltaSeconds)
 		// Print once per second using the replicated value only.
 		// Settings panel probe (T-039), client side: drive the real Escape handler and check the
 		// widget actually opened and closed. This is the only test that presses that path.
-		if (SettingsProbeStage < 2)
+		if (SettingsProbeStage < 3)
 		{
 			SettingsProbeElapsed += DeltaSeconds;
 			if (SettingsProbeStage == 0 && SettingsProbeElapsed >= 4.f)
@@ -340,6 +341,32 @@ void ALFAutoTestReporter::Tick(float DeltaSeconds)
 					{
 						++SettingsProbeFailed;
 						UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest CLIENT: SETTINGS PROBE FAILED - Escape did not close the settings panel."));
+					}
+				}
+			}
+			else if (SettingsProbeStage == 2 && SettingsProbeElapsed >= 6.5f)
+			{
+				SettingsProbeStage = 3;
+				if (ALFPlayerController* PC = Cast<ALFPlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
+				{
+					UGameUserSettings* Settings = UGameUserSettings::GetGameUserSettings();
+					const int32 OriginalLevel = Settings ? Settings->GetOverallScalabilityLevel() : -1;
+					PC->ProbeApplyQuality(1);
+					const int32 AppliedLevel = Settings ? Settings->GetOverallScalabilityLevel() : -1;
+					if (AppliedLevel == 1)
+					{
+						UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest CLIENT: settings quality probe PASS - preset 1 applied (level %d -> %d)."),
+							OriginalLevel, AppliedLevel);
+					}
+					else
+					{
+						UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest CLIENT: SETTINGS QUALITY PROBE FAILED - level stayed %d after applying preset 1."),
+							AppliedLevel);
+					}
+					// Restore whatever the player had before the probe.
+					if (OriginalLevel >= 0)
+					{
+						PC->ProbeApplyQuality(OriginalLevel);
 					}
 				}
 			}

@@ -44,6 +44,9 @@ public:
 	/** True while the settings panel is open (used by the settings probe). */
 	bool IsSettingsPanelOpen() const;
 
+	/** Test hook: applies a graphics preset through the settings panel (T-039 probe). */
+	void ProbeApplyQuality(int32 Level);
+
 private:
 	UPROPERTY()
 	TObjectPtr<ULFTradeWidget> TradeWidget;

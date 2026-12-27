@@ -225,3 +225,11 @@ bool ALFPlayerController::IsSettingsPanelOpen() const
 {
 	return SettingsWidget && SettingsWidget->IsPanelOpen();
 }
+
+void ALFPlayerController::ProbeApplyQuality(int32 Level)
+{
+	if (SettingsWidget)
+	{
+		SettingsWidget->ApplyQualityForProbe(Level);
+	}
+}

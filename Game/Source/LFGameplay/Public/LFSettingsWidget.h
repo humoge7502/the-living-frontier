@@ -26,6 +26,9 @@ public:
 	bool IsPanelOpen() const { return bPanelOpen; }
 	void SetPanelOpen(bool bOpen);
 
+	/** Test hook: runs the same preset the Low/Medium/High buttons call (T-039 probe). */
+	void ApplyQualityForProbe(int32 Level);
+
 private:
 	UFUNCTION() void OnLowClicked();
 	UFUNCTION() void OnMediumClicked();

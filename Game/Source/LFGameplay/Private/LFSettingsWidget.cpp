@@ -103,6 +103,11 @@ void ULFSettingsWidget::ApplyQuality(int32 Level)
 	RefreshQualityLabel();
 }
 
+void ULFSettingsWidget::ApplyQualityForProbe(int32 Level)
+{
+	ApplyQuality(Level);
+}
+
 void ULFSettingsWidget::RefreshQualityLabel()
 {
 	if (!QualityText)
