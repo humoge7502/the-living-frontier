@@ -206,8 +206,15 @@ Supersedes the harness count in the snapshot above.
   player pawn logs `LF BodyMesh: 'BlockoutMesh' resolved to 'SM_Explorer'`. Evidence:
   `Documentation/AUDITS/2026-12-27-art-meshes-verified.md`. These are placeholder-quality meshes,
   not production art.
-- **Harness baseline is now 13/13 gates** (2 clients, 70–110 s): the previous 7 plus trade
-  request/accept/cancel wire probes, chat wire probe and chat validation refusals.
-- **Still open:** dedicated-server target (KI-007), KI-024 high spawns (PlayerStart measured at Z=250,
-  so not the source; origin still unexplained), KI-027 intermittent demolish probe, no GPU
-  frame-time measurement, placeholder-quality art, no menu/main-menu flow.
+- **Harness baseline is now 15/15 gates** (2 clients, 100 s): the previous 7 plus trade
+  request/accept/cancel wire probes, chat wire probe, chat validation refusals, the remote-client
+  sprint probe (ServerSetSprinting raised the server pawn's MaxWalkSpeed) and the settings-panel
+  Escape open/close probe.
+- **Stamina (KI-029)** is fixed: ServerSetSprinting RPC added, remote-client probe passes; the
+  drain/regen rates are still not asserted.
+- **Settlements** persist as their own records (separate from the world document).
+- **Settings & Controls panel** (Escape) added: controls list, Low/Medium/High graphics preset via
+  UGameUserSettings, Quit to desktop.
+- **Still open:** dedicated-server target (KI-007), KI-024 high spawns root cause (encroachment on an
+  overlapping spawn point; fix pending), KI-027 intermittent demolish probe, no GPU frame-time
+  measurement, placeholder-quality art, no main-menu / character-creation / account screen.
