@@ -104,6 +104,10 @@ private:
 	UPROPERTY()
 	TObjectPtr<UTextBlock> CompassText;
 
+	/** Onboarding checklist derived from the pawn's own state ("[x] Craft the Survey Scanner"). */
+	UPROPERTY()
+	TObjectPtr<UTextBlock> ObjectivesText;
+
 	/** Replicated server counters; only visible when the run uses -lfautotest. */
 	UPROPERTY()
 	TObjectPtr<UTextBlock> NetTestText;

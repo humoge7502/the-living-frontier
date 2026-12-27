@@ -67,6 +67,12 @@ void ULFGameHUDWidget::NativeConstruct()
 	CompassText = MakeLabel(WidgetTree, Stats, TEXT("Heading N 000"));
 	CompassText->SetColorAndOpacity(FSlateColor(FLinearColor(0.75f, 0.85f, 0.95f)));
 
+	// Onboarding checklist. A new player previously saw stats and a controls line but nothing
+	// telling them what to do first; these four steps are derived from the pawn's own replicated
+	// state, so they tick off as the loop is completed.
+	ObjectivesText = MakeLabel(WidgetTree, Stats, TEXT("OBJECTIVES"));
+	ObjectivesText->SetColorAndOpacity(FSlateColor(FLinearColor(0.75f, 0.9f, 0.7f)));
+
 	// Shows where the character's state came from, so a player (or QA) can tell at a glance
 	// whether this session is backed by the server or running purely in memory.
 	PersistText = MakeLabel(WidgetTree, Stats, FString());
@@ -77,7 +83,8 @@ void ULFGameHUDWidget::NativeConstruct()
 	NetTestText->SetColorAndOpacity(FSlateColor(FLinearColor(0.4f, 0.9f, 1.f)));
 	NetTestText->SetVisibility(ESlateVisibility::Collapsed);
 
-	UTextBlock* Controls = MakeLabel(WidgetTree, Stats, TEXT("WASD move | Mouse look | Shift sprint | Space jump | E interact"));
+	UTextBlock* Controls = MakeLabel(WidgetTree, Stats,
+		TEXT("WASD move | Mouse look | Shift sprint | Space jump | E interact | F scan | B build | X demolish | J archive | T trade"));
 	Controls->SetColorAndOpacity(FSlateColor(FLinearColor(0.75f, 0.8f, 0.85f)));
 
 	PromptText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("PromptText"));
@@ -396,6 +403,28 @@ void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 		}
 
 		CompassText->SetText(FText::FromString(Line));
+	}
+
+	if (ObjectivesText)
+	{
+		// Derived from replicated pawn state only, so host and clients show the same checklist.
+		const int32 Ferrite = Character->GetResourceCount(TEXT("FerriteShard"));
+		const bool bHasScanner = Character->HasScanner();
+		const int32 Built = Character->GetStructuresBuilt();
+		const int32 Charted = Character->GetDiscoveryCount();
+
+		// "Gather 3 Ferrite" is complete once the scanner is owned too: crafting spends the ferrite,
+		// and a checklist that unticks itself after the player uses it would be confusing.
+		FString Obj = TEXT("OBJECTIVES\n");
+		Obj += (Ferrite >= 3 || bHasScanner)
+			? TEXT("[x] Gather 3 Ferrite\n")
+			: FString::Printf(TEXT("[ ] Gather 3 Ferrite (%d/3)\n"), Ferrite);
+		Obj += bHasScanner
+			? TEXT("[x] Craft the Survey Scanner\n")
+			: TEXT("[ ] Craft the Survey Scanner (workbench, 3 Ferrite)\n");
+		Obj += Charted >= 1 ? TEXT("[x] Survey a site with [F]\n") : TEXT("[ ] Survey a site with [F]\n");
+		Obj += Built >= 1 ? TEXT("[x] Build a structure with [B]\n") : TEXT("[ ] Build a structure with [B]\n");
+		ObjectivesText->SetText(FText::FromString(Obj));
 	}
 
 	AActor* Target = Character->TraceInteractTarget();
