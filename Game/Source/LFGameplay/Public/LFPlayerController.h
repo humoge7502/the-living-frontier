@@ -41,6 +41,9 @@ public:
 	void OpenSettings();
 	void CloseSettings();
 
+	/** True while the settings panel is open (used by the settings probe). */
+	bool IsSettingsPanelOpen() const;
+
 private:
 	UPROPERTY()
 	TObjectPtr<ULFTradeWidget> TradeWidget;

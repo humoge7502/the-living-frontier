@@ -11,6 +11,7 @@
 #include "LFDiscoverySite.h"
 #include "LFChatRelay.h"
 #include "LFGameplay.h"
+#include "LFPlayerController.h"
 #include "LFPersistenceComponent.h"
 #include "LFResourceNode.h"
 #include "LFSettlementRegistry.h"
@@ -301,6 +302,49 @@ void ALFAutoTestReporter::Tick(float DeltaSeconds)
 
 		// Prove the counter arrived from the server rather than being simulated here.
 		// Print once per second using the replicated value only.
+		// Settings panel probe (T-039), client side: drive the real Escape handler and check the
+		// widget actually opened and closed. This is the only test that presses that path.
+		if (SettingsProbeStage < 2)
+		{
+			SettingsProbeElapsed += DeltaSeconds;
+			if (SettingsProbeStage == 0 && SettingsProbeElapsed >= 4.f)
+			{
+				SettingsProbeStage = 1;
+				if (ALFPlayerController* PC = Cast<ALFPlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
+				{
+					PC->HandleEscape();
+					if (PC->IsSettingsPanelOpen())
+					{
+						++SettingsProbePassed;
+						UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest CLIENT: settings probe PASS - Escape opened the settings panel."));
+					}
+					else
+					{
+						++SettingsProbeFailed;
+						UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest CLIENT: SETTINGS PROBE FAILED - Escape did not open the settings panel."));
+					}
+				}
+			}
+			else if (SettingsProbeStage == 1 && SettingsProbeElapsed >= 5.5f)
+			{
+				SettingsProbeStage = 2;
+				if (ALFPlayerController* PC = Cast<ALFPlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
+				{
+					PC->HandleEscape();
+					if (!PC->IsSettingsPanelOpen())
+					{
+						++SettingsProbePassed;
+						UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest CLIENT: settings probe PASS - Escape closed the settings panel."));
+					}
+					else
+					{
+						++SettingsProbeFailed;
+						UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest CLIENT: SETTINGS PROBE FAILED - Escape did not close the settings panel."));
+					}
+				}
+			}
+		}
+
 		TickAccumulator += DeltaSeconds;
 		if (TickAccumulator >= 1.f)
 		{

@@ -324,6 +324,15 @@ private:
 
 	int32 SprintWirePolls = 0;
 
+	/**
+	 * Client-side settings-panel probe (T-039): opens the panel through the real Escape handler
+	 * and confirms it is open, then closes it again. Stage 0 = not started, 1 = opened, 2 = done.
+	 */
+	float SettingsProbeElapsed = 0.f;
+	int32 SettingsProbeStage = 0;
+	int32 SettingsProbePassed = 0;
+	int32 SettingsProbeFailed = 0;
+
 	float TickAccumulator = 0.f;
 
 	/**

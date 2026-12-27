@@ -333,6 +333,17 @@ $results['Client->server sprint RPC'] = [pscustomobject]@{
              else { 'sprint wire probe never ran (chained after the chat wire probe)' }
 }
 
+$clientAll = ($clientTexts -join "`n")
+$settingsOpenPass = Select-String -InputObject $clientAll -Pattern 'settings probe PASS - Escape opened the settings panel' -Quiet
+$settingsClosePass = Select-String -InputObject $clientAll -Pattern 'settings probe PASS - Escape closed the settings panel' -Quiet
+$settingsProbeFail = Select-String -InputObject $clientAll -Pattern 'SETTINGS PROBE FAILED' -Quiet
+$results['Settings panel (Escape open/close)'] = [pscustomobject]@{
+    Pass = ($settingsOpenPass -and $settingsClosePass -and -not $settingsProbeFail)
+    Detail = if ($settingsOpenPass -and $settingsClosePass) { 'settings probe PASS - Escape handler opened and closed the panel on both clients' }
+             elseif ($settingsProbeFail) { 'SETTINGS PROBE FAILED - see client logs' }
+             else { 'settings probe did not report (client logs missing or probe not reached)' }
+}
+
 # --- Report ---
 Write-Host ""
 Write-Host "== RESULTS ==" -ForegroundColor Cyan

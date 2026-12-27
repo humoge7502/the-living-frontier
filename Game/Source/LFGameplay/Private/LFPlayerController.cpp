@@ -220,3 +220,8 @@ void ALFPlayerController::CloseSettings()
 		SetInputMode(FInputModeGameOnly());
 	}
 }
+
+bool ALFPlayerController::IsSettingsPanelOpen() const
+{
+	return SettingsWidget && SettingsWidget->IsPanelOpen();
+}
