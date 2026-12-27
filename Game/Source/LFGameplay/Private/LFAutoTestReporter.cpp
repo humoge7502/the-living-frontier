@@ -8,6 +8,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "LFGameplay.h"
 #include "LFResourceNode.h"
+#include "LFSettlementRegistry.h"
 #include "LFStructure.h"
 #include "LivingFrontierCharacter.h"
 #include "Net/UnrealNetwork.h"
@@ -313,6 +314,37 @@ void ALFAutoTestReporter::RunAuthoritySelfCheck()
 			++AuthorityChecksFailed;
 			UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: AUTHORITY CHECK 7 FAILED - build with exact cost did not complete (built=%d, held %d -> %d)."),
 				Built != nullptr ? 1 : 0, StructureDefaults->CostAmount, HeldAfter);
+		}
+
+		// Check 8: settlement ownership blocks a second builder (anti-griefing).
+		//
+		// Check 7 founded a settlement, so the ground around that structure now belongs to the
+		// host pawn. The rule under test is that a *different* builder is refused there while the
+		// founder is still allowed. Testing the registry directly is deliberate: it isolates the
+		// permission decision from affordability, so a failure here cannot be explained away as
+		// the intruder simply being poor.
+		if (ALFSettlementRegistry* Registry = ALFSettlementRegistry::GetOrCreate(GetWorld()))
+		{
+			const FVector Claimed = Built ? Built->GetActorLocation()
+				: Pawn->GetActorLocation() + Pawn->GetActorForwardVector() * 100.f;
+			const FString Founder = Registry->GetFounderAt(Claimed);
+
+			FString IgnoredId;
+			const bool bFounderAllowed = !Founder.IsEmpty() && Registry->CanBuildAt(Claimed, Founder, IgnoredId);
+			const bool bIntruderAllowed = Registry->CanBuildAt(Claimed, TEXT("IntruderCharacter"), IgnoredId);
+
+			if (!Founder.IsEmpty() && bFounderAllowed && !bIntruderAllowed)
+			{
+				++AuthorityChecksPassed;
+				UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: authority check 8 pass - settlement '%s' owned by '%s'; founder may build, an intruder is refused."),
+					*IgnoredId, *Founder);
+			}
+			else
+			{
+				++AuthorityChecksFailed;
+				UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: AUTHORITY CHECK 8 FAILED - settlement permission wrong (founder '%s' allowed=%d, intruder allowed=%d, settlements=%d)."),
+					*Founder, bFounderAllowed ? 1 : 0, bIntruderAllowed ? 1 : 0, Registry->GetSettlementCount());
+			}
 		}
 	}
 

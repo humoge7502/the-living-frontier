@@ -4,6 +4,7 @@
 #include "Engine/StaticMesh.h"
 #include "GameFramework/PlayerState.h"
 #include "LivingFrontierCharacter.h"
+#include "LFSettlementRegistry.h"
 #include "Materials/MaterialInterface.h"
 #include "Net/UnrealNetwork.h"
 #include "UObject/ConstructorHelpers.h"
@@ -70,6 +71,24 @@ bool ALFStructure::TryCompleteConstruction(ALivingFrontierCharacter* Builder)
 		return true;
 	}
 
+	// Settlement permission gate (anti-griefing). Checked before any charge so a refused build
+	// costs the player nothing. The registry is a lazy server-side singleton, so this cannot be
+	// silently skipped by forgetting to spawn it.
+	const FString BuilderName = Builder->GetPlayerState() ? Builder->GetPlayerState()->GetPlayerName() : Builder->GetName();
+	if (ALFSettlementRegistry* Registry = ALFSettlementRegistry::GetOrCreate(GetWorld()))
+	{
+		FString ExistingSettlement;
+		if (!Registry->CanBuildAt(GetActorLocation(), BuilderName, ExistingSettlement))
+		{
+			if (GEngine)
+			{
+				GEngine->AddOnScreenDebugMessage(-1, 3.f, FColor::Red,
+					FString::Printf(TEXT("Cannot build here: this is %s's settlement."), *ExistingSettlement));
+			}
+			return false;
+		}
+	}
+
 	// RemoveResource is itself server-only and refuses to go negative, so an under-resourced
 	// builder fails here with no partial charge.
 	if (!Builder->RemoveResource(CostResourceId, CostAmount))
@@ -84,8 +103,15 @@ bool ALFStructure::TryCompleteConstruction(ALivingFrontierCharacter* Builder)
 	}
 
 	bConstructionComplete = true;
-	OwnerCharacterName = Builder->GetPlayerState() ? Builder->GetPlayerState()->GetPlayerName() : Builder->GetName();
+	OwnerCharacterName = BuilderName;
 	OnRep_ConstructionComplete();
+
+	// Record the structure in the territory it just joined or founded, so later builds by other
+	// players are refused (that is what makes the check above meaningful).
+	if (ALFSettlementRegistry* Registry = ALFSettlementRegistry::GetOrCreate(GetWorld()))
+	{
+		Registry->RegisterStructure(this, BuilderName);
+	}
 
 	Builder->AwardXp(XpPerBuild);
 
