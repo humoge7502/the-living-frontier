@@ -231,6 +231,14 @@ protected:
 	UFUNCTION(Server, Reliable, WithValidation)
 	void ServerSay(const FString& Text);
 
+	/**
+	 * Client -> server sprint intent (KI-029). BeginSprint/EndSprint used to run only on the local
+	 * copy of the pawn, so a remote client's sprint never reached the server's authoritative state.
+	 * The server re-checks the stamina reserve before honouring a start.
+	 */
+	UFUNCTION(Server, Reliable, WithValidation)
+	void ServerSetSprinting(bool bWantsSprint);
+
 	UFUNCTION()
 	void OnRep_Inventory();
 

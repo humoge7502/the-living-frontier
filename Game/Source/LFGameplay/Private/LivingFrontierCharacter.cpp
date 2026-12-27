@@ -211,12 +211,24 @@ void ALivingFrontierCharacter::BeginSprint()
 	}
 	bSprinting = true;
 	GetCharacterMovement()->MaxWalkSpeed = SprintSpeed;
+
+	// KI-029: a remote client's input only runs on its own pawn, so the server's copy never saw
+	// the sprint and never drained stamina. Tell the server; it validates against its reserve.
+	if (!HasAuthority())
+	{
+		ServerSetSprinting(true);
+	}
 }
 
 void ALivingFrontierCharacter::EndSprint()
 {
 	bSprinting = false;
 	GetCharacterMovement()->MaxWalkSpeed = WalkSpeed;
+
+	if (!HasAuthority())
+	{
+		ServerSetSprinting(false);
+	}
 }
 
 AActor* ALivingFrontierCharacter::TraceInteractTarget() const
@@ -618,6 +630,29 @@ void ALivingFrontierCharacter::ServerSay_Implementation(const FString& Text)
 	{
 		Relay->Submit(this, Text);
 	}
+}
+
+bool ALivingFrontierCharacter::ServerSetSprinting_Validate(bool bWantsSprint)
+{
+	// A bool carries no exploitable payload; the server decides from its own stamina.
+	return true;
+}
+
+void ALivingFrontierCharacter::ServerSetSprinting_Implementation(bool bWantsSprint)
+{
+	if (bWantsSprint)
+	{
+		// Same reserve rule as BeginSprint: an exhausted player cannot start a sprint by asking.
+		if (Stamina > 1.f)
+		{
+			bSprinting = true;
+			GetCharacterMovement()->MaxWalkSpeed = SprintSpeed;
+		}
+		return;
+	}
+
+	bSprinting = false;
+	GetCharacterMovement()->MaxWalkSpeed = WalkSpeed;
 }
 
 bool ALivingFrontierCharacter::TryDemolishTarget(AActor* Target)
