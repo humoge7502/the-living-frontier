@@ -93,3 +93,23 @@ Snapshot written 2026-12-27 (session with limited remaining context).
   multiplayer_harness.ps1 at the time of writing; commits ef60c4b/b517886 about sprint replication KI-029).
 - Still open: KI-007 dedicated server (external), KI-011 art quality, T-032 audio unverified by ear,
   no GPU/Insights measurement, no human input/visual pass.
+
+## Latest update (2026-12-27 late / 2026-12-28)
+
+- **Harness baseline is 16/16 gates** (2 clients, 100 s): the earlier set plus the remote-client
+  sprint probe (ServerSetSprinting) and two settings-panel probes (Escape open/close; quality
+  preset applied to UGameUserSettings).
+- **Chat** (T-038 verified): `ALFChatRelay` server-authoritative; 13/13 run at the time. Limits in KI-028.
+- **Trade wire**: ServerRequestTrade / ServerAcceptTrade / ServerCancelTrade each fired from a remote
+  client and judged by the broker.
+- **T-022 verified**: editor verifier passes for all 7 SM_* meshes; cooked build contains them; a
+  cooked run shows zero creature fallback warnings and `LF BodyMesh -> SM_Explorer` for the player.
+- **KI-029 fixed**: `ServerSetSprinting` RPC added so a remote client's sprint reaches the server;
+  remote-client probe passes. Drain/regen rates still not asserted.
+- **KI-024 fixed by the other agent** (oversized auto-generated mesh collision; see its audit).
+- **Settings & Controls panel** (T-039, verified): Escape opens/closes; controls list; Low/Medium/High
+  presets via UGameUserSettings; Quit to desktop. An actual UButton click is not dispatched by the
+  probe and the visual effect of a preset is unmeasured.
+- **Still open**: KI-007 dedicated server (external), placeholder art quality, no GPU frame-time
+  measurement, no main menu / character creation / character selection / account screen, KI-027
+  intermittent demolish probe.
