@@ -113,3 +113,17 @@ Snapshot written 2026-12-27 (session with limited remaining context).
 - **Still open**: KI-007 dedicated server (external), placeholder art quality, no GPU frame-time
   measurement, no main menu / character creation / character selection / account screen, KI-027
   intermittent demolish probe.
+
+## Addendum (2026-12-28 — main menu + probes)
+
+- **Harness baseline is 17/17 gates** (2 clients, 100 s): the 16 above plus the main-menu open/close
+  probe. Reports: 2026-12-27-main-menu-probe-2client.md.
+- **Main menu** (T-041, verified): ULFMainMenuWidget (all-C++ UMG), shown from
+  ALFPlayerController::BeginPlay for normal sessions only (-lfautotest/-lfvisualqa skip it). The
+  other agent extended it to Host / Join / Continue offline / Quit; a client-side probe opens and
+  closes it via the controller API. Buttons are still not clicked through the UButton path.
+- **Settings panel** (T-039, verified): Escape opens/closes; probe covers Escape round-trip and
+  quality-preset application via UGameUserSettings. A UButton click scan is not dispatched.
+- Still open: no character creation / character selection / account screen; production-quality art
+  and animation; no GPU frame-time measurement; KI-007 dedicated server (launcher engine);
+  KI-027 intermittent demolish probe; reconnection test script in progress by the other agent.
