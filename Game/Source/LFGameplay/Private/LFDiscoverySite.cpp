@@ -10,7 +10,9 @@
 
 ALFDiscoverySite::ALFDiscoverySite()
 {
-	PrimaryActorTick.bCanEverTick = false;
+	// Ticks for the marker's presentation only (beacon breathing and the charting pulse). No
+	// gameplay state is advanced here, so this is safe on server and clients alike.
+	PrimaryActorTick.bCanEverTick = true;
 
 	// Discovery state is decided on the server and must be visible to every client.
 	// Direct flag assignment rather than SetReplicates(): the setter runs on the CDO before the
@@ -85,6 +87,35 @@ void ALFDiscoverySite::BeginPlay()
 	ApplyDiscoveredState();
 }
 
+void ALFDiscoverySite::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+
+	if (!Beacon || !MarkerMesh)
+	{
+		return;
+	}
+
+	IdleTime += DeltaSeconds;
+
+	// Slow breathing so an idle marker reads as an active instrument rather than a static prop.
+	const float Breath = 0.85f + 0.15f * FMath::Sin(IdleTime * 1.6f);
+	float Intensity = (bDiscovered ? 1400.f : 3000.f) * Breath;
+	float ScaleBoost = 1.f;
+
+	if (PulseRemaining > 0.f)
+	{
+		PulseRemaining = FMath::Max(0.f, PulseRemaining - DeltaSeconds);
+		const float Alpha = PulseRemaining / PulseDuration; // 1 -> 0
+		// Bright flash and a brief swell of the marker: the visible "ping" of a charted site.
+		Intensity += 7000.f * Alpha;
+		ScaleBoost += 0.30f * Alpha;
+	}
+
+	Beacon->SetIntensity(Intensity);
+	MarkerMesh->SetRelativeScale3D(FVector(1.2f, 1.2f, 2.2f) * ScaleBoost);
+}
+
 bool ALFDiscoverySite::Discover(ALivingFrontierCharacter* Discoverer)
 {
 	// Server-authoritative: a client calling this has no authority over site state or over the
@@ -103,6 +134,7 @@ bool ALFDiscoverySite::Discover(ALivingFrontierCharacter* Discoverer)
 
 	bDiscovered = true;
 	ApplyDiscoveredState();
+	PulseRemaining = PulseDuration;
 
 	Discoverer->AddCredits(CreditReward);
 	Discoverer->AwardXp(XpReward);
@@ -115,6 +147,12 @@ bool ALFDiscoverySite::Discover(ALivingFrontierCharacter* Discoverer)
 void ALFDiscoverySite::OnRep_Discovered()
 {
 	ApplyDiscoveredState();
+	if (bDiscovered)
+	{
+		// The client's first sight of the charted state is the moment to pulse - the server's
+		// own pulse happened when it flipped the flag.
+		PulseRemaining = PulseDuration;
+	}
 }
 
 void ALFDiscoverySite::ApplyDiscoveredState()

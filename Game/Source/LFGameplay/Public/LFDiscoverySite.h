@@ -68,6 +68,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "LF|Discovery")
 	bool IsDiscovered() const { return bDiscovered; }
 
+	/** Drives the marker's idle breathing and the pulse that fires when the site is charted. */
+	virtual void Tick(float DeltaSeconds) override;
+
 protected:
 	virtual void BeginPlay() override;
 
@@ -78,6 +81,15 @@ protected:
 	void OnRep_Discovered();
 
 private:
+	/** Seconds left on the "just charted" pulse; zero when the pulse is finished. */
+	float PulseRemaining = 0.f;
+
+	/** Free-running clock for the slow idle breathing (per-actor, so sites drift out of step). */
+	float IdleTime = 0.f;
+
+	/** How long the charting pulse lasts, in seconds. */
+	static constexpr float PulseDuration = 1.6f;
+
 	UPROPERTY(VisibleAnywhere, Category = "LF|Discovery")
 	TObjectPtr<UStaticMeshComponent> MarkerMesh;
 
