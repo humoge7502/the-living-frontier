@@ -103,6 +103,14 @@ public:
 	UPROPERTY(Replicated)
 	int32 DemolishChecksFailed = 0;
 
+	/** Count of end-to-end in-game trade checks the server ran and passed. */
+	UPROPERTY(Replicated)
+	int32 TradeChecksPassed = 0;
+
+	/** Count of end-to-end in-game trade checks the server ran and failed. */
+	UPROPERTY(Replicated)
+	int32 TradeChecksFailed = 0;
+
 	/** Number of structures rebuilt from the world document at server start. */
 	UPROPERTY(Replicated)
 	int32 WorldStructuresRestored = 0;
@@ -178,6 +186,17 @@ private:
 	/** Server-only. Decides pass/fail from whether the server's probe structure was destroyed. */
 	void FailDemolishProbeIfNoRemoval();
 
+	/**
+	 * Server-only. End-to-end trade check: picks two connected players whose persistence is
+	 * ready, has the richer one offer 1 credit to the other (they are moved next to each
+	 * other), lets the partner accept through the broker, then asserts the backend balances
+	 * moved one credit each way and were reloaded into both characters.
+	 */
+	void ArmTradeSelfCheck();
+
+	/** Server-only. Polls the broker through offer-pending then accepted/reloaded. */
+	void PollTradeSelfCheck();
+
 	float TickAccumulator = 0.f;
 
 	/**
@@ -219,9 +238,17 @@ private:
 	bool bDemolishProbeFired = false;
 	float DemolishProbeFireTimer = 0.f;
 	int32 DemolishProbeShots = 0;
+	/** Trade end-to-end self-check state (server-only). */
+	TWeakObjectPtr<class ULFPersistenceComponent> TradeOffererComponent;
+	TWeakObjectPtr<class ULFPersistenceComponent> TradePartnerComponent;
+	int32 TradeCreditsOffererBefore = 0;
+	int32 TradeCreditsPartnerBefore = 0;
+	int32 TradeCheckPhase = 0;
+	int32 TradeCheckPolls = 0;
 	FTimerHandle SelfCheckTimer;
 	FTimerHandle DiscoveryCheckTimer;
 	FTimerHandle BuildCheckTimer;
 	FTimerHandle RpcProbeTimer;
 	FTimerHandle DemolishProbeTimer;
+	FTimerHandle TradeCheckTimer;
 };

@@ -270,6 +270,15 @@ $results['Client->server demolish RPC'] = [pscustomobject]@{
              else { 'demolish probe never armed (chained after the harvest RPC probe)' }
 }
 
+$tradePass = Select-String -InputObject $serverText -Pattern 'trade check PASS' -Quiet
+$tradeFail = Select-String -InputObject $serverText -Pattern 'TRADE CHECK FAILED' -Quiet
+$results['In-game trade (offer/accept/reload)'] = [pscustomobject]@{
+    Pass = ($tradePass -and -not $tradeFail)
+    Detail = if ($tradePass) { 'trade check PASS - offer accepted; credits moved and were reloaded into both characters' }
+             elseif ($tradeFail) { 'TRADE CHECK FAILED - see server log' }
+             else { 'trade check never ran (needs two connected players with ready persistence)' }
+}
+
 # --- Report ---
 Write-Host ""
 Write-Host "== RESULTS ==" -ForegroundColor Cyan

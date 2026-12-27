@@ -8,6 +8,7 @@
 #include "Interfaces/IHttpRequest.h"
 #include "Interfaces/IHttpResponse.h"
 #include "LFNetworking.h"
+#include "Misc/Base64.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 #include "Serialization/JsonWriter.h"
@@ -44,6 +45,32 @@ namespace
 			Object->TryGetStringField(Field, Value);
 		}
 		return Value;
+	}
+
+	/**
+	 * The account id of an authenticated session: the "uid" claim inside the JWT payload.
+	 *
+	 * The auth response in this Nakama version has no "user" object (the integration smoke test
+	 * documents the same: only token/refresh_token/created), so reading user.id left UserId empty
+	 * on every client. UserId is what trading names as the offerer's owner, so it must be real.
+	 */
+	FString UidFromToken(const FString& Token)
+	{
+		FString Header;
+		FString Rest;
+		if (!Token.Split(TEXT("."), &Header, &Rest))
+		{
+			return FString();
+		}
+		const int32 Dot = Rest.Find(TEXT("."));
+		const FString Payload = Dot == INDEX_NONE ? Rest : Rest.Left(Dot);
+
+		FString DecodedPayload;
+		if (!FBase64::Decode(Payload, DecodedPayload, EBase64Mode::UrlSafe))
+		{
+			return FString();
+		}
+		return GetStringField(ParseJsonObject(DecodedPayload), TEXT("uid"));
 	}
 
 	bool GetBoolField(const TSharedPtr<FJsonObject>& Object, const TCHAR* Field)
@@ -267,6 +294,10 @@ void ULFNakamaClient::AuthenticateAndConnect(const FString& Email, const FString
 				{
 					Self->UserId = GetStringField(*User, TEXT("id"));
 				}
+			}
+			if (Self->UserId.IsEmpty())
+			{
+				Self->UserId = UidFromToken(Token);
 			}
 
 			Self->ConnectSocket(OnDone);

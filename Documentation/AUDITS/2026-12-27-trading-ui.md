@@ -38,26 +38,51 @@ No backend change was needed: the escrow, idempotency, expiry and atomic accept 
 and were covered by `Tests/Integration/nakama_trade_smoke.mjs` (re-run this round: 43 passed,
 0 failed).
 
-## Verified this round
+## Verified
 
 - Editor target, game target and cook all succeed with the new classes.
-- Two-client multiplayer harness (all seven gates PASS), including both RPC probes and
+- Two-client multiplayer harness: all gates PASS, including both RPC probes and
   `Server authority checks: 7 passed, 0 failed`.
 - Backend trade smoke: 43 passed, 0 failed.
+- **End-to-end trade check (server-driven, two real players) PASSES.** The autotest now arms a
+  trade after the probe checks: it picks two connected characters whose persistence is Ready,
+  moves the partner next to the offerer, calls the broker's offer (1 credit) and then accept,
+  and waits for the reload. Server log from the run in `/Documentation/AUDITS/2026-12-27-trade-e2e-2client-b.md`:
+
+```
+trade check armed - offerer '...' (480 credits) offers 1 to partner '...' (15 credits).
+LF Trade: Offer sent to Krishna-12638AE648B4. Give 1, request 0.
+trade check - offer is pending; partner accepting.
+LF Trade: Trade accepted: Krishna-81EB8CE19089 gave 1, received 0.
+trade check PASS - offer accepted and reloaded; offerer credits 480 -> 479, partner 15 -> 16.
+```
+
+  Backend (Postgres storage) confirms the same after the run: `char_Krishna-81EB8CE19089`
+  credits 479, `char_Krishna-12638AE648B4` credits 16, and the `lf_trade` record is
+  `"status": "accepted", "giveCredits": 1`. So the movement is not just in-memory.
+- **Defect found and fixed on the way**: `ULFNakamaClient`'s `UserId` was empty on every client
+  (log: `Nakama realtime socket connected (user ).`). The auth response in this Nakama version
+  has no `user` object; the account id is the `uid` claim inside the JWT payload. Added
+  `UidFromToken()` (base64url decode of the payload) as fallback and verified non-empty ids in
+  the log.
+- The harness now has an `In-game trade (offer/accept/reload)` gate that fails on
+  `TRADE CHECK FAILED` or if the check never ran.
+- **`BUILD CHECK C` failure explained**: the two runs that showed
+  `funded build did not produce a structure (built 1 -> 1, actor null)` were run while the other
+  agent's harness was also running game processes on the same port and log files (processes
+  appeared mid-run and the log was deleted by the other run). With the harness run alone, the
+  build self-check is `4 passed, 0 failed` and check C passes (2-client run at 17:34). Not a
+  product defect; it is a coordination hazard between concurrent test runs. Added `UE_LOG`
+  lines on each `TryBuildAt` refusal path so a future failure names its reason instead of
+  returning null silently.
 
 ## NOT yet verified (read this before calling trading done)
 
-- **No automated end-to-end trade has been run through the new broker/UI.** The offer -> accept
-  -> reload path is written but no test drives it, so its status is IMPLEMENTED, not VERIFIED.
-- The panel has not been exercised by a human or an input-level test (text fields, focus, cursor,
-  button callbacks).
-- One observation from the two-client harness runs: the autotest **`BUILD CHECK C` failed**
-  (`funded build did not produce a structure (built 1 -> 1, actor null)`) while the solo
-  `demolition_restart_test.ps1` passed the same build check (4 passed, 0 failed; 3 passed,
-  0 failed). It reproduced in two 2-client runs. Cause not yet established; it may predate this
-  change (the build self-check and the RPC probe both act on a player pawn in the same tick), but
-  it is recorded here rather than ignored. The harness gates do not include the build self-check,
-  which is why the report shows all gates PASS.
+- The **panel's buttons and text fields** have not been exercised by a human or an input-level
+  test. The end-to-end check above drives the broker and backend calls directly (not through
+  button clicks), so the UI wiring compiles but its click handlers are untested.
+- The client -> server `ServerRequestTrade/Accept/Cancel` RPCs have not been driven over the
+  wire from a remote client; the broker path is tested server-side only.
 
 ## Deliberate limits
 

@@ -13,6 +13,7 @@
 #include "LFResourceNode.h"
 #include "LFSettlementRegistry.h"
 #include "LFStructure.h"
+#include "LFTradeSession.h"
 #include "LivingFrontierCharacter.h"
 #include "Net/UnrealNetwork.h"
 #include "TimerManager.h"
@@ -44,6 +45,8 @@ void ALFAutoTestReporter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	DOREPLIFETIME(ALFAutoTestReporter, BuildChecksFailed);
 	DOREPLIFETIME(ALFAutoTestReporter, DemolishChecksPassed);
 	DOREPLIFETIME(ALFAutoTestReporter, DemolishChecksFailed);
+	DOREPLIFETIME(ALFAutoTestReporter, TradeChecksPassed);
+	DOREPLIFETIME(ALFAutoTestReporter, TradeChecksFailed);
 	DOREPLIFETIME(ALFAutoTestReporter, WorldStructuresRestored);
 }
 
@@ -1157,4 +1160,158 @@ void ALFAutoTestReporter::FailDemolishProbeIfNoRemoval()
 	}
 
 	bDemolishProbeActive = false;
+
+	// The wire probes have finished, so the pawns are free for the end-to-end trade check.
+	GetWorldTimerManager().SetTimer(TradeCheckTimer, this, &ALFAutoTestReporter::ArmTradeSelfCheck, 2.f, false);
+}
+
+void ALFAutoTestReporter::ArmTradeSelfCheck()
+{
+	if (!HasAuthority() || !GetWorld())
+	{
+		return;
+	}
+
+	ALFTradeSession* Session = ALFTradeSession::Get(GetWorld());
+	if (!Session)
+	{
+		++TradeChecksFailed;
+		UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: TRADE CHECK FAILED - no trade session broker was spawned."));
+		return;
+	}
+
+	// Two players whose persistence is ready and whose backend accounts are distinct.
+	TArray<ALivingFrontierCharacter*> Ready;
+	TArray<FString> SeenAccounts;
+	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+	{
+		APlayerController* PC = It->Get();
+		ALivingFrontierCharacter* Candidate = PC ? Cast<ALivingFrontierCharacter>(PC->GetPawn()) : nullptr;
+		ULFPersistenceComponent* Persistence = Candidate ? Candidate->GetPersistence() : nullptr;
+		if (!Persistence || Persistence->GetState() != ELFPersistenceState::Ready)
+		{
+			continue;
+		}
+		const FString Account = Persistence->GetAccountUserId();
+		if (Account.IsEmpty() || SeenAccounts.Contains(Account))
+		{
+			continue;
+		}
+		SeenAccounts.Add(Account);
+		Ready.Add(Candidate);
+	}
+	if (Ready.Num() < 2)
+	{
+		++TradeChecksFailed;
+		UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: TRADE CHECK FAILED - need two connected players with ready persistence (found %d)."), Ready.Num());
+		return;
+	}
+
+	ALivingFrontierCharacter* Offerer = nullptr;
+	for (ALivingFrontierCharacter* Candidate : Ready)
+	{
+		if (Candidate->GetCredits() >= 1)
+		{
+			Offerer = Candidate;
+			break;
+		}
+	}
+	if (!Offerer)
+	{
+		++TradeChecksFailed;
+		UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: TRADE CHECK FAILED - no connected player holds a credit to offer."));
+		return;
+	}
+	ALivingFrontierCharacter* Partner = nullptr;
+	for (ALivingFrontierCharacter* Candidate : Ready)
+	{
+		if (Candidate != Offerer)
+		{
+			Partner = Candidate;
+			break;
+		}
+	}
+
+	TradeOffererComponent = Offerer->GetPersistence();
+	TradePartnerComponent = Partner->GetPersistence();
+	TradeCreditsOffererBefore = Offerer->GetCredits();
+	TradeCreditsPartnerBefore = Partner->GetCredits();
+
+	// The broker picks the nearest other ready player, so stand the partner right next to the
+	// offerer rather than depending on where the earlier probes left them.
+	Partner->SetActorLocation(Offerer->GetActorLocation() + FVector(150.f, 0.f, 0.f), false, nullptr, ETeleportType::TeleportPhysics);
+
+	TradeCheckPhase = 1;
+	TradeCheckPolls = 0;
+	UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: trade check armed - offerer '%s' (%d credits) offers 1 to partner '%s' (%d credits)."),
+		*Offerer->GetName(), TradeCreditsOffererBefore, *Partner->GetName(), TradeCreditsPartnerBefore);
+
+	Session->HandleOfferRequest(TradeOffererComponent.Get(), 1, 0);
+
+	GetWorldTimerManager().SetTimer(TradeCheckTimer, this, &ALFAutoTestReporter::PollTradeSelfCheck, 0.5f, false);
+}
+
+void ALFAutoTestReporter::PollTradeSelfCheck()
+{
+	if (!HasAuthority() || !GetWorld() || TradeCheckPhase == 0)
+	{
+		return;
+	}
+
+	ALFTradeSession* Session = ALFTradeSession::Get(GetWorld());
+	ALivingFrontierCharacter* Offerer = TradeOffererComponent.IsValid()
+		? Cast<ALivingFrontierCharacter>(TradeOffererComponent->GetOwner()) : nullptr;
+	ALivingFrontierCharacter* Partner = TradePartnerComponent.IsValid()
+		? Cast<ALivingFrontierCharacter>(TradePartnerComponent->GetOwner()) : nullptr;
+	if (!Session || !Offerer || !Partner)
+	{
+		++TradeChecksFailed;
+		UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: TRADE CHECK FAILED - broker or a trading character disappeared mid-check."));
+		TradeCheckPhase = 0;
+		return;
+	}
+
+	++TradeCheckPolls;
+
+	if (TradeCheckPhase == 1)
+	{
+		if (Session->bTradePending)
+		{
+			UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: trade check - offer is pending; partner accepting."));
+			TradeCheckPhase = 2;
+			TradeCheckPolls = 0;
+			Session->HandleAcceptRequest(TradePartnerComponent.Get());
+		}
+		else if (TradeCheckPolls > 20)
+		{
+			++TradeChecksFailed;
+			UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: TRADE CHECK FAILED - offer never became pending: %s"), *Session->TradeMessage);
+			TradeCheckPhase = 0;
+			return;
+		}
+	}
+	else if (TradeCheckPhase == 2)
+	{
+		if (Session->TradeStatus == TEXT("accepted")
+			&& Offerer->GetCredits() == TradeCreditsOffererBefore - 1
+			&& Partner->GetCredits() == TradeCreditsPartnerBefore + 1)
+		{
+			++TradeChecksPassed;
+			UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: trade check PASS - offer accepted and reloaded; offerer credits %d -> %d, partner %d -> %d."),
+				TradeCreditsOffererBefore, Offerer->GetCredits(), TradeCreditsPartnerBefore, Partner->GetCredits());
+			TradeCheckPhase = 0;
+			return;
+		}
+		if (TradeCheckPolls > 30)
+		{
+			++TradeChecksFailed;
+			UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: TRADE CHECK FAILED - status '%s', offerer credits %d (was %d), partner credits %d (was %d): %s"),
+				*Session->TradeStatus, Offerer->GetCredits(), TradeCreditsOffererBefore,
+				Partner->GetCredits(), TradeCreditsPartnerBefore, *Session->TradeMessage);
+			TradeCheckPhase = 0;
+			return;
+		}
+	}
+
+	GetWorldTimerManager().SetTimer(TradeCheckTimer, this, &ALFAutoTestReporter::PollTradeSelfCheck, 0.5f, false);
 }
