@@ -4,6 +4,7 @@
 #include "Engine/StaticMesh.h"
 #include "GameFramework/PlayerState.h"
 #include "LivingFrontierCharacter.h"
+#include "LFPersistenceComponent.h"
 #include "LFSettlementRegistry.h"
 #include "Materials/MaterialInterface.h"
 #include "Net/UnrealNetwork.h"
@@ -74,11 +75,17 @@ bool ALFStructure::TryCompleteConstruction(ALivingFrontierCharacter* Builder)
 	// Settlement permission gate (anti-griefing). Checked before any charge so a refused build
 	// costs the player nothing. The registry is a lazy server-side singleton, so this cannot be
 	// silently skipped by forgetting to spawn it.
+	//
+	// Ownership is keyed on the stable character id, not the display name (KI-026): two players
+	// sharing a name must not be treated as one owner. Reusing ULFPersistenceComponent's
+	// derivation keeps settlement ownership and save identity the same identifier rather than
+	// inventing a second, subtly different one.
 	const FString BuilderName = Builder->GetPlayerState() ? Builder->GetPlayerState()->GetPlayerName() : Builder->GetName();
+	const FString BuilderOwnerId = ULFPersistenceComponent::MakeCharacterId(BuilderName);
 	if (ALFSettlementRegistry* Registry = ALFSettlementRegistry::GetOrCreate(GetWorld()))
 	{
 		FString ExistingSettlement;
-		if (!Registry->CanBuildAt(GetActorLocation(), BuilderName, ExistingSettlement))
+		if (!Registry->CanBuildAt(GetActorLocation(), BuilderOwnerId, ExistingSettlement))
 		{
 			if (GEngine)
 			{
@@ -110,7 +117,7 @@ bool ALFStructure::TryCompleteConstruction(ALivingFrontierCharacter* Builder)
 	// players are refused (that is what makes the check above meaningful).
 	if (ALFSettlementRegistry* Registry = ALFSettlementRegistry::GetOrCreate(GetWorld()))
 	{
-		Registry->RegisterStructure(this, BuilderName);
+		Registry->RegisterStructure(this, BuilderOwnerId, BuilderName);
 	}
 
 	Builder->AwardXp(XpPerBuild);

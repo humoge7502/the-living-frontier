@@ -23,6 +23,12 @@ var TRADE_COLLECTION = 'lf_trade';
 /** How long an open offer holds the offerer's escrowed credits before it can be refunded. */
 var TRADE_TTL_SECONDS = 300;
 var MAX_INVENTORY_ENTRIES = 64;
+/**
+ * Cap on remembered discovery-site ids. The whole document is rewritten on every save, so this
+ * is a payload-size guard as much as a gameplay one: 128 ids of <=40 chars stays well inside a
+ * single storage record.
+ */
+var MAX_DISCOVERIES = 128;
 var MAX_STACK = 1000000;
 var MAX_COORD = 200000.0; // world guard rail (cm)
 var MAX_LEVEL = 200;
@@ -130,6 +136,32 @@ function validatePayload(raw) {
         inventory.push({ id: entry.id, count: entry.count });
     }
 
+    // Discovery journal. Same treatment as inventory: a list of ids the client claims to have
+    // surveyed. It is a record of *player progress*, not an authority the client can spend, so
+    // validating shape and cardinality is sufficient - there is nothing here to smuggle value
+    // through. Duplicates are refused for the same reason as inventory: they would make the
+    // journal grow without bound and let a client inflate its own save size.
+    var discoveries = raw.discoveries === undefined ? [] : raw.discoveries;
+    if (Object.prototype.toString.call(discoveries) !== '[object Array]') {
+        return fail('invalid_discoveries', 'discoveries must be an array');
+    }
+    if (discoveries.length > MAX_DISCOVERIES) {
+        return fail('discoveries_too_large', 'discoveries exceeds ' + MAX_DISCOVERIES + ' entries');
+    }
+    var cleanDiscoveries = [];
+    var seenDiscovery = {};
+    for (var d = 0; d < discoveries.length; d++) {
+        var siteId = discoveries[d];
+        if (!isSafeId(siteId)) {
+            return fail('invalid_discovery_id', 'discoveries entry ' + d + ' is not a valid site id');
+        }
+        if (seenDiscovery[siteId]) {
+            return fail('duplicate_discovery_id', 'discoveries contains duplicate site id ' + siteId);
+        }
+        seenDiscovery[siteId] = true;
+        cleanDiscoveries.push(siteId);
+    }
+
     return {
         ok: true,
         value: {
@@ -142,7 +174,8 @@ function validatePayload(raw) {
             credits: credits,
             hasScanner: raw.hasScanner,
             position: { x: raw.position.x, y: raw.position.y, z: raw.position.z },
-            inventory: inventory
+            inventory: inventory,
+            discoveries: cleanDiscoveries
         }
     };
 }
@@ -215,6 +248,7 @@ var saveCharacter = function (ctx, logger, nk, payload) {
         hasScanner: doc.hasScanner,
         position: doc.position,
         inventory: doc.inventory,
+        discoveries: doc.discoveries,
         updatedAt: Math.floor(Date.now() / 1000)
     };
 
@@ -268,7 +302,7 @@ var health = function (ctx, logger, nk, payload) {
     return JSON.stringify({
         ok: true,
         module: 'livingfrontier-persistence',
-        version: 3,
+        version: 4,
         collection: COLLECTION,
         ledger: LEDGER_COLLECTION,
         trades: TRADE_COLLECTION

@@ -9,6 +9,7 @@
 #include "GameFramework/SpringArmComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "LFAutoTestReporter.h"
+#include "LFDiscoverySite.h"
 #include "LFGameplay.h"
 #include "LFPersistenceComponent.h"
 #include "LFResourceNode.h"
@@ -24,7 +25,7 @@ ALivingFrontierCharacter::ALivingFrontierCharacter()
 	PrimaryActorTick.bCanEverTick = true;
 
 	// Phase 2: replicated pawn with server-authoritative inventory/scanner (listen and dedicated).
-	// Direct flag assignment — SetReplicates() on the CDO warns at cook (KI-010).
+	// Direct flag assignment â€” SetReplicates() on the CDO warns at cook (KI-010).
 	bReplicates = true;
 	SetReplicateMovement(true);
 
@@ -91,6 +92,7 @@ void ALivingFrontierCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProper
 	DOREPLIFETIME(ALivingFrontierCharacter, Level);
 	DOREPLIFETIME(ALivingFrontierCharacter, Xp);
 	DOREPLIFETIME(ALivingFrontierCharacter, Health);
+	DOREPLIFETIME(ALivingFrontierCharacter, Discoveries);
 }
 
 void ALivingFrontierCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
@@ -108,6 +110,7 @@ void ALivingFrontierCharacter::SetupPlayerInputComponent(UInputComponent* Player
 	PlayerInputComponent->BindAction(TEXT("Sprint"), IE_Released, this, &ALivingFrontierCharacter::EndSprint);
 	PlayerInputComponent->BindAction(TEXT("Interact"), IE_Pressed, this, &ALivingFrontierCharacter::Interact);
 	PlayerInputComponent->BindAction(TEXT("Build"), IE_Pressed, this, &ALivingFrontierCharacter::BuildStructure);
+	PlayerInputComponent->BindAction(TEXT("Scan"), IE_Pressed, this, &ALivingFrontierCharacter::Scan);
 }
 
 void ALivingFrontierCharacter::MoveForward(float Value)
@@ -235,6 +238,7 @@ bool ALivingFrontierCharacter::TryInteractWith(AActor* Target)
 		return false;
 	}
 
+
 	// Server-side range re-validation: a client can neither choose the actor nor its own distance.
 	const float MaxRange = InteractRangeCm + 150.f; // slack for interp/latency between poses
 	if (FVector::Dist(Target->GetActorLocation(), GetActorLocation()) > MaxRange)
@@ -263,6 +267,192 @@ bool ALivingFrontierCharacter::TryInteractWith(AActor* Target)
 	return false;
 }
 
+void ALivingFrontierCharacter::Scan()
+{
+	if (!IsLocallyControlled())
+	{
+		return;
+	}
+
+	if (!bHasScanner)
+	{
+		if (GEngine && IsLocallyControlled())
+		{
+			GEngine->AddOnScreenDebugMessage(-1, 3.f, FColor::Orange,
+				TEXT("No survey instrument. Craft the Survey Scanner at the workbench (3x Ferrite)."));
+		}
+		return;
+	}
+
+	if (HasAuthority())
+	{
+		TryScanTarget(TraceScannableTarget());
+		return;
+	}
+
+	// Client: request the scan. The server re-traces and re-validates range, so a modified
+	// client cannot name a site it is nowhere near.
+	ServerScan();
+}
+
+bool ALivingFrontierCharacter::ServerScan_Validate()
+{
+	return true;
+}
+
+void ALivingFrontierCharacter::ServerScan_Implementation()
+{
+	AActor* Target = TraceScannableTarget();
+	UE_LOG(LogLFGameplay, Log, TEXT("LF ServerScan: pawn '%s' resolved target '%s' (%s)"),
+		*GetName(),
+		Target ? *Target->GetName() : TEXT("none"),
+		Target ? *Target->GetClass()->GetName() : TEXT("-"));
+	TryScanTarget(Target);
+}
+
+AActor* ALivingFrontierCharacter::TraceScannableTarget() const
+{
+	if (!GetWorld())
+	{
+		return nullptr;
+	}
+
+	// Scanning reaches further than hand interaction: a survey instrument is the whole point, so
+	// it uses the scanner range rather than InteractRangeCm. Direction and origin follow the same
+	// rule as TraceInteractTarget (camera aim for locally controlled pawns, eyes otherwise) so the
+	// server re-trace evaluates the ray the client actually sent.
+	FVector Direction;
+	if (FollowCamera && FollowCamera->IsActive() && IsLocallyControlled())
+	{
+		Direction = FollowCamera->GetComponentRotation().Vector();
+	}
+	else
+	{
+		FVector UnusedLocation;
+		FRotator ViewRotation;
+		GetActorEyesViewPoint(UnusedLocation, ViewRotation);
+		Direction = ViewRotation.Vector();
+	}
+
+	FVector Start;
+	FRotator EyeRotation;
+	GetActorEyesViewPoint(Start, EyeRotation);
+
+	const FVector End = Start + Direction * ScanRangeCm;
+
+	FHitResult Hit;
+	const FCollisionQueryParams Params(FName(TEXT("ScanTrace")), false, this);
+	if (GetWorld()->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility, Params))
+	{
+		// Only a discovery site is scannable. Returning the raw hit keeps the caller honest: a
+		// boulder in the way yields the boulder, and TryScanTarget rejects it, rather than
+		// silently scanning whatever is behind cover.
+		return Hit.GetActor();
+	}
+	return nullptr;
+}
+
+bool ALivingFrontierCharacter::TryScanTarget(AActor* Target)
+{
+	if (!HasAuthority() || !Target || !bHasScanner)
+	{
+		return false;
+	}
+
+	ALFDiscoverySite* Site = Cast<ALFDiscoverySite>(Target);
+	if (!Site)
+	{
+		return false;
+	}
+
+	// Same defensive slack as harvesting: the server's copy of the pose can lag the client's by
+	// an interpolation step, so the authoritative check is a little more generous than the cast.
+	if (FVector::Dist(Site->GetActorLocation(), GetActorLocation()) > ScanRangeCm + 200.f)
+	{
+		return false;
+	}
+
+	return Site->Discover(this);
+}
+
+bool ALivingFrontierCharacter::RecordDiscovery(FName SiteId)
+{
+	if (!HasAuthority() || SiteId.IsNone())
+	{
+		return false;
+	}
+
+	const FString Id = SiteId.ToString();
+	if (Discoveries.Contains(Id))
+	{
+		return false;
+	}
+	if (Discoveries.Num() >= MaxDiscoveries)
+	{
+		// Refuse rather than grow past the backend's ceiling: a journal that cannot be saved
+		// would silently discard every other discovery the player earns afterwards.
+		UE_LOG(LogLFGameplay, Warning,
+			TEXT("Discovery journal full (%d); '%s' not recorded."), MaxDiscoveries, *Id);
+		return false;
+	}
+
+	Discoveries.Add(Id);
+	OnRep_Discoveries();
+	if (PersistenceComponent)
+	{
+		PersistenceComponent->MarkDirty();
+	}
+	return true;
+}
+
+bool ALivingFrontierCharacter::HasDiscovered(FName SiteId) const
+{
+	return Discoveries.Contains(SiteId.ToString());
+}
+
+void ALivingFrontierCharacter::RestoreDiscoveries(const TArray<FString>& InDiscoveries)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	Discoveries.Reset();
+	for (const FString& SiteId : InDiscoveries)
+	{
+		// Same guard as RecordDiscovery: a stored document is not trusted to be well formed just
+		// because it came back from the backend. Skip anything that could never be a site id
+		// rather than letting one bad row break the journal's invariants.
+		if (SiteId.IsEmpty() || SiteId.Len() > 40 || Discoveries.Num() >= MaxDiscoveries)
+		{
+			continue;
+		}
+		bool bSafe = true;
+		for (const TCHAR Ch : SiteId)
+		{
+			if (!FChar::IsAlnum(Ch) && Ch != TEXT('_') && Ch != TEXT('-'))
+			{
+				bSafe = false;
+				break;
+			}
+		}
+		if (bSafe && !Discoveries.Contains(SiteId))
+		{
+			Discoveries.Add(SiteId);
+		}
+	}
+
+	OnRep_Discoveries();
+	UE_LOG(LogLFGameplay, Log, TEXT("LF restored %d discovery site(s) for %s"),
+		Discoveries.Num(), *GetName());
+}
+
+void ALivingFrontierCharacter::OnRep_Discoveries()
+{
+	// The HUD polls GetDiscoveryCount(); this exists so client-side presentation (journal toast,
+	// discovery chime) has a hook that only ever fires on a real server-driven change.
+}
+
 void ALivingFrontierCharacter::BuildStructure()
 {
 	if (!IsLocallyControlled())
@@ -277,7 +467,7 @@ void ALivingFrontierCharacter::BuildStructure()
 	}
 
 	// Client: ask the server. The request carries no coordinates, so a modified client cannot
-	// choose where its building lands — the server re-derives the site from the pawn's transform.
+	// choose where its building lands â€” the server re-derives the site from the pawn's transform.
 	ServerBuild();
 }
 
@@ -285,7 +475,7 @@ bool ALivingFrontierCharacter::ServerBuild_Validate()
 {
 	// Nothing to validate in the payload: the RPC has no arguments, and the server re-runs the
 	// affordability and range checks itself in TryBuildAt. Returning true here is not "trust the
-	// client" — it is that the client sent no data capable of influencing the outcome.
+	// client" â€” it is that the client sent no data capable of influencing the outcome.
 	return true;
 }
 

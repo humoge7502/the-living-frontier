@@ -62,6 +62,14 @@ public:
 	/** Server-only: increments ServerHarvests when an authoritative harvest succeeds. */
 	void RecordServerHarvest();
 
+	/** Count of discovery-journal checks the server ran and passed. */
+	UPROPERTY(Replicated)
+	int32 DiscoveryChecksPassed = 0;
+
+	/** Count of discovery-journal checks the server ran and failed. */
+	UPROPERTY(Replicated)
+	int32 DiscoveryChecksFailed = 0;
+
 private:
 	/**
 	 * Server-only. Drives one real harvest attempt through the production interaction gate on a
@@ -69,6 +77,14 @@ private:
 	 * a parallel test-only path. Rejects the out-of-range attempt and accepts the in-range one.
 	 */
 	void RunAuthoritySelfCheck();
+
+	/**
+	 * Server-only. Exercises the survey loop through the shipped TryScanTarget -> Discover path,
+	 * so the evidence is of the production code rather than a test-only shortcut. Proves an
+	 * out-of-range scan is refused, an in-range scan records a discovery, and a repeat scan of
+	 * the same site pays nothing (the anti-farm guard).
+	 */
+	void RunDiscoverySelfCheck();
 
 	/** Server-only. Waits for a remote client pawn, aims it at a node, then arms the RPC probe. */
 	void ArmRpcProbe();
@@ -96,5 +112,6 @@ private:
 	float RpcProbeFireTimer = 0.f;
 	int32 RpcProbeShots = 0;
 	FTimerHandle SelfCheckTimer;
+	FTimerHandle DiscoveryCheckTimer;
 	FTimerHandle RpcProbeTimer;
 };

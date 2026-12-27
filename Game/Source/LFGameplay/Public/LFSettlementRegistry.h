@@ -19,7 +19,19 @@ struct FLFSettlement
 	UPROPERTY()
 	FVector Anchor = FVector::ZeroVector;
 
-	/** Character name of the founder. Only this player may build inside the territory. */
+	/**
+	 * Stable owner key of the founder — the same derivation persistence uses
+	 * (ULFPersistenceComponent::MakeCharacterId), NOT the display name.
+	 *
+	 * KI-026: this used to be the player's display name, so two players sharing a name were
+	 * treated as one owner and a rename orphaned the settlement. Keeping the display name
+	 * separate means a rename can no longer hand territory to a stranger, and there is now a
+	 * single place to swap in a real Nakama user id when one is plumbed through.
+	 */
+	UPROPERTY()
+	FString OwnerId;
+
+	/** Founder's display name. Presentation only — never used for a permission decision. */
 	UPROPERTY()
 	FString FounderName;
 
@@ -61,14 +73,14 @@ public:
 	 * Out-params receive the settlement the site would join or found, for logging.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "LF|Settlement")
-	bool CanBuildAt(const FVector& Site, const FString& BuilderName, FString& OutSettlementId) const;
+	bool CanBuildAt(const FVector& Site, const FString& BuilderOwnerId, FString& OutSettlementId) const;
 
 	/**
 	 * Server-only. Records a completed structure: joins the nearest settlement in range, or
 	 * founds a new one when there is none.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "LF|Settlement")
-	void RegisterStructure(ALFStructure* Structure, const FString& BuilderName);
+	void RegisterStructure(ALFStructure* Structure, const FString& BuilderOwnerId, const FString& BuilderDisplayName);
 
 	UFUNCTION(BlueprintCallable, Category = "LF|Settlement")
 	int32 GetSettlementCount() const { return Settlements.Num(); }
@@ -76,6 +88,10 @@ public:
 	/** Founder of the settlement containing Site, or empty when the site is unclaimed. */
 	UFUNCTION(BlueprintCallable, Category = "LF|Settlement")
 	FString GetFounderAt(const FVector& Site) const;
+
+	/** Owner id of the settlement containing Site, or empty when the site is unclaimed. */
+	UFUNCTION(BlueprintCallable, Category = "LF|Settlement")
+	FString GetOwnerIdAt(const FVector& Site) const;
 
 	/**
 	 * Returns the world's registry, spawning one on demand on the server.

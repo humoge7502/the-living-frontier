@@ -14,6 +14,8 @@
 //   7. a stale sequence is rejected (rollback guard)
 //   8. hostile payloads are rejected before storage
 //   9. stored state is untouched after the hostile attempts
+//  10. the discovery journal round-trips (surveyed sites survive a save/load)
+//  11. hostile discovery payloads are rejected before storage
 //
 // Usage: node Tests/Integration/nakama_persistence_smoke.mjs [base_url] [server_key]
 // Exit 0 = all checks passed.
@@ -162,6 +164,14 @@ async function main() {
     JSON.stringify(got).slice(0, 200),
   );
 
+  // A document written without a `discoveries` field must still load as an array, so an older
+  // save (written before the field existed) does not make the client's journal parser fail.
+  check(
+    'absent discovery field loads as an empty journal',
+    Array.isArray(got.discoveries) && got.discoveries.length === 0,
+    JSON.stringify(got.discoveries),
+  );
+
   const replay = await client.call('lf_save_character', doc);
   check(
     'replayed idempotency key is not re-applied',
@@ -172,6 +182,27 @@ async function main() {
   const forward = { ...doc, idempotencyKey: 'key-' + hex(12), seq: 2, hasScanner: true, inventory: [{ id: 'FerriteShard', count: 0 }] };
   const applied = await client.call('lf_save_character', forward);
   check('newer sequence applies', applied?.ok === true && applied?.applied === true, JSON.stringify(applied));
+
+  // Discovery journal round-trip: this is the persistence half of the survey/discovery loop.
+  const surveyed = ['Site_Basin_Anomaly', 'Site_Ruin_Spire', 'Site_Crystal_Field'];
+  const withDiscoveries = {
+    // Build from `forward` (seq 2), not `doc` (seq 1): `doc` still has hasScanner=false, and
+    // writing it here would silently revert the scanner flag the previous step established.
+    ...forward,
+    idempotencyKey: 'key-' + hex(12),
+    seq: 3,
+    discoveries: surveyed,
+  };
+  const journalSaved = await client.call('lf_save_character', withDiscoveries);
+  check('discovery journal saves', journalSaved?.ok === true && journalSaved?.applied === true, JSON.stringify(journalSaved));
+
+  const journalLoaded = await client.call('lf_load_character', { characterId: charId });
+  const gotJournal = journalLoaded?.character?.discoveries;
+  check(
+    'discovery journal round-trips in order',
+    Array.isArray(gotJournal) && gotJournal.length === 3 && gotJournal.join(',') === surveyed.join(','),
+    JSON.stringify(gotJournal),
+  );
 
   const stale = { ...doc, idempotencyKey: 'key-' + hex(12), seq: 1 };
   const rejected = await client.call('lf_save_character', stale);
@@ -188,6 +219,15 @@ async function main() {
     'path traversal character id': { ...doc, characterId: '../../etc/passwd', idempotencyKey: 'k' + hex(8), seq: 99 },
     'oversized level': { ...doc, idempotencyKey: 'k' + hex(8), seq: 99, level: 99999 },
     'malformed inventory type': { ...doc, idempotencyKey: 'k' + hex(8), seq: 99, inventory: 'not-an-array' },
+    'malformed discoveries type': { ...doc, idempotencyKey: 'k' + hex(8), seq: 99, discoveries: 'not-an-array' },
+    'duplicate discovery id': { ...doc, idempotencyKey: 'k' + hex(8), seq: 99, discoveries: ['Site_A', 'Site_A'] },
+    'discovery id with path characters': { ...doc, idempotencyKey: 'k' + hex(8), seq: 99, discoveries: ['../../etc'] },
+    'oversized discovery journal': {
+      ...doc,
+      idempotencyKey: 'k' + hex(8),
+      seq: 99,
+      discoveries: Array.from({ length: 129 }, (_, i) => `Site_${i}`),
+    },
   };
   for (const [label, payload] of Object.entries(hostile)) {
     const res = await client.call('lf_save_character', payload);
@@ -198,8 +238,8 @@ async function main() {
   const finalDoc = after?.character || {};
   check(
     'stored state unchanged after hostile attempts',
-    finalDoc.seq === 2 && finalDoc.hasScanner === true,
-    `seq=${finalDoc.seq} hasScanner=${finalDoc.hasScanner}`,
+    finalDoc.seq === 3 && finalDoc.hasScanner === true && finalDoc.discoveries?.length === 3,
+    `seq=${finalDoc.seq} hasScanner=${finalDoc.hasScanner} discoveries=${finalDoc.discoveries?.length}`,
   );
 
   client.close();

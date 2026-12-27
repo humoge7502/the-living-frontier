@@ -1,0 +1,140 @@
+#include "LFDiscoverySite.h"
+
+#include "Components/PointLightComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "LivingFrontierCharacter.h"
+#include "Materials/MaterialInterface.h"
+#include "Net/UnrealNetwork.h"
+#include "UObject/ConstructorHelpers.h"
+
+ALFDiscoverySite::ALFDiscoverySite()
+{
+	PrimaryActorTick.bCanEverTick = false;
+
+	// Discovery state is decided on the server and must be visible to every client.
+	// Direct flag assignment rather than SetReplicates(): the setter runs on the CDO before the
+	// actor is initialised and emits LogActor warnings at cook (KI-010).
+	bReplicates = true;
+	SetReplicateMovement(false);
+
+	MarkerMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("MarkerMesh"));
+	RootComponent = MarkerMesh;
+
+	// Authored crystal formation used as a survey marker. Falls back to an engine shape so a
+	// missing asset degrades to something visible rather than an invisible interactable.
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Marker(TEXT("/Game/Art/Meshes/SM_FerriteCluster"));
+	if (Marker.Succeeded())
+	{
+		MarkerMesh->SetStaticMesh(Marker.Object);
+	}
+	else
+	{
+		static ConstructorHelpers::FObjectFinder<UStaticMesh> Fallback(TEXT("/Engine/BasicShapes/Cylinder"));
+		if (Fallback.Succeeded())
+		{
+			MarkerMesh->SetStaticMesh(Fallback.Object);
+		}
+	}
+
+	// Two states so a surveyed site reads differently at a glance: idle (amber) and discovered
+	// (cyan). The materials are the same authored crystal family the basin already ships.
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Idle(TEXT("/Game/Materials/M_Crystal"));
+	if (Idle.Succeeded())
+	{
+		IdleMaterial = Idle.Object;
+	}
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Found(TEXT("/Game/Materials/M_Grazer"));
+	if (Found.Succeeded())
+	{
+		DiscoveredMaterial = Found.Object;
+	}
+	if (IdleMaterial)
+	{
+		MarkerMesh->SetMaterial(0, IdleMaterial);
+	}
+
+	// Visibility-blocking collision is required: TraceInteractTarget uses ECC_Visibility, so
+	// without it the scanner's trace would pass straight through the marker and never resolve
+	// the site (the same defect class as KI-017 / the rock-occlusion bug in KI-008).
+	MarkerMesh->SetCollisionObjectType(ECC_WorldDynamic);
+	MarkerMesh->SetCollisionResponseToAllChannels(ECR_Ignore);
+	MarkerMesh->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+	MarkerMesh->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
+	MarkerMesh->SetRelativeScale3D(FVector(1.2f, 1.2f, 2.2f));
+
+	Beacon = CreateDefaultSubobject<UPointLightComponent>(TEXT("Beacon"));
+	Beacon->SetupAttachment(RootComponent);
+	Beacon->SetRelativeLocation(FVector(0.f, 0.f, 180.f));
+	Beacon->SetIntensity(3000.f);
+	Beacon->SetAttenuationRadius(1400.f);
+	Beacon->SetLightColor(FLinearColor(1.f, 0.55f, 0.15f)); // amber: unscanned
+	Beacon->SetCastShadows(false); // a marker light must not pay for shadow casting
+}
+
+void ALFDiscoverySite::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+
+	DOREPLIFETIME(ALFDiscoverySite, bDiscovered);
+}
+
+void ALFDiscoverySite::BeginPlay()
+{
+	Super::BeginPlay();
+	ApplyDiscoveredState();
+}
+
+bool ALFDiscoverySite::Discover(ALivingFrontierCharacter* Discoverer)
+{
+	// Server-authoritative: a client calling this has no authority over site state or over the
+	// collector's journal, so it is a no-op there.
+	if (!HasAuthority() || !Discoverer || bDiscovered)
+	{
+		return false;
+	}
+
+	// Per-player journal first. If the player has already recorded this site (for example after
+	// a reconnect, or by finding it in a later session) they get no second reward.
+	if (!Discoverer->RecordDiscovery(SiteId))
+	{
+		return false;
+	}
+
+	bDiscovered = true;
+	ApplyDiscoveredState();
+
+	Discoverer->AddCredits(CreditReward);
+	Discoverer->AwardXp(XpReward);
+
+	UE_LOG(LogTemp, Log, TEXT("LF discovery: %s surveyed '%s' by %s (xp %d, credits %d)"),
+		*SiteId.ToString(), *DisplayName.ToString(), *Discoverer->GetName(), XpReward, CreditReward);
+	return true;
+}
+
+void ALFDiscoverySite::OnRep_Discovered()
+{
+	ApplyDiscoveredState();
+}
+
+void ALFDiscoverySite::ApplyDiscoveredState()
+{
+	if (bDiscovered)
+	{
+		if (DiscoveredMaterial)
+		{
+			MarkerMesh->SetMaterial(0, DiscoveredMaterial);
+		}
+		Beacon->SetLightColor(FLinearColor(0.25f, 0.9f, 1.f)); // cyan: charted
+		Beacon->SetIntensity(1400.f);
+	}
+	else
+	{
+		if (IdleMaterial)
+		{
+			MarkerMesh->SetMaterial(0, IdleMaterial);
+		}
+		Beacon->SetLightColor(FLinearColor(1.f, 0.55f, 0.15f));
+		Beacon->SetIntensity(3000.f);
+	}
+}

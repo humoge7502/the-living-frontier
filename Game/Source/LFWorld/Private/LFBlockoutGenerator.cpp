@@ -1,7 +1,8 @@
-#include "LFBlockoutGenerator.h"
+﻿#include "LFBlockoutGenerator.h"
 
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
+#include "LFDiscoverySite.h"
 #include "LFResourceNode.h"
 #include "LFWorkbench.h"
 #include "LFGrazer.h"
@@ -115,6 +116,53 @@ void ALFBlockoutGenerator::BeginPlay()
 		if (ALFWorkbench* Bench = World->SpawnActor<ALFWorkbench>(ALFWorkbench::StaticClass(), BenchT, Params))
 		{
 			SetSpawnedLabel(Bench, TEXT("LF_Workbench"));
+		}
+	}
+
+
+	// Discovery sites: the scan verb's targets. Placed at authored bearings and radii so the
+	// basin always has chartable points of interest in a deterministic order (seed 1337), which
+	// keeps a saved journal meaningful across restarts and across machines.
+	struct FLFSiteSeed
+	{
+		const TCHAR* Id;
+		const TCHAR* Name;
+		const TCHAR* Lore;
+		float BearingDeg;
+		float RadiusCm;
+	};
+	static const FLFSiteSeed SiteSeeds[] =
+	{
+		{ TEXT("Site_Basin_Anomaly"), TEXT("Basin Anomaly"),
+		  TEXT("A lens of warped air hangs a metre above the regolith. Instruments disagree about which way is down."),
+		  35.f, 3200.f },
+		{ TEXT("Site_Crystal_Field"), TEXT("Resonant Crystal Field"),
+		  TEXT("Ferrite shards here grew in spirals. Struck together they ring a note no survey drone can record."),
+		  140.f, 6800.f },
+		{ TEXT("Site_Ruin_Spire"), TEXT("Sunken Spire"),
+		  TEXT("A ribbed column, half-buried. Whatever built it used a seam pattern repeated nowhere else on this world."),
+		  250.f, 11500.f },
+		{ TEXT("Site_Debris_Lander"), TEXT("First-Lander Wreck"),
+		  TEXT("Not our lander. The hull plating is stamped with a survey sigil that predates the colony charter."),
+		  305.f, 15200.f },
+	};
+
+	for (const FLFSiteSeed& Seed : SiteSeeds)
+	{
+		const float Rad = FMath::DegreesToRadians(Seed.BearingDeg);
+		const FVector Pos(FMath::Cos(Rad) * Seed.RadiusCm, FMath::Sin(Rad) * Seed.RadiusCm, 110.f);
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		ALFDiscoverySite* Site = World->SpawnActor<ALFDiscoverySite>(ALFDiscoverySite::StaticClass(),
+			FTransform(FRotator(0.f, Seed.BearingDeg, 0.f), Pos, FVector::OneVector), Params);
+		if (Site)
+		{
+			// Assigned after spawn: SiteId is what the persisted journal stores, so it must be
+			// the stable authored id and never a generated actor name.
+			Site->SiteId = FName(Seed.Id);
+			Site->DisplayName = FText::FromString(Seed.Name);
+			Site->Lore = FText::FromString(Seed.Lore);
+			SetSpawnedLabel(Site, FString::Printf(TEXT("LF_Site_%s"), Seed.Id));
 		}
 	}
 

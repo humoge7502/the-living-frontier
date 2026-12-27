@@ -177,6 +177,10 @@ protected:
 	UFUNCTION(Server, Reliable, WithValidation)
 	void ServerInteract();
 
+	/** Client -> server scan request. Same rule: the server re-traces, the client names nothing. */
+	UFUNCTION(Server, Reliable, WithValidation)
+	void ServerScan();
+
 	/** Client -> server build request. Carries no target: the server derives the site itself. */
 	UFUNCTION(Server, Reliable, WithValidation)
 	void ServerBuild();
@@ -223,6 +227,9 @@ protected:
 	/** Journal contents for the HUD archive line, newest last. */
 	UFUNCTION(BlueprintCallable, Category = "LF|Discovery")
 	const TArray<FString>& GetDiscoveries() const { return Discoveries; }
+
+	/** Server-only. Replaces the journal with what the backend returned for this character. */
+	void RestoreDiscoveries(const TArray<FString>& InDiscoveries);
 
 	/**
 	 * The scan verb, bound to the Scan input action.
@@ -293,6 +300,16 @@ private:
 	UPROPERTY(ReplicatedUsing = OnRep_Health)
 	int32 Health = 100;
 
+	/**
+	 * Discovery journal, server-owned. FString rather than FName because this is the exact wire
+	 * shape the backend stores and validates; converting on every save would be wasted work.
+	 */
+	UPROPERTY(ReplicatedUsing = OnRep_Discoveries)
+	TArray<FString> Discoveries;
+
+	/** Mirrors MAX_DISCOVERIES in Backend/nakama/index.js. */
+	static constexpr int32 MaxDiscoveries = 128;
+
 	static constexpr int32 MaxHealth = 100;
 
 	/** Server-only. Resets health and returns the pawn to the basin spawn after a death. */
@@ -308,6 +325,16 @@ private:
 	static constexpr float SprintSpeed = 950.f;
 	static constexpr float BaseInteractRangeCm = 350.f;
 	static constexpr float ScannerInteractRangeCm = 650.f;
+
+	/**
+	 * Reach of the survey scan, in cm.
+	 *
+	 * Deliberately longer than any hand-interaction range: the scanner's purpose is to chart a
+	 * site from a distance, so scanning an anomaly you are standing on would defeat the point.
+	 * Independent of InteractRangeCm so crafting the scanner still changes hand reach without
+	 * coupling the two verbs together.
+	 */
+	static constexpr float ScanRangeCm = 1600.f;
 
 	/**
 	 * Recovery for a pawn that leaves the world (KI-024).

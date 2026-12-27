@@ -264,6 +264,10 @@ void ULFPersistenceComponent::ApplyDocumentToOwner(const FLFNakamaCharacterDoc& 
 	Character->RestoreCredits(Doc.Credits);
 	Character->RestoreProgression(Doc.Level, Doc.Xp);
 
+	// Discovery journal is restored last: RestorePersistedState resets inventory/scanner but
+	// deliberately does not touch the journal, so the two restore paths stay independent.
+	Character->RestoreDiscoveries(Doc.Discoveries);
+
 	if (!Doc.Position.IsNearlyZero())
 	{
 		Character->SetActorLocation(Doc.Position, false, nullptr, ETeleportType::TeleportPhysics);
@@ -298,6 +302,10 @@ void ULFPersistenceComponent::BuildDocument(FLFNakamaCharacterDoc& OutDoc) const
 	{
 		OutDoc.Inventory.Add(Stack);
 	}
+
+	// The journal is part of the same document as the inventory: one save, one sequence, so a
+	// discovery can never be applied without the progress that earned it.
+	OutDoc.Discoveries = Character->GetDiscoveries();
 }
 
 void ULFPersistenceComponent::MarkDirty()

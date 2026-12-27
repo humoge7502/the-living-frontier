@@ -41,6 +41,10 @@ private:
 	UPROPERTY()
 	TObjectPtr<UTextBlock> PromptText;
 
+	/** Survey journal progress ("Sites charted: 2 / 4"). */
+	UPROPERTY()
+	TObjectPtr<UTextBlock> JournalText;
+
 	/** Replicated server counters; only visible when the run uses -lfautotest. */
 	UPROPERTY()
 	TObjectPtr<UTextBlock> NetTestText;

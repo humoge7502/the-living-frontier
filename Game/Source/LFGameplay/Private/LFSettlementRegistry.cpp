@@ -40,7 +40,13 @@ FString ALFSettlementRegistry::GetFounderAt(const FVector& Site) const
 	return Index == INDEX_NONE ? FString() : Settlements[Index].FounderName;
 }
 
-bool ALFSettlementRegistry::CanBuildAt(const FVector& Site, const FString& BuilderName, FString& OutSettlementId) const
+FString ALFSettlementRegistry::GetOwnerIdAt(const FVector& Site) const
+{
+	const int32 Index = FindSettlementAt(Site);
+	return Index == INDEX_NONE ? FString() : Settlements[Index].OwnerId;
+}
+
+bool ALFSettlementRegistry::CanBuildAt(const FVector& Site, const FString& BuilderOwnerId, FString& OutSettlementId) const
 {
 	OutSettlementId.Reset();
 
@@ -57,13 +63,29 @@ bool ALFSettlementRegistry::CanBuildAt(const FVector& Site, const FString& Build
 	// Inside an existing settlement only the founder may extend it. This is the anti-griefing
 	// rule: before the registry existed, anybody could build inside another player's base.
 	// A shared-permission model (orgs, invited members) is deliberately not faked here.
-	return Existing.FounderName.Equals(BuilderName, ESearchCase::CaseSensitive);
+	//
+	// Compared on the stable owner id, not the display name (KI-026). An empty id can never
+	// match, so a pawn whose identity has not resolved yet is refused rather than being
+	// mistaken for the owner.
+	if (BuilderOwnerId.IsEmpty())
+	{
+		return false;
+	}
+	return Existing.OwnerId.Equals(BuilderOwnerId, ESearchCase::CaseSensitive);
 }
 
-void ALFSettlementRegistry::RegisterStructure(ALFStructure* Structure, const FString& BuilderName)
+void ALFSettlementRegistry::RegisterStructure(ALFStructure* Structure, const FString& BuilderOwnerId, const FString& BuilderDisplayName)
 {
 	if (!HasAuthority() || !Structure)
 	{
+		return;
+	}
+
+	// A settlement with no owner id would be unclaimable and could never be extended, so refuse
+	// to create one rather than writing a record nobody can own.
+	if (BuilderOwnerId.IsEmpty())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("LF Settlement: refusing to register a structure for an empty owner id."));
 		return;
 	}
 
@@ -83,12 +105,13 @@ void ALFSettlementRegistry::RegisterStructure(ALFStructure* Structure, const FSt
 	NewSettlement.SettlementId = FString::Printf(TEXT("settlement_%d_%d"),
 		FMath::RoundToInt(Site.X / 100.f), FMath::RoundToInt(Site.Y / 100.f));
 	NewSettlement.Anchor = Site;
-	NewSettlement.FounderName = BuilderName;
+	NewSettlement.OwnerId = BuilderOwnerId;
+	NewSettlement.FounderName = BuilderDisplayName;
 	NewSettlement.StructureCount = 1;
 	Settlements.Add(NewSettlement);
 
 	UE_LOG(LogTemp, Log, TEXT("LF Settlement: '%s' founded by '%s' at %s."),
-		*NewSettlement.SettlementId, *BuilderName, *Site.ToCompactString());
+		*NewSettlement.SettlementId, *BuilderDisplayName, *Site.ToCompactString());
 }
 
 ALFSettlementRegistry* ALFSettlementRegistry::GetOrCreate(UWorld* World)

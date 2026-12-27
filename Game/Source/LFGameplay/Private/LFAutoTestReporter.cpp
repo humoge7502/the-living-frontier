@@ -6,6 +6,7 @@
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
+#include "LFDiscoverySite.h"
 #include "LFGameplay.h"
 #include "LFResourceNode.h"
 #include "LFSettlementRegistry.h"
@@ -52,6 +53,10 @@ void ALFAutoTestReporter::BeginPlay()
 	// The RPC probe needs a *remote* pawn, so it waits for one instead of running on a timer from
 	// the start; a listen server's own local player would not exercise the wire path.
 	GetWorldTimerManager().SetTimer(RpcProbeTimer, this, &ALFAutoTestReporter::ArmRpcProbe, 10.f, false);
+
+	// Discovery self-check runs a little after the harvest check so the two do not teleport the
+	// pawn simultaneously and invalidate each other's range assumptions.
+	GetWorldTimerManager().SetTimer(DiscoveryCheckTimer, this, &ALFAutoTestReporter::RunDiscoverySelfCheck, 14.f, false);
 }
 
 void ALFAutoTestReporter::Tick(float DeltaSeconds)
@@ -328,27 +333,136 @@ void ALFAutoTestReporter::RunAuthoritySelfCheck()
 			const FVector Claimed = Built ? Built->GetActorLocation()
 				: Pawn->GetActorLocation() + Pawn->GetActorForwardVector() * 100.f;
 			const FString Founder = Registry->GetFounderAt(Claimed);
+			const FString OwnerId = Registry->GetOwnerIdAt(Claimed);
 
 			FString IgnoredId;
-			const bool bFounderAllowed = !Founder.IsEmpty() && Registry->CanBuildAt(Claimed, Founder, IgnoredId);
-			const bool bIntruderAllowed = Registry->CanBuildAt(Claimed, TEXT("IntruderCharacter"), IgnoredId);
+			const bool bFounderAllowed = !OwnerId.IsEmpty() && Registry->CanBuildAt(Claimed, OwnerId, IgnoredId);
+			// A different owner id must be refused. "char_intruder" is deliberately a valid-looking
+			// id rather than an empty string, so this proves the owner comparison and not merely
+			// the empty-id guard.
+			const bool bIntruderAllowed = Registry->CanBuildAt(Claimed, TEXT("char_intruder"), IgnoredId);
+			// KI-026 regression guard: an empty id must never be treated as the owner.
+			const bool bEmptyIdAllowed = Registry->CanBuildAt(Claimed, FString(), IgnoredId);
 
-			if (!Founder.IsEmpty() && bFounderAllowed && !bIntruderAllowed)
+			if (!OwnerId.IsEmpty() && bFounderAllowed && !bIntruderAllowed && !bEmptyIdAllowed)
 			{
 				++AuthorityChecksPassed;
-				UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: authority check 8 pass - settlement '%s' owned by '%s'; founder may build, an intruder is refused."),
-					*IgnoredId, *Founder);
+				UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: authority check 8 pass - settlement '%s' owned by '%s' (%s); founder may build, an intruder and an empty id are refused."),
+					*IgnoredId, *Founder, *OwnerId);
 			}
 			else
 			{
 				++AuthorityChecksFailed;
-				UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: AUTHORITY CHECK 8 FAILED - settlement permission wrong (founder '%s' allowed=%d, intruder allowed=%d, settlements=%d)."),
-					*Founder, bFounderAllowed ? 1 : 0, bIntruderAllowed ? 1 : 0, Registry->GetSettlementCount());
+				UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: AUTHORITY CHECK 8 FAILED - settlement permission wrong (owner '%s' id '%s': founder allowed=%d, intruder allowed=%d, empty-id allowed=%d, settlements=%d)."),
+					*Founder, *OwnerId, bFounderAllowed ? 1 : 0, bIntruderAllowed ? 1 : 0, bEmptyIdAllowed ? 1 : 0, Registry->GetSettlementCount());
 			}
 		}
 	}
 
 	UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: authority self-check complete - %d passed, %d failed."), AuthorityChecksPassed, AuthorityChecksFailed);
+}
+
+void ALFAutoTestReporter::RunDiscoverySelfCheck()
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	// Wait for a real possessed pawn, same rule as the harvest check: a check that never ran must
+	// never be reported as a pass.
+	ALivingFrontierCharacter* Pawn = nullptr;
+	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+	{
+		if (APlayerController* PC = It->Get())
+		{
+			Pawn = Cast<ALivingFrontierCharacter>(PC->GetPawn());
+			if (Pawn)
+			{
+				break;
+			}
+		}
+	}
+
+	if (!Pawn)
+	{
+		GetWorldTimerManager().SetTimer(DiscoveryCheckTimer, this, &ALFAutoTestReporter::RunDiscoverySelfCheck, 2.f, false);
+		return;
+	}
+
+	ALFDiscoverySite* Site = nullptr;
+	for (TActorIterator<ALFDiscoverySite> It(GetWorld()); It; ++It)
+	{
+		Site = *It;
+		break;
+	}
+	if (!Site)
+	{
+		UE_LOG(LogLFGameplay, Warning, TEXT("LFAutoTest SERVER: discovery self-check skipped - no discovery site in world."));
+		return;
+	}
+
+	// The scan verb is gated on the scanner, which is crafted in normal play. Granting it here is
+	// the test setup, not the thing under test: what is being verified is the discovery gate.
+	if (!Pawn->HasScanner())
+	{
+		Pawn->GrantScanner();
+	}
+
+	const int32 JournalBefore = Pawn->GetDiscoveryCount();
+	const int32 CreditsBefore = Pawn->GetCredits();
+
+	// Check A (must fail): out of scan range, the server refuses to record a discovery.
+	Pawn->SetActorLocation(Site->GetActorLocation() + FVector(100000.f, 0.f, 0.f), false, nullptr, ETeleportType::TeleportPhysics);
+	const bool bFarScan = Pawn->TryScanTarget(Site);
+	const bool bFarRecorded = Pawn->HasDiscovered(Site->SiteId);
+	if (bFarScan || bFarRecorded || Pawn->GetDiscoveryCount() != JournalBefore)
+	{
+		++DiscoveryChecksFailed;
+		UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: DISCOVERY CHECK A FAILED - out-of-range scan recorded a discovery (journal %d -> %d)."),
+			JournalBefore, Pawn->GetDiscoveryCount());
+	}
+	else
+	{
+		++DiscoveryChecksPassed;
+		UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: discovery check A pass - out-of-range scan refused."));
+	}
+
+	// Check B (must succeed): in range, the same production gate records the site and pays once.
+	Pawn->SetActorLocation(Site->GetActorLocation() + FVector(0.f, 0.f, 60.f), false, nullptr, ETeleportType::TeleportPhysics);
+	const bool bNearScan = Pawn->TryScanTarget(Site);
+	const int32 JournalAfter = Pawn->GetDiscoveryCount();
+	if (!bNearScan || !Pawn->HasDiscovered(Site->SiteId) || JournalAfter != JournalBefore + 1)
+	{
+		++DiscoveryChecksFailed;
+		UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: DISCOVERY CHECK B FAILED - in-range scan not recorded (site '%s', journal %d -> %d)."),
+			*Site->SiteId.ToString(), JournalBefore, JournalAfter);
+	}
+	else
+	{
+		++DiscoveryChecksPassed;
+		UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: discovery check B pass - in-range scan recorded '%s', journal %d -> %d, credits %d -> %d."),
+			*Site->SiteId.ToString(), JournalBefore, JournalAfter, CreditsBefore, Pawn->GetCredits());
+	}
+
+	// Check C (must fail): re-scanning the same site is a no-op. This is the anti-farm guard: a
+	// player who stands on a site cannot keep collecting XP by pressing F.
+	const int32 CreditsAfterFirst = Pawn->GetCredits();
+	const bool bRepeatScan = Pawn->TryScanTarget(Site);
+	if (bRepeatScan || Pawn->GetDiscoveryCount() != JournalAfter || Pawn->GetCredits() != CreditsAfterFirst)
+	{
+		++DiscoveryChecksFailed;
+		UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: DISCOVERY CHECK C FAILED - repeat scan paid again (journal %d, credits %d -> %d)."),
+			Pawn->GetDiscoveryCount(), CreditsAfterFirst, Pawn->GetCredits());
+	}
+	else
+	{
+		++DiscoveryChecksPassed;
+		UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: discovery check C pass - repeat scan of a charted site paid nothing."));
+	}
+
+	UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: discovery self-check complete - %d passed, %d failed (journal now %d site(s))."),
+		DiscoveryChecksPassed, DiscoveryChecksFailed, Pawn->GetDiscoveryCount());
 }
 
 void ALFAutoTestReporter::ArmRpcProbe()

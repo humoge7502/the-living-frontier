@@ -72,6 +72,15 @@ struct LFNETWORKING_API FLFNakamaCharacterDoc
 
 	UPROPERTY()
 	TArray<FLFNakamaItemStack> Inventory;
+
+	/**
+	 * Discovery journal: the site ids this character has surveyed.
+	 *
+	 * Order is preserved and duplicates are rejected by the backend, so this is written exactly
+	 * as the player earned it. Bounded to 128 entries server-side.
+	 */
+	UPROPERTY()
+	TArray<FString> Discoveries;
 };
 
 /** Outcome of a persistence RPC, including the server-side rejection reason when refused. */

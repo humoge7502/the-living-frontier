@@ -131,6 +131,38 @@ namespace
 			}
 			Seen.Add(Stack.Id);
 		}
+
+		// Mirror the backend's journal limits locally so a journal that would be rejected never
+		// costs a round-trip, and so the failure names the real cause instead of a generic
+		// server rejection. 128 is MAX_DISCOVERIES in Backend/nakama/index.js.
+		if (Doc.Discoveries.Num() > 128)
+		{
+			OutError = TEXT("discovery journal exceeds 128 entries");
+			return false;
+		}
+		TSet<FString> SeenSites;
+		for (const FString& SiteId : Doc.Discoveries)
+		{
+			if (SiteId.IsEmpty() || SiteId.Len() > 40)
+			{
+				OutError = TEXT("discovery site id must be 1-40 characters");
+				return false;
+			}
+			for (const TCHAR Ch : SiteId)
+			{
+				if (!FChar::IsAlnum(Ch) && Ch != TEXT('_') && Ch != TEXT('-'))
+				{
+					OutError = FString::Printf(TEXT("discovery site id '%s' has an illegal character"), *SiteId);
+					return false;
+				}
+			}
+			if (SeenSites.Contains(SiteId))
+			{
+				OutError = FString::Printf(TEXT("duplicate discovery site id %s"), *SiteId);
+				return false;
+			}
+			SeenSites.Add(SiteId);
+		}
 		return true;
 	}
 }
@@ -385,6 +417,15 @@ FString ULFNakamaClient::SerializeCharacterDoc(const FLFNakamaCharacterDoc& Doc)
 		InventoryArray.Add(MakeShared<FJsonValueObject>(Entry));
 	}
 
+	// Discovery journal: plain string array. The backend validates each id and rejects
+	// duplicates, so it is written verbatim rather than de-duplicated here.
+	TArray<TSharedPtr<FJsonValue>> DiscoveryArray;
+	DiscoveryArray.Reserve(Doc.Discoveries.Num());
+	for (const FString& SiteId : Doc.Discoveries)
+	{
+		DiscoveryArray.Add(MakeShared<FJsonValueString>(SiteId));
+	}
+
 	TSharedRef<FJsonObject> Root = MakeShared<FJsonObject>();
 	Root->SetStringField(TEXT("characterId"), Doc.CharacterId);
 	Root->SetStringField(TEXT("idempotencyKey"), Doc.IdempotencyKey);
@@ -396,6 +437,7 @@ FString ULFNakamaClient::SerializeCharacterDoc(const FLFNakamaCharacterDoc& Doc)
 	Root->SetBoolField(TEXT("hasScanner"), Doc.bHasScanner);
 	Root->SetObjectField(TEXT("position"), Position);
 	Root->SetArrayField(TEXT("inventory"), InventoryArray);
+	Root->SetArrayField(TEXT("discoveries"), DiscoveryArray);
 	return WriteJson(Root);
 }
 
@@ -439,6 +481,21 @@ bool ULFNakamaClient::DeserializeCharacterDoc(const FString& Json, FLFNakamaChar
 				(*Entry)->TryGetStringField(TEXT("id"), Stack.Id);
 				(*Entry)->TryGetNumberField(TEXT("count"), Stack.Count);
 				Doc.Inventory.Add(Stack);
+			}
+		}
+	}
+
+	// A document written before the journal existed has no `discoveries` field at all; that is a
+	// normal case (old save) and must deserialize to an empty journal, not fail the load.
+	const TArray<TSharedPtr<FJsonValue>>* Discoveries = nullptr;
+	if (Root->TryGetArrayField(TEXT("discoveries"), Discoveries) && Discoveries)
+	{
+		for (const TSharedPtr<FJsonValue>& Value : *Discoveries)
+		{
+			FString SiteId;
+			if (Value.IsValid() && Value->TryGetString(SiteId) && !SiteId.IsEmpty())
+			{
+				Doc.Discoveries.Add(SiteId);
 			}
 		}
 	}

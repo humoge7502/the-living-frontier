@@ -5,8 +5,10 @@
 #include "Components/CanvasPanelSlot.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
+#include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
 #include "LFAutoTestReporter.h"
+#include "LFDiscoverySite.h"
 #include "LFPersistenceComponent.h"
 #include "LFResourceNode.h"
 #include "LFWorkbench.h"
@@ -51,6 +53,11 @@ void ULFGameHUDWidget::NativeConstruct()
 	CreditsText = MakeLabel(WidgetTree, Stats, TEXT("Credits: 0"));
 	CreditsText->SetColorAndOpacity(FSlateColor(FLinearColor(0.85f, 0.92f, 0.55f)));
 	ScannerText = MakeLabel(WidgetTree, Stats, TEXT("Survey Scanner: not crafted"));
+
+	// Journal progress. Shown even at 0/4 so a new player can see there is something to chart
+	// before they own the scanner - the objective should be visible before the tool exists.
+	JournalText = MakeLabel(WidgetTree, Stats, TEXT("Sites charted: 0"));
+	JournalText->SetColorAndOpacity(FSlateColor(FLinearColor(0.55f, 0.95f, 0.85f)));
 
 	// Shows where the character's state came from, so a player (or QA) can tell at a glance
 	// whether this session is backed by the server or running purely in memory.
@@ -132,6 +139,23 @@ void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 		? TEXT("Survey Scanner: ONLINE (extended interact range)")
 		: TEXT("Survey Scanner: not crafted — Workbench needs 3x Ferrite")));
 
+	if (JournalText)
+	{
+		// Count the sites actually present in the level rather than hard-coding 4, so the
+		// denominator stays correct when the basin gains or loses discovery sites.
+		int32 TotalSites = 0;
+		if (UWorld* World = GetWorld())
+		{
+			for (TActorIterator<ALFDiscoverySite> It(World); It; ++It)
+			{
+				++TotalSites;
+			}
+		}
+		JournalText->SetText(FText::FromString(TotalSites > 0
+			? FString::Printf(TEXT("Sites charted: %d / %d"), Character->GetDiscoveryCount(), TotalSites)
+			: FString::Printf(TEXT("Sites charted: %d"), Character->GetDiscoveryCount())));
+	}
+
 	AActor* Target = Character->TraceInteractTarget();
 	FString Prompt;
 	if (Cast<ALFResourceNode>(Target))
@@ -141,6 +165,19 @@ void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 	else if (Cast<ALFWorkbench>(Target))
 	{
 		Prompt = Character->HasScanner() ? TEXT("Survey Scanner already crafted") : TEXT("[E] Craft Survey Scanner (3x Ferrite)");
+	}
+
+	// Survey prompt takes precedence over the hand-interact prompt: if the player is looking at
+	// something chartable that is the more interesting verb, and the two traces run over
+	// different ranges so both can be true at once.
+	if (Character->HasScanner())
+	{
+		if (ALFDiscoverySite* Site = Cast<ALFDiscoverySite>(Character->TraceScannableTarget()))
+		{
+			Prompt = Character->HasDiscovered(Site->SiteId)
+				? FString::Printf(TEXT("%s — already charted"), *Site->DisplayName.ToString())
+				: FString::Printf(TEXT("[F] Survey: %s"), *Site->DisplayName.ToString());
+		}
 	}
 
 	PromptText->SetVisibility(Prompt.IsEmpty() ? ESlateVisibility::Hidden : ESlateVisibility::HitTestInvisible);
