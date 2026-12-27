@@ -105,6 +105,21 @@ void ALivingFrontierCharacter::BeginPlay()
 {
 	Super::BeginPlay();
 
+	// Report which body mesh this pawn actually ended up with.
+	//
+	// The constructor chooses between the authored explorer mesh and a primitive cube fallback, and
+	// both choices are silent: a cooked build that lost the asset would simply show a cube, which is
+	// indistinguishable from intent in a screenshot. This line makes the difference observable in a
+	// run log, so "the player is the authored mesh" is evidence rather than assumption.
+	if (const UStaticMeshComponent* Body = FindComponentByClass<UStaticMeshComponent>())
+	{
+		const UStaticMesh* BodyMesh = Body->GetStaticMesh();
+		UE_LOG(LogLFGameplay, Display, TEXT("LF BodyMesh: '%s' resolved to '%s' (%d tris)."),
+			*Body->GetName(),
+			BodyMesh ? *BodyMesh->GetName() : TEXT("NONE"),
+			BodyMesh ? BodyMesh->GetNumTriangles(0) : 0);
+	}
+
 	// Local feedback sounds: the original synthesized set imported by
 	// Art/Source/import_audio.py. Loaded by path so a missing asset degrades to
 	// silence rather than a cook-time warning.
