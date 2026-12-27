@@ -44,6 +44,13 @@ private:
 	UPROPERTY()
 	TObjectPtr<class USoundBase> DiscoveryChimeSound;
 
+	/** Harvest tick, played when the replicated Ferrite count rises (works on host and clients). */
+	UPROPERTY()
+	TObjectPtr<class USoundBase> HarvestSound;
+
+	/** Ferrite count on the previous tick; a rise is a successful harvest. -1 until first tick. */
+	int32 FerriteCountSeen = -1;
+
 	UPROPERTY()
 	TObjectPtr<class USoundBase> AmbienceSound;
 

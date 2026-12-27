@@ -160,6 +160,7 @@ void ULFGameHUDWidget::NativeConstruct()
 	// Original synthesized set (Art/Source/generate_audio.py -> import_audio.py). Loaded by path so
 	// a missing asset is silent rather than a hard failure.
 	DiscoveryChimeSound = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/S_DiscoveryChime.S_DiscoveryChime"));
+	HarvestSound = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/S_Harvest.S_Harvest"));
 	AmbienceSound = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/S_Ambience.S_Ambience"));
 	if (AmbienceSound)
 	{
@@ -301,6 +302,18 @@ void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 
 	FerriteText->SetText(FText::FromString(
 		FString::Printf(TEXT("Ferrite Shard: %d"), Character->GetResourceCount(TEXT("FerriteShard")))));
+
+	// Harvest tick: the replicated count rising is the one signal every machine shares, so the
+	// sound hangs off it rather than off the server-only harvest function (which would leave
+	// clients silent). A restored or reset count is never treated as a harvest.
+	{
+		const int32 FerriteNow = Character->GetResourceCount(TEXT("FerriteShard"));
+		if (FerriteCountSeen >= 0 && FerriteNow > FerriteCountSeen && HarvestSound)
+		{
+			UGameplayStatics::PlaySound2D(this, HarvestSound);
+		}
+		FerriteCountSeen = FerriteNow;
+	}
 	if (HealthText)
 	{
 		HealthText->SetText(FText::FromString(
