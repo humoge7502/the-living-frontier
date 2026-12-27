@@ -116,3 +116,14 @@ akama_world_smoke.mjs 17/17.
   volume refused on load/save (`IsPositionInPlayableWorld`, self-check PASS); new characters save
   immediately after load.
 - Evidence: 2-client harness 70 s 13/13 PASS twice; `Documentation/AUDITS/2026-12-27-ki-024-collision-root-cause.md`.
+
+## 2026-12-27 late — fresh packaged Windows candidate
+- `Tools/build-tools/package_windows.ps1` wraps the verified RunUAT BuildCookRun command
+  (cook + stage + pak + archive, Development, no build step by default).
+- Packaged the current tree to `Dist\Windows` (830 MB, paks refreshed 22:21/22:32; previous
+  package kept at `Dist\Windows_2026-12-26_prev`). Verified: packaged exe headless -lfautotest
+  (spawn Z=250, position-guard self-check PASS, authority 7/7, world restored 4) and
+  -lfvisualqa real-renderer run (5 screenshots, exit 0, no errors). Evidence:
+  `Documentation/AUDITS/2026-12-27-packaged-candidate.md`.
+- Limits: Development config; no human playthrough / image judgement; no installer; dedicated
+  server still blocked by the launcher engine (KI-007).
