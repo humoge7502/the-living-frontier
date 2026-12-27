@@ -592,6 +592,7 @@ void ALFAutoTestReporter::RunBuildPersistSelfCheck()
 		*Cast<ALFStructure>(Built)->GetStructureId(),
 		*Built->GetActorLocation().ToCompactString(),
 		*Cast<ALFStructure>(Built)->GetOwnerId());
+	BuiltCheckStructure = Cast<ALFStructure>(Built);
 
 	// The save is debounced by two seconds, so this check is completed later by
 	// VerifyBuildPersistSave rather than here.
@@ -707,6 +708,33 @@ void ALFAutoTestReporter::RunDemolishSelfCheck()
 	{
 		++DemolishChecksPassed;
 		UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: demolish check F pass - owner removed the structure."));
+	}
+
+	// Check G: a genuinely built structure (the one the build persistence check just created)
+	// is removed by its owner through the same production gate a player uses. Unlike the
+	// throwaway probe above, this is a real change to the world document, so the restart
+	// harness can assert the reduction survives a fresh process.
+	ALFStructure* Built = BuiltCheckStructure.Get();
+	if (!Built)
+	{
+		++DemolishChecksFailed;
+		UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: DEMOLISH CHECK G FAILED - the structure built by the build check is gone already."));
+	}
+	else
+	{
+		const FString BuiltId = Built->GetStructureId();
+		const bool bBuiltRemoved = Pawn->TryDemolishTarget(Built);
+		if (!bBuiltRemoved || IsValid(Built))
+		{
+			++DemolishChecksFailed;
+			UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: DEMOLISH CHECK G FAILED - owner could not demolish built structure '%s' (returned %s, actor %s)."),
+				*BuiltId, bBuiltRemoved ? TEXT("true") : TEXT("false"), IsValid(Built) ? TEXT("still valid") : TEXT("destroyed"));
+		}
+		else
+		{
+			++DemolishChecksPassed;
+			UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: demolish check G pass - built structure '%s' removed by its owner."), *BuiltId);
+		}
 	}
 
 	UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: demolish self-check complete - %d passed, %d failed."),

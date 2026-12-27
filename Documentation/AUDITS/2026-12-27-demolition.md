@@ -70,15 +70,40 @@ An earlier run of the same harness failed at run 2 with no restore line and an e
 log; a repeat passed unchanged. No crash dump was produced and the failure was not reproduced, so
 it is recorded here as a transient observation rather than attributed to this change.
 
+## Demolition survives a server restart (check G + two-process harness)
+
+The checks above used a throwaway probe structure, so they could not show a removed building
+staying gone. The build self-check now records the structure it built, and demolish check G
+removes that genuinely built, registered structure through the production owner gate
+(`TryDemolishTarget`). `Tools/build-tools/demolition_restart_test.ps1` then proves the removal
+lives in persisted world state:
+
+```
+== RUN 1: build, let it save, then demolish a real structure ==
+   demolition self-check completed: True
+   boot restored: 25
+   demolish check G passed: True
+   demolish self-check complete - 3 passed, 0 failed.
+   saved after demolition: 26 (expected boot+1 = 26)
+== RUN 2: a fresh server must not restore the demolished structure ==
+   LF World: restored 26 structure(s) from the world document (seq 1132).
+
+== RESULT ==
+  [PASS] Owner demolished a genuinely built structure (check G).
+  [PASS] World save after demolition counted 26 structure(s) (boot 25 + 1).
+  [PASS] Fresh server restored 26 structure(s); the demolished building did not come back.
+```
+
+Run 1 builds two structures (authority check 7's and the build self-check's) and removes one, so
+the live set is boot + 1. A fresh process restored that count, not boot + 2: the demolished
+building did not return. The original `world_restart_test.ps1` was also re-run and passed
+(saved 28, restored 28).
+
 ## Limits, stated plainly
 
 - Not yet tested: a client-originated `ServerDemolish` RPC over the wire (the self-check calls the
   server-side entry point directly, as it does for other verbs). A two-client demolition test is
   the next step.
-- Not yet tested: a demolished building staying absent across a full server restart (the saved/
-  restored set is rewritten from live actors, and the save after demolition is the same debounced
-  `SaveWorld` path already covered by the restart harness, but no dedicated run asserts the
-  removal specifically).
 - Only owner demolition exists. Abandoned buildings remain permanent; administrative removal is
   not implemented.
 - `StructureCount` is decremented; a settlement with zero structures is intentionally kept (its

@@ -157,6 +157,12 @@ private:
 	int32 BuildSaveSeqBaseline = 0;
 	/** Structures present in the registry before the self-check added one. */
 	int32 BuildStructuresBefore = 0;
+	/**
+	 * The structure built by the build self-check. Kept so the demolition check can remove a
+	 * genuinely built, registered building (not only the throwaway probe) and the restart
+	 * harness can assert the reduction survives a fresh process.
+	 */
+	TWeakObjectPtr<class ALFStructure> BuiltCheckStructure;
 	int32 RpcProbeAttempts = 0;
 	int32 RpcProbeBaseline = 0;
 	bool bClientWriteChecked = false;
