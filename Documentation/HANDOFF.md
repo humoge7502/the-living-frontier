@@ -1,0 +1,75 @@
+# HANDOFF — THE LIVING FRONTIER
+
+Snapshot written 2026-12-27 (session with limited remaining context).
+
+## Repository state
+
+- Branch: `feat/phase0-foundation`. Remote `origin` = github.com/humoge7502/the-living-frontier.
+- HEAD: `3462d1f` feat: HUD damage flash when health drops
+- Working tree: clean except untracked audit reports left by a concurrent agent
+  (`Documentation/AUDITS/2026-12-27-buildcheck-diag-2client*.md`, `...trade-e2e-2client.md`,
+  `...trade-ui-regression-2client.md`). Do not delete them.
+- **A second agent commits in this same working tree.** Its commits interleave with ours
+  (trade UI/probes, chat, demolition, diagnostics). Re-check `git status` / `git log` before editing;
+  the shared hot files are `LFAutoTestReporter.*`, `LivingFrontierCharacter.*`, `Tools/build-tools/multiplayer_harness.ps1`.
+
+## Build / test baseline (all re-verified this session)
+
+- `LivingFrontierEditor Win64 Development` → Result: Succeeded.
+- `LivingFrontier Win64 Development` → Result: Succeeded.
+- Multiplayer harness (2 clients, 70 s): **13/13 gates PASS**, verdict "all checks passed"
+  (`Documentation/AUDITS/2026-12-27-damage-flash.md`). Gates now cover join, net driver, replication,
+  authority, write refusals, Interact RPC probe, Demolish RPC probe, in-game trade, trade request/
+  accept/cancel wire probes, chat wire probe, chat validation refusals.
+- `Tools/build-tools/world_restart_test.ps1` PASS: structures persist across a server restart
+  (last: saved 29 → restored 29, seq 1135).
+- Backend suites: persistence 21/21, economy 18/18, trade 43/43, nakama_world_smoke 17/17
+  (WORLD_RESTART_SURVIVAL PASS).
+- Known flaky: demolish wire probe failed twice then passed on the same binaries — `KI-027`.
+
+## Verified working (evidence-backed this session)
+
+- **Structure persistence** — `ALFSettlementRegistry::LoadWorld/SaveWorld/RequestWorldSave`; save-log
+  now reports the true written count; a save requested while one is in flight is re-armed instead of
+  dropped. Owner-only demolition (X) with self-check 2/0; demolished structure stays gone after restart.
+- **Discovery loop** — scan (F), site state amber→cyan, archive (J) with title+lore, toast + chime on
+  journal growth, scan miss / already-charted messages, beacon breathing + 1.6 s charted pulse,
+  HUD compass (heading, nearest charted, unnamed nearest uncharted signal), 7 authored sites.
+- **Onboarding / HUD** — OBJECTIVES checklist, full controls hint, stamina line + flash on damage,
+  health flash on damage.
+- **Stamina** — replicated 0–100, drain 15/s while sprinting+moving, regen 10/s; server-authoritative.
+- **Audio** — `Art/Source/generate_audio.py` (stdlib synth) → `import_audio.py` → `/Game/Audio`
+  (scan ping, discovery chime, denied, harvest tick, build thud, 12 s ambience), cooked via
+  `DirectoriesToAlwaysCook`; hooks: scan ping, denied, chime, ambience, harvest tick. Not audible-verified
+  (harness runs `-nosound`).
+- **Performance** — frame-time instrumentation in `ALFAutoTestReporter` (per-10 s window, over-33/16 ms
+  counters) recorded in `Documentation/PERFORMANCE.md`; server steady-state avg 3.0–5.2 ms, p95 5.5–10.6 ms,
+  zero frames >33 ms; hitches only in the startup/self-check windows. Simulation only (-nullrhi), no GPU numbers.
+
+## Known issues worth knowing
+
+- `KI-007` dedicated-server target cannot be built (Launcher engine lacks Win64 Server) — external blocker.
+- `KI-011` blockout art quality (meshes now exist; quality/animations still early).
+- `KI-024` players were spawning far above the basin; server recovery exists; **root cause still open** —
+  no `PlayerStart` exists anywhere in source, so the map's start actor is the suspect. Investigation not started.
+- `KI-025` trading: backend + in-game panel + wire probes exist; no market/admin tooling.
+- `KI-027` demolish wire probe intermittent.
+- Assistance: `Documentation/KNOWN_ISSUES.md`, `Documentation/TASK_REGISTRY.md`,
+  `CURRENT_STATUS.md` (2026-12-27 snapshot appended), `CHANGELOG.md`.
+
+## Next steps
+
+1. Investigate `KI-024` (high spawn) — look at the map's PlayerStart / `LandingBasin.umap`.
+2. Real GPU/Insights frame-time measurement (currently only headless simulation numbers).
+3. Art pass: import/Blender-quality meshes, materials, animation.
+4. Demolish probe flake (`KI-027`): add logging to `ServerDemolish` receive/refusal path.
+5. Dedicated-server: still blocked by launcher engine (KI-007).
+
+## Useful commands
+
+- Build: `cmd /c '"C:\Users\shubh\Epic Games\UE_5.7\Engine\Build\BatchFiles\Build.bat" LivingFrontier Win64 Development -Project="C:\Users\shubh\game\Game\LivingFrontier.uproject" -WaitMutex -NoHotReload'`
+- Harness: `powershell.exe -NoProfile -ExecutionPolicy Bypass -File Tools\build-tools\multiplayer_harness.ps1 -ClientCount 2 -RunSeconds 70 -ReportPath "...md"`
+- Restart test: `powershell.exe -NoProfile -ExecutionPolicy Bypass -File Tools\build-tools\world_restart_test.ps1`
+- Cook: `UnrealEditor-Cmd.exe <uproject> -run=Cook -TargetPlatform=Windows -unattended -nullrhi` (86 s; output
+  `Game/Saved/Cooked/Windows/LivingFrontier/Content/...`).
+- DB: `docker compose exec -T postgres psql -U livingfrontier -d nakama -c "..."`.
