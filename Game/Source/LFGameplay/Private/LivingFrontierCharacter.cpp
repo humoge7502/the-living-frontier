@@ -679,6 +679,9 @@ AActor* ALivingFrontierCharacter::TryBuildAt(const FVector& Site)
 	// caller. Slack matches the interact path's margin for interpolation and latency.
 	if (FVector::Dist2D(Site, GetActorLocation()) > BuildRangeCm + 150.f)
 	{
+		UE_LOG(LogLFGameplay, Warning, TEXT("LF Build: refused pawn '%s' - site %s is out of range of %s (2D %.0f cm)."),
+			*GetName(), *Site.ToCompactString(), *GetActorLocation().ToCompactString(),
+			FVector::Dist2D(Site, GetActorLocation()));
 		return nullptr;
 	}
 
@@ -686,6 +689,10 @@ AActor* ALivingFrontierCharacter::TryBuildAt(const FVector& Site)
 	const ALFStructure* Defaults = GetDefault<ALFStructure>();
 	if (!Defaults || GetResourceCount(Defaults->CostResourceId) < Defaults->CostAmount)
 	{
+		UE_LOG(LogLFGameplay, Warning, TEXT("LF Build: refused pawn '%s' - insufficient %s (have %d, need %d)."),
+			*GetName(), Defaults ? *Defaults->CostResourceId.ToString() : TEXT("resources"),
+			Defaults ? GetResourceCount(Defaults->CostResourceId) : 0,
+			Defaults ? Defaults->CostAmount : 0);
 		if (GEngine)
 		{
 			GEngine->AddOnScreenDebugMessage(-1, 3.f, FColor::Red,
@@ -702,6 +709,8 @@ AActor* ALivingFrontierCharacter::TryBuildAt(const FVector& Site)
 		ALFStructure::StaticClass(), Site, FRotator(0.f, GetActorRotation().Yaw, 0.f), Params);
 	if (!Built)
 	{
+		UE_LOG(LogLFGameplay, Warning, TEXT("LF Build: refused pawn '%s' - could not spawn at %s."),
+			*GetName(), *Site.ToCompactString());
 		return nullptr;
 	}
 
@@ -709,6 +718,8 @@ AActor* ALivingFrontierCharacter::TryBuildAt(const FVector& Site)
 	// refuses, the actor is already spawned, so remove it rather than leaving a free building.
 	if (!Built->TryCompleteConstruction(this))
 	{
+		UE_LOG(LogLFGameplay, Warning, TEXT("LF Build: refused pawn '%s' - construction transaction declined at %s (settlement permission or cost)."),
+			*GetName(), *Site.ToCompactString());
 		Built->Destroy();
 		return nullptr;
 	}
