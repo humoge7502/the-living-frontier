@@ -133,17 +133,39 @@ for ($i = 0; $i -lt $ClientCount; $i++) {
 Write-Host "== Running session for $RunSeconds s ==" -ForegroundColor Cyan
 Start-Sleep -Seconds $RunSeconds
 
-# --- Collect evidence before terminating, so a crash still leaves its log behind ---
+# --- Stop the processes BEFORE reading their logs ---
+#
+# This order used to be the other way round, "so a crash still leaves its log behind". The effect
+# was the opposite of the intent: the engine writes its log buffered, so a read taken while the
+# process is alive returns only what had been flushed at that instant, not the final file. That is
+# KI-022 - one 5-client run scored "client 4=tick 0" and "4 joins", while the logs left on disk
+# afterwards held 5 joins and tick 140. The harness was grading a stale snapshot, so a passing or
+# failing verdict could disagree with the evidence a human would read later.
+#
+# Killing first and reading afterwards makes the scored evidence identical to the file on disk.
+# -abslog writes continuously, so a crashed process still leaves its log behind either way.
+Write-Host "== Stopping processes ==" -ForegroundColor Cyan
+foreach ($p in @($clients) + @($server)) {
+    if ($p -and -not $p.HasExited) { $p | Stop-Process -Force -ErrorAction SilentlyContinue }
+}
+Start-Sleep -Seconds 2
+Get-Process LivingFrontier -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+
+# Wait for the kernel to release the files rather than assuming a fixed sleep is long enough:
+# ten unreal processes can take several seconds to die after the kill.
+$releaseDeadline = (Get-Date).AddSeconds(20)
+while ((Get-Date) -lt $releaseDeadline) {
+    if (@(Get-Process LivingFrontier -ErrorAction SilentlyContinue).Count -eq 0) { break }
+    Start-Sleep -Milliseconds 250
+}
+Start-Sleep -Milliseconds 500
+
+# --- Collect the final evidence ---
 $serverText = if (Test-Path $serverLog) { Get-Content $serverLog -Raw } else { '' }
 $clientTexts = @()
 foreach ($l in $clientLogs) {
     $clientTexts += if (Test-Path $l) { Get-Content $l -Raw } else { '' }
 }
-
-Write-Host "== Stopping processes ==" -ForegroundColor Cyan
-$clients | ForEach-Object { $_ | Stop-Process -Force -ErrorAction SilentlyContinue }
-Start-Sleep -Seconds 2
-Get-Process LivingFrontier -ErrorAction SilentlyContinue | Stop-Process -Force
 
 # --- Evaluate the six evidence gates ---
 $results = [ordered]@{}
