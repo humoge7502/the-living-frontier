@@ -39,6 +39,12 @@ var MAX_INVENTORY_ENTRIES = 64;
  * single storage record.
  */
 var MAX_DISCOVERIES = 128;
+/**
+ * Cap on persisted player-built structures. Each entry is ~90 bytes of JSON, so 200 keeps the
+ * whole document comfortably inside a single storage record while still being far more than any
+ * player will build in a session.
+ */
+var MAX_STRUCTURES = 200;
 var MAX_STACK = 1000000;
 var MAX_COORD = 200000.0; // world guard rail (cm)
 var MAX_LEVEL = 200;
@@ -210,6 +216,165 @@ function readCharacter(nk, userId, characterId) {
     }]);
     return records.length > 0 ? records[0] : null;
 }
+
+/**
+ * Validates the world document: the structures players have built.
+ *
+ * The client never writes this directly. `lf_save_world` accepts only the structures the
+ * authoritative server has already accepted through the build transaction, so this validator's
+ * job is bounds and referential sanity, not trust.
+ */
+function validateWorld(raw) {
+    if (!raw || typeof raw !== 'object') {
+        return fail('invalid_payload', 'payload must be a JSON object');
+    }
+    if (!isSafeId(raw.idempotencyKey)) {
+        return fail('invalid_idempotency_key', 'idempotencyKey must match [A-Za-z0-9_-]{1,40}');
+    }
+    if (!isIntegerInRange(raw.seq, 1, 2147483647)) {
+        return fail('invalid_seq', 'seq must be a positive integer');
+    }
+    if (!raw.structures || Object.prototype.toString.call(raw.structures) !== '[object Array]') {
+        return fail('invalid_structures', 'structures must be an array');
+    }
+    if (raw.structures.length > MAX_STRUCTURES) {
+        return fail('structures_too_large', 'structures exceeds ' + MAX_STRUCTURES + ' entries');
+    }
+
+    var structures = [];
+    for (var i = 0; i < raw.structures.length; i++) {
+        var s = raw.structures[i];
+        if (!s || typeof s !== 'object') {
+            return fail('invalid_structure', 'structure ' + i + ' is not an object');
+        }
+        if (!isSafeId(s.id)) {
+            return fail('invalid_structure_id', 'structure ' + i + ' has an invalid id');
+        }
+        // The owner id is the settlement permission key. An empty owner would make a building
+        // unclaimable, so it is rejected here rather than persisted and debugged later.
+        if (!isSafeId(s.ownerId)) {
+            return fail('invalid_owner_id', 'structure ' + i + ' has an invalid ownerId');
+        }
+        if (!s.position || typeof s.position !== 'object' ||
+            !isFiniteNumber(s.position.x) || !isFiniteNumber(s.position.y) || !isFiniteNumber(s.position.z)) {
+            return fail('invalid_structure_position', 'structure ' + i + ' position must be {x,y,z} numbers');
+        }
+        if (Math.abs(s.position.x) > MAX_COORD || Math.abs(s.position.y) > MAX_COORD ||
+            Math.abs(s.position.z) > MAX_COORD) {
+            return fail('structure_out_of_bounds', 'structure ' + i + ' is outside the world guard rail');
+        }
+        if (!isFiniteNumber(s.yaw) || Math.abs(s.yaw) > 360.0) {
+            return fail('invalid_structure_yaw', 'structure ' + i + ' yaw must be within +/-360');
+        }
+        if (typeof s.founderName !== 'string' || s.founderName.length > MAX_NAME) {
+            return fail('invalid_founder_name', 'structure ' + i + ' founderName is invalid');
+        }
+        structures.push({
+            id: s.id,
+            ownerId: s.ownerId,
+            founderName: s.founderName,
+            position: { x: s.position.x, y: s.position.y, z: s.position.z },
+            yaw: s.yaw
+        });
+    }
+
+    return {
+        ok: true,
+        value: {
+            idempotencyKey: raw.idempotencyKey,
+            seq: raw.seq,
+            structures: structures
+        }
+    };
+}
+
+/**
+ * lf_save_world
+ * Body: { idempotencyKey, seq, structures: [...] }. Returns { ok, seq, applied, duplicate }.
+ *
+ * Same durability rules as a character save — monotonic seq, idempotent replay, compare-and-swap
+ * on the storage version — because a world document that can be rolled back or half-written is
+ * just as damaging as a character one.
+ */
+var saveWorld = function (ctx, logger, nk, payload) {
+    var parsed;
+    try {
+        parsed = JSON.parse(payload);
+    } catch (e) {
+        return JSON.stringify(fail('invalid_json', 'payload is not valid JSON'));
+    }
+
+    var check = validateWorld(parsed);
+    if (!check.ok) {
+        logger.warn('lf_save_world rejected for user %s: %s', ctx.userId, check.error);
+        return JSON.stringify(check);
+    }
+    var doc = check.value;
+
+    var existingRecords = nk.storageRead([{
+        collection: WORLD_COLLECTION,
+        key: WORLD_KEY,
+        userId: SYSTEM_USER_ID
+    }]);
+    var existing = existingRecords.length > 0 ? existingRecords[0] : null;
+
+    if (existing) {
+        var prev = existing.value || {};
+        if (prev.idempotencyKey === doc.idempotencyKey) {
+            return JSON.stringify({ ok: true, applied: false, duplicate: true, seq: prev.seq });
+        }
+        if (typeof prev.seq === 'number' && doc.seq <= prev.seq) {
+            logger.warn('lf_save_world stale seq: got %d, stored %d', doc.seq, prev.seq);
+            return JSON.stringify(fail('stale_sequence', 'seq must increase (' + prev.seq + ' stored, ' + doc.seq + ' sent)'));
+        }
+    }
+
+    var write = {
+        collection: WORLD_COLLECTION,
+        key: WORLD_KEY,
+        userId: SYSTEM_USER_ID,
+        value: {
+            idempotencyKey: doc.idempotencyKey,
+            seq: doc.seq,
+            structures: doc.structures,
+            updatedAt: Math.floor(Date.now() / 1000)
+        },
+        permissionRead: 2, // server-only: world state is not client-readable
+        permissionWrite: 0
+    };
+    write.version = existing ? existing.version : '*';
+
+    try {
+        nk.storageWrite([write]);
+    } catch (e) {
+        logger.warn('lf_save_world conflict: %s', e);
+        return JSON.stringify(fail('conflict', 'concurrent write detected; reload and retry'));
+    }
+
+    return JSON.stringify({ ok: true, applied: true, duplicate: false, seq: doc.seq });
+};
+
+/**
+ * lf_load_world
+ * Body: {}. Returns { ok, found, structures: [...], seq }.
+ */
+var loadWorld = function (ctx, logger, nk, payload) {
+    var records = nk.storageRead([{
+        collection: WORLD_COLLECTION,
+        key: WORLD_KEY,
+        userId: SYSTEM_USER_ID
+    }]);
+    if (records.length === 0) {
+        return JSON.stringify({ ok: true, found: false, structures: [] });
+    }
+    var value = records[0].value || {};
+    return JSON.stringify({
+        ok: true,
+        found: true,
+        seq: typeof value.seq === 'number' ? value.seq : 0,
+        structures: value.structures || []
+    });
+};
 
 /**
  * lf_save_character
@@ -843,5 +1008,7 @@ function InitModule(ctx, logger, nk, initializer) {
     initializer.registerRpc('lf_trade_offer', tradeOffer);
     initializer.registerRpc('lf_trade_accept', tradeAccept);
     initializer.registerRpc('lf_trade_cancel', tradeCancel);
-    logger.info('THE LIVING FRONTIER persistence module loaded (v3: +credits, +transfer, +trade escrow).');
+    initializer.registerRpc('lf_save_world', saveWorld);
+    initializer.registerRpc('lf_load_world', loadWorld);
+    logger.info('THE LIVING FRONTIER persistence module loaded (v4: +world structures).');
 }
