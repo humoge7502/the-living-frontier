@@ -206,7 +206,7 @@ Supersedes the harness count in the snapshot above.
   player pawn logs `LF BodyMesh: 'BlockoutMesh' resolved to 'SM_Explorer'`. Evidence:
   `Documentation/AUDITS/2026-12-27-art-meshes-verified.md`. These are placeholder-quality meshes,
   not production art.
-- **Harness baseline is now 15/15 gates** (2 clients, 100 s): the previous 7 plus trade
+- **Harness baseline is now 16/16 gates** (2 clients, 100 s): the previous 7 plus trade
   request/accept/cancel wire probes, chat wire probe, chat validation refusals, the remote-client
   sprint probe (ServerSetSprinting raised the server pawn's MaxWalkSpeed) and the settings-panel
   Escape open/close probe.
