@@ -351,7 +351,7 @@ void ALFSettlementRegistry::RestoreStructure(const FLFNakamaStructure& Record)
 
 void ALFSettlementRegistry::SaveWorld()
 {
-	if (!HasAuthority() || !NakamaClient || !bWorldLoaded || bSaveInFlight)
+	if (!HasAuthority() || !NakamaClient || !bWorldLoaded)
 	{
 		return;
 	}
@@ -359,6 +359,17 @@ void ALFSettlementRegistry::SaveWorld()
 	UWorld* World = GetWorld();
 	if (!World)
 	{
+		return;
+	}
+
+	// A write is already in flight. Returning here would silently drop this save: the debounce
+	// timer that fired to get us here has already expired, so nothing would re-issue the write
+	// until some unrelated change happened, losing whatever was built while the previous save was
+	// travelling. Re-arm the same debounce and try again after the round trip completes.
+	if (bSaveInFlight)
+	{
+		World->GetTimerManager().SetTimer(SaveDebounceTimer, this,
+			&ALFSettlementRegistry::SaveWorld, SaveDebounceSeconds, false);
 		return;
 	}
 
