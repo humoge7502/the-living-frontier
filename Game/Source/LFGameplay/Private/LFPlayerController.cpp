@@ -3,12 +3,44 @@
 #include "Components/InputComponent.h"
 #include "InputCoreTypes.h"
 #include "LFChatWidget.h"
+#include "LFMainMenuWidget.h"
 #include "LFSettingsWidget.h"
 #include "LFTradeWidget.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 
 ALFPlayerController::ALFPlayerController()
 {
 	bShowMouseCursor = false;
+}
+
+void ALFPlayerController::BeginPlay()
+{
+	Super::BeginPlay();
+
+	if (!IsLocalController())
+	{
+		return;
+	}
+
+	// Automated runs drive the world directly (the harness never clicks a menu); show the front-end
+	// overlay only for real sessions.
+	if (FParse::Param(FCommandLine::Get(), TEXT("lfautotest"))
+		|| FParse::Param(FCommandLine::Get(), TEXT("lfvisualqa")))
+	{
+		return;
+	}
+	// Only a standalone launch is the front door. After the menu's Host button the level is
+	// reloaded with ?listen (NM_ListenServer) and after Join this world is NM_Client; showing
+	// the menu again there would block the player (and Host again would loop).
+	if (UWorld* World = GetWorld())
+	{
+		if (World->GetNetMode() != NM_Standalone)
+		{
+			return;
+		}
+	}
+	OpenMainMenu();
 }
 
 void ALFPlayerController::SetupInputComponent()
@@ -232,4 +264,52 @@ void ALFPlayerController::ProbeApplyQuality(int32 Level)
 	{
 		SettingsWidget->ApplyQualityForProbe(Level);
 	}
+}
+
+void ALFPlayerController::OpenMainMenu()
+{
+	if (!IsLocalController())
+	{
+		return;
+	}
+
+	if (!MainMenuWidget)
+	{
+		MainMenuWidget = CreateWidget<ULFMainMenuWidget>(this, ULFMainMenuWidget::StaticClass());
+		if (MainMenuWidget)
+		{
+			MainMenuWidget->AddToViewport(30);
+		}
+	}
+	if (!MainMenuWidget)
+	{
+		return;
+	}
+
+	MainMenuWidget->SetMenuOpen(true);
+	bShowMouseCursor = true;
+
+	FInputModeGameAndUI Mode;
+	Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+	Mode.SetHideCursorDuringCapture(false);
+	Mode.SetWidgetToFocus(MainMenuWidget->TakeWidget());
+	SetInputMode(Mode);
+}
+
+void ALFPlayerController::CloseMainMenu()
+{
+	if (MainMenuWidget)
+	{
+		MainMenuWidget->SetMenuOpen(false);
+	}
+	if (IsLocalController())
+	{
+		bShowMouseCursor = false;
+		SetInputMode(FInputModeGameOnly());
+	}
+}
+
+bool ALFPlayerController::IsMainMenuOpen() const
+{
+	return MainMenuWidget && MainMenuWidget->IsMenuOpen();
 }

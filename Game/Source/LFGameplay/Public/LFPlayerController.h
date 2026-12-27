@@ -7,6 +7,7 @@
 class ULFTradeWidget;
 class ULFChatWidget;
 class ULFSettingsWidget;
+class ULFMainMenuWidget;
 
 /**
  * Project player controller. Its only addition over APlayerController is the trading panel:
@@ -21,6 +22,7 @@ class LFGAMEPLAY_API ALFPlayerController : public APlayerController
 public:
 	ALFPlayerController();
 
+	virtual void BeginPlay() override;
 	virtual void SetupInputComponent() override;
 
 	/** Trade action handler: opens the panel, or closes it when already open. */
@@ -47,6 +49,11 @@ public:
 	/** Test hook: applies a graphics preset through the settings panel (T-039 probe). */
 	void ProbeApplyQuality(int32 Level);
 
+	/** Front-end overlay: shown on normal sessions, skipped for -lfautotest / -lfvisualqa. */
+	void OpenMainMenu();
+	void CloseMainMenu();
+	bool IsMainMenuOpen() const;
+
 private:
 	UPROPERTY()
 	TObjectPtr<ULFTradeWidget> TradeWidget;
@@ -56,4 +63,7 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<ULFSettingsWidget> SettingsWidget;
+
+	UPROPERTY()
+	TObjectPtr<ULFMainMenuWidget> MainMenuWidget;
 };
