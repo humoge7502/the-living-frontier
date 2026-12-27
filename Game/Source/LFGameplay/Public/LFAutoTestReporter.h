@@ -179,6 +179,19 @@ private:
 	void FailDemolishProbeIfNoRemoval();
 
 	float TickAccumulator = 0.f;
+
+	/**
+	 * Frame-time samples (milliseconds) for the performance baseline.
+	 *
+	 * This is the engine's own frame delta for this process, so with -nullrhi it measures
+	 * simulation/network cost only and must not be quoted as rendering performance.
+	 */
+	TArray<float> PerfFrameSamplesMs;
+	float PerfElapsedSeconds = 0.f;
+	float PerfLogAccumulator = 0.f;
+
+	/** Logs count / avg / p50 / p95 / max of the samples collected so far. */
+	void LogPerformanceSummary();
 	/** Server-only: the node the probe pawn is being kept aimed at, and its owning controller. */
 	TWeakObjectPtr<AActor> ProbeTargetNode;
 	TWeakObjectPtr<class APlayerController> ProbeController;

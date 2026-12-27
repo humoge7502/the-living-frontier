@@ -83,6 +83,18 @@ void ALFAutoTestReporter::Tick(float DeltaSeconds)
 		return;
 	}
 
+	// Performance instrumentation (Gate E: performance is measured). The engine's own frame delta
+	// for this process; with -nullrhi this is simulation/network cost only, NOT rendering, and the
+	// summary says so in its label.
+	PerfFrameSamplesMs.Add(DeltaSeconds * 1000.f);
+	PerfElapsedSeconds += DeltaSeconds;
+	PerfLogAccumulator += DeltaSeconds;
+	if (PerfLogAccumulator >= 10.f)
+	{
+		PerfLogAccumulator = 0.f;
+		LogPerformanceSummary();
+	}
+
 	if (!HasAuthority())
 	{
 		// Client-side authority proof: a client process attempting a direct inventory write must be
@@ -190,6 +202,34 @@ void ALFAutoTestReporter::Tick(float DeltaSeconds)
 	// Keep the probe pawn pointed at its node for the whole probe window (KI-008).
 	KeepProbeAimed();
 	KeepDemolishProbeAimed();
+}
+
+void ALFAutoTestReporter::LogPerformanceSummary()
+{
+	if (PerfFrameSamplesMs.Num() == 0)
+	{
+		return;
+	}
+
+	TArray<float> Sorted = PerfFrameSamplesMs;
+	Sorted.Sort();
+	const int32 N = Sorted.Num();
+	double Sum = 0.0;
+	for (const float Ms : Sorted)
+	{
+		Sum += Ms;
+	}
+	const float Avg = static_cast<float>(Sum / N);
+	const float P50 = Sorted[N / 2];
+	const float P95 = Sorted[FMath::Clamp(FMath::CeilToInt(0.95f * N) - 1, 0, N - 1)];
+	const float Max = Sorted.Last();
+
+	UE_LOG(LogLFGameplay, Log,
+		TEXT("LFAutoTest %s PERF (simulation only, -nullrhi): frames %d over %.1fs | avg %.2f ms (%.1f fps) | p50 %.2f | p95 %.2f | max %.2f"),
+		HasAuthority() ? TEXT("SERVER") : TEXT("CLIENT"),
+		N, PerfElapsedSeconds,
+		Avg, Avg > 0.f ? 1000.f / Avg : 0.f,
+		P50, P95, Max);
 }
 
 void ALFAutoTestReporter::RecordServerHarvest()
