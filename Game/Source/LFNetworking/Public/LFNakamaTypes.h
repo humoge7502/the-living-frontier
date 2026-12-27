@@ -84,33 +84,30 @@ struct LFNETWORKING_API FLFNakamaCharacterDoc
 };
 
 /**
- * One player-built structure, as stored in the server-owned world document.
+ * One player-built structure on the wire, matching the backend's structure entry shape.
  *
- * Field names here are the wire contract with Backend/nakama/index.js validateWorld(); renaming
- * any of them silently drops the field rather than failing loudly.
+ * Field names are the contract with Backend/nakama/index.js validateWorld(): renaming one
+ * silently drops the value rather than failing loudly, so they are kept verbatim.
  *
- * Kept deliberately minimal: position, owner and facing. There is no contents field because
- * structures hold nothing yet, and persisting a shape nothing maintains is worse than not
- * persisting it.
+ * This is world state, not character state: it belongs to the shared frontier rather than to
+ * the player who paid for it. OwnerId is the settlement permission key (the same id
+ * LFSettlementRegistry compares), and the backend refuses an empty one because an ownerless
+ * building could never be extended. FounderName is presentation only.
  */
 USTRUCT()
 struct LFNETWORKING_API FLFNakamaStructure
 {
 	GENERATED_BODY()
 
-	/** Stable id, [A-Za-z0-9_-]{1,40}. Validated server-side. */
+	/** Stable per-structure id, [A-Za-z0-9_-]{1,40}. Generated on the server at build time. */
 	UPROPERTY()
 	FString Id;
 
-	/**
-	 * Settlement permission key of the builder - the same id LFSettlementRegistry compares
-	 * against. The backend rejects an empty one, because an ownerless building could never be
-	 * extended and would be undeletable debris.
-	 */
+	/** Settlement permission key (ULFPersistenceComponent::MakeCharacterId of the builder). */
 	UPROPERTY()
 	FString OwnerId;
 
-	/** Display name only. Never used for a permission decision. */
+	/** Builder's display name. Presentation only - never used for a permission decision. */
 	UPROPERTY()
 	FString FounderName;
 
@@ -118,7 +115,28 @@ struct LFNETWORKING_API FLFNakamaStructure
 	FVector Position = FVector::ZeroVector;
 
 	UPROPERTY()
-	double Yaw = 0.0;
+	float Yaw = 0.f;
+};
+
+/**
+ * The shared persistent world document (Backend/nakama lf_save_world / lf_load_world).
+ *
+ * Mirrors FLFNakamaCharacterDoc deliberately: same idempotency key + monotonic sequence contract,
+ * so the same replay and rollback guards apply to world state.
+ */
+USTRUCT()
+struct LFNETWORKING_API FLFNakamaWorldDoc
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	FString IdempotencyKey;
+
+	UPROPERTY()
+	int32 Seq = 0;
+
+	UPROPERTY()
+	TArray<FLFNakamaStructure> Structures;
 };
 
 /** Outcome of a persistence RPC, including the server-side rejection reason when refused. */

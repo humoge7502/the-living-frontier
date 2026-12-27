@@ -118,6 +118,16 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "LF|Settlement")
 	void SaveWorld();
 
+	/**
+	 * Server-only. Schedules a debounced SaveWorld.
+	 *
+	 * Requesting rather than saving directly is what keeps a building session to one storage
+	 * write instead of one per placement. A no-op while the world is being restored, so loading
+	 * cannot write the world straight back.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "LF|Settlement")
+	void RequestWorldSave();
+
 	/** Number of structures the last successful load rebuilt. Zero before the first load. */
 	UFUNCTION(BlueprintCallable, Category = "LF|Settlement")
 	int32 GetRestoredStructureCount() const { return RestoredStructureCount; }
@@ -153,6 +163,18 @@ private:
 
 	/** Set between issuing a save and its callback, so two changes in flight cannot interleave. */
 	bool bSaveInFlight = false;
+
+	/**
+	 * True while rebuild-from-document is running. RegisterStructure fires a save, and the restore
+	 * path calls RegisterStructure for every rebuilt building - without this guard loading the
+	 * world would immediately write it back, and a partial load would persist a truncated world.
+	 */
+	bool bRestoringWorld = false;
+
+	/** Collapses a burst of placements into one storage write. */
+	static constexpr float SaveDebounceSeconds = 2.0f;
+
+	FTimerHandle SaveDebounceTimer;
 
 	UPROPERTY()
 	TArray<FLFSettlement> Settlements;

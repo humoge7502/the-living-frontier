@@ -1,8 +1,16 @@
 #include "LFSettlementRegistry.h"
 
+#include "Dom/JsonObject.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "LFBackendConfig.h"
+#include "LFNakamaClient.h"
 #include "LFStructure.h"
+#include "LFPersistenceComponent.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
+#include "Serialization/JsonWriter.h"
+#include "TimerManager.h"
 
 ALFSettlementRegistry::ALFSettlementRegistry()
 {
@@ -96,6 +104,7 @@ void ALFSettlementRegistry::RegisterStructure(ALFStructure* Structure, const FSt
 	{
 		// CanBuildAt has already enforced that the builder is the founder, so joining is safe.
 		++Settlements[Index].StructureCount;
+		RequestWorldSave();
 		return;
 	}
 
@@ -112,6 +121,21 @@ void ALFSettlementRegistry::RegisterStructure(ALFStructure* Structure, const FSt
 
 	UE_LOG(LogTemp, Log, TEXT("LF Settlement: '%s' founded by '%s' at %s."),
 		*NewSettlement.SettlementId, *BuilderDisplayName, *Site.ToCompactString());
+
+	RequestWorldSave();
+}
+
+void ALFSettlementRegistry::RequestWorldSave()
+{
+	// A save per placement would mean one storage write per keystroke of gameplay. Debouncing
+	// collapses a burst of building into a single write, which matters because every save
+	// rewrites the whole document under a compare-and-swap that a second concurrent writer loses.
+	if (!HasAuthority() || !GetWorld() || bRestoringWorld)
+	{
+		return;
+	}
+	GetWorld()->GetTimerManager().SetTimer(SaveDebounceTimer, this,
+		&ALFSettlementRegistry::SaveWorld, SaveDebounceSeconds, false);
 }
 
 ALFSettlementRegistry* ALFSettlementRegistry::GetOrCreate(UWorld* World)
@@ -132,4 +156,235 @@ ALFSettlementRegistry* ALFSettlementRegistry::GetOrCreate(UWorld* World)
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	return World->SpawnActor<ALFSettlementRegistry>(
 		ALFSettlementRegistry::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, Params);
+}
+
+void ALFSettlementRegistry::BeginPlay()
+{
+	Super::BeginPlay();
+	LoadWorld();
+}
+
+void ALFSettlementRegistry::LoadWorld()
+{
+	// Clients never hold world authority, so they never read or write the world document.
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	// Guard against a second load: re-authenticating would orphan the in-flight callback and
+	// could apply the same structures twice, which the deterministic ids would not dedupe.
+	if (bWorldLoaded || NakamaClient)
+	{
+		return;
+	}
+
+	const ULFBackendConfig* Config = GetDefault<ULFBackendConfig>();
+	if (!Config || !Config->bEnablePersistence)
+	{
+		// Persistence off: the world behaves exactly as it did before this existed - in memory.
+		return;
+	}
+
+	const FString BaseUrl = Config->BuildBaseUrl();
+	if (BaseUrl.IsEmpty())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("LF World: persistence misconfigured, world will not persist."));
+		return;
+	}
+
+	if (!NakamaClient)
+	{
+		NakamaClient = NewObject<ULFNakamaClient>(this);
+	}
+	NakamaClient->Configure(BaseUrl, Config->NakamaServerKey);
+
+	// A stable, server-owned identity for the world document. Each distinct server identity gets
+	// its own account, which is what lets the backend store the world under the nil user id
+	// without every player's save colliding on it.
+	const FString WorldEmail = ULFPersistenceComponent::MakeAccountEmail(
+		TEXT("world_main"), Config->DevEmailDomain);
+
+	NakamaClient->AuthenticateAndConnect(WorldEmail, Config->DevPassword,
+		FLFNakamaAuthDone::CreateUObject(this, &ALFSettlementRegistry::HandleAuthResult));
+}
+
+void ALFSettlementRegistry::HandleAuthResult(bool bSuccess, const FString& Error)
+{
+	if (!bSuccess)
+	{
+		// Not fatal: the game keeps running with an in-memory world, exactly as before.
+		UE_LOG(LogTemp, Warning, TEXT("LF World: backend offline (%s); structures will not persist."), *Error);
+		return;
+	}
+
+	NakamaClient->CallRpc(TEXT("lf_load_world"), TEXT("{}"),
+		FLFNakamaRpcDone::CreateUObject(this, &ALFSettlementRegistry::HandleWorldLoaded));
+}
+
+void ALFSettlementRegistry::HandleWorldLoaded(bool bTransportOk, const FString& JsonPayload)
+{
+	if (!bTransportOk)
+	{
+		// Do NOT mark loaded: saving now would write an empty world over a real one.
+		UE_LOG(LogTemp, Warning, TEXT("LF World: load failed; saving disabled to protect the stored world."));
+		return;
+	}
+
+	TSharedPtr<FJsonObject> Root;
+	const TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(JsonPayload);
+	if (!FJsonSerializer::Deserialize(Reader, Root) || !Root.IsValid())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("LF World: malformed load response; saving disabled."));
+		return;
+	}
+
+	if (Root->HasField(TEXT("seq")))
+	{
+		WorldSaveSeq = FMath::Max(0, static_cast<int32>(Root->GetNumberField(TEXT("seq"))));
+	}
+
+	const TArray<TSharedPtr<FJsonValue>>* Structures = nullptr;
+	if (Root->TryGetArrayField(TEXT("structures"), Structures) && Structures)
+	{
+		// Suppress saves for the duration: RegisterStructure is how a rebuilt building rejoins
+		// its settlement, and it requests a save. Without this, loading the world would
+		// immediately write it back - and a partial or failed load would persist a truncated
+		// world over a good one.
+		bRestoringWorld = true;
+		for (const TSharedPtr<FJsonValue>& Entry : *Structures)
+		{
+			const TSharedPtr<FJsonObject>* Object = nullptr;
+			if (!Entry.IsValid() || !Entry->TryGetObject(Object) || !Object)
+			{
+				continue;
+			}
+			const TSharedPtr<FJsonObject>& Obj = *Object;
+
+			FLFNakamaStructure Record;
+			Record.Id = Obj->GetStringField(TEXT("id"));
+			Record.OwnerId = Obj->GetStringField(TEXT("ownerId"));
+			Record.FounderName = Obj->GetStringField(TEXT("founderName"));
+			Record.Yaw = Obj->GetNumberField(TEXT("yaw"));
+
+			const TSharedPtr<FJsonObject>* Pos = nullptr;
+			if (Obj->TryGetObjectField(TEXT("position"), Pos) && Pos)
+			{
+				Record.Position.X = (*Pos)->GetNumberField(TEXT("x"));
+				Record.Position.Y = (*Pos)->GetNumberField(TEXT("y"));
+				Record.Position.Z = (*Pos)->GetNumberField(TEXT("z"));
+			}
+
+			// An empty owner id would produce a building nobody can extend or defend, and the
+			// backend already refuses to store one - so skip rather than restore debris.
+			if (Record.Id.IsEmpty() || Record.OwnerId.IsEmpty())
+			{
+				continue;
+			}
+			RestoreStructure(Record);
+		}
+		// Cleared even if the loop skipped every record: leaving it set would permanently
+		// suppress saving, so the world would silently stop persisting after the first load.
+		bRestoringWorld = false;
+	}
+
+	bWorldLoaded = true;
+	UE_LOG(LogTemp, Log, TEXT("LF World: restored %d structure(s) from the world document (seq %d)."),
+		RestoredStructureCount, WorldSaveSeq);
+}
+
+void ALFSettlementRegistry::RestoreStructure(const FLFNakamaStructure& Record)
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ALFStructure* Restored = World->SpawnActor<ALFStructure>(
+		ALFStructure::StaticClass(), Record.Position, FRotator(0.f, Record.Yaw, 0.f), Params);
+	if (!Restored)
+	{
+		return;
+	}
+
+	// Restore, do not re-run the build transaction: the structure was already paid for in an
+	// earlier session, and there is no builder pawn here to charge.
+	Restored->RestoreOwnership(Record.OwnerId, Record.FounderName, Record.Id);
+
+	// Re-register the territory so the founder-only rule applies to the restored world too.
+	// Without this a restarted server would let anyone build inside every existing settlement.
+	RegisterStructure(Restored, Record.OwnerId, Record.FounderName);
+
+	++RestoredStructureCount;
+}
+
+void ALFSettlementRegistry::SaveWorld()
+{
+	if (!HasAuthority() || !NakamaClient || !bWorldLoaded || bSaveInFlight)
+	{
+		return;
+	}
+
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	// Serialise the live structure set, not the registry's own records: the actors are the
+	// authority on what exists, so a destroyed building cannot linger in the document.
+	TArray<TSharedPtr<FJsonValue>> Entries;
+	for (TActorIterator<ALFStructure> It(World); It; ++It)
+	{
+		ALFStructure* Structure = *It;
+		if (!Structure || !Structure->IsConstructionComplete())
+		{
+			continue;
+		}
+
+		const FVector Location = Structure->GetActorLocation();
+		TSharedPtr<FJsonObject> Entry = MakeShared<FJsonObject>();
+		Entry->SetStringField(TEXT("id"), Structure->GetStructureId());
+		Entry->SetStringField(TEXT("ownerId"), Structure->GetOwnerId());
+		Entry->SetStringField(TEXT("founderName"), Structure->GetOwnerCharacterName());
+		Entry->SetNumberField(TEXT("yaw"), Structure->GetActorRotation().Yaw);
+
+		TSharedPtr<FJsonObject> Position = MakeShared<FJsonObject>();
+		Position->SetNumberField(TEXT("x"), Location.X);
+		Position->SetNumberField(TEXT("y"), Location.Y);
+		Position->SetNumberField(TEXT("z"), Location.Z);
+		Entry->SetObjectField(TEXT("position"), Position);
+
+		Entries.Add(MakeShared<FJsonValueObject>(Entry));
+	}
+
+	const FString Key = FString::Printf(TEXT("world_%d_%d"), WorldSaveSeq + 1, FMath::RandRange(1000, 999999));
+	TSharedPtr<FJsonObject> Payload = MakeShared<FJsonObject>();
+	Payload->SetStringField(TEXT("idempotencyKey"), Key);
+	Payload->SetNumberField(TEXT("seq"), WorldSaveSeq + 1);
+	Payload->SetArrayField(TEXT("structures"), Entries);
+
+	FString Serialised;
+	const TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&Serialised);
+	FJsonSerializer::Serialize(Payload.ToSharedRef(), Writer);
+
+	// Advance the sequence only once the write is actually issued: a failed serialise must not
+	// burn a sequence number, or the backend would reject the next real save as stale.
+	++WorldSaveSeq;
+	bSaveInFlight = true;
+
+	NakamaClient->CallRpc(TEXT("lf_save_world"), Serialised,
+		FLFNakamaRpcDone::CreateLambda([this](bool bTransportOk, const FString& Response)
+		{
+			bSaveInFlight = false;
+			if (!bTransportOk)
+			{
+				UE_LOG(LogTemp, Warning, TEXT("LF World: save failed (transport); the stored world is unchanged."));
+				return;
+			}
+			UE_LOG(LogTemp, Log, TEXT("LF World: saved %d structure(s)."), RestoredStructureCount);
+		}));
 }
