@@ -155,3 +155,30 @@ Infrastructure cost so far: **$0** (local only).
 - [~] 11. UE project compiles ✓ — vertical-slice map/gameplay next (Phase 1)
 - [~] 12. Nakama server running ✓ — client auth + dedicated server prototype next (Phase 2)
 - [ ] 13. Automated QA + CI — Phase 2
+
+## 2026-12-27 snapshot (later work; supersedes the "Next five tasks" list above)
+
+Verified by run this date:
+- **Structures persist across a server restart.** world_restart_test.ps1: baseline lf_world 1110|9 -> run 1
+  "LF World: saved 10 structure(s)" -> process killed -> fresh process "restored 10 structure(s) from the
+  world document (seq 1111)" PASS. Later runs reached 29 structures restored. Backend suite nakama_world_smoke 17/17
+  (WORLD_RESTART_SURVIVAL PASS). Save-path fix: a save requested while another was in flight was dropped.
+- **Discoveries persist** (lf_character discoveries list; restored on join).
+- **Owner-only demolition (X)** plus a client-originated ServerDemolish probe; self-check 2 passed / 0 failed.
+- **Discovery UX**: J archive panel (site title + lore), toast + discovery chime on journal growth, scan
+  feedback ("nothing chartable in range" / "already charted"), beacon breathing + 1.6 s charted pulse,
+  HUD compass (heading, nearest charted site bearing/distance, unnamed nearest uncharted signal),
+  onboarding OBJECTIVES checklist and a complete controls hint (F/B/X/J/T).
+- **Audio**: original synthesized set (Art/Source/generate_audio.py -> import_audio.py -> /Game/Audio):
+  scan ping, discovery chime, denied tick, harvest tick, build thud, looping ambience. Cook verified to
+  include them; audible playback not verified (harness runs -nosound).
+- **Stamina** (server-authoritative, replicated 0..100; drains 15/s while sprinting, regens 10/s).
+- **Performance measured** (simulation only, -nullrhi, 2 clients): server steady-state windows avg 3.0-5.2 ms,
+  p95 5.5-10.6 ms, zero frames >33 ms; big hitches only in the first two windows (startup / self-checks).
+  Client process ~0.51 ms avg. No GPU/rendering numbers, no Insights trace.
+- **Harness**: 2-client run 7/7 gates PASS. Gates include client->server Interact RPC and ServerDemolish RPC;
+  joins/authority/probe gates fall back to client heartbeat counters when the shared server log is deleted
+  by a sibling test script. Earlier 10-client functional run 10/10 joined.
+
+Still open: dedicated-server target (KI-007, launcher engine lacks Win64 Server), blockout art quality (KI-011),
+no GPU frame-time measurement, no trade UI audit in docs beyond the in-game panel, no menu/main-menu flow.
