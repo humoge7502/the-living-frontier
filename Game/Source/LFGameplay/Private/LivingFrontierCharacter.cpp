@@ -313,6 +313,29 @@ void ALivingFrontierCharacter::Scan()
 		return;
 	}
 
+	// Local UX feedback only: the server still re-traces and decides whether the scan is accepted.
+	// These messages exist because a scan that found nothing used to be completely silent, which
+	// reads as a broken keypress rather than as "you are not aimed at a site".
+	const ALFDiscoverySite* Aimed = Cast<ALFDiscoverySite>(TraceScannableTarget());
+	if (!Aimed)
+	{
+		if (GEngine && IsLocallyControlled())
+		{
+			GEngine->AddOnScreenDebugMessage(-1, 2.f, FColor::Silver,
+				TEXT("Survey: nothing chartable in range."));
+		}
+		return;
+	}
+	if (HasDiscovered(Aimed->SiteId))
+	{
+		if (GEngine && IsLocallyControlled())
+		{
+			GEngine->AddOnScreenDebugMessage(-1, 2.f, FColor::Silver,
+				FString::Printf(TEXT("Survey: %s is already charted."), *Aimed->DisplayName.ToString()));
+		}
+		return;
+	}
+
 	if (HasAuthority())
 	{
 		TryScanTarget(TraceScannableTarget());

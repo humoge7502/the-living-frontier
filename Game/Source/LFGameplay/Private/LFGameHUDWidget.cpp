@@ -116,6 +116,60 @@ void ULFGameHUDWidget::NativeConstruct()
 		ArchiveHeader->SetFont(HeaderFont);
 	}
 	ArchiveHeader->SetColorAndOpacity(FSlateColor(FLinearColor(0.55f, 0.95f, 0.85f)));
+
+	// --- Discovery toast -----------------------------------------------------
+	// A survey that succeeds previously gave the player no visible signal at all - the site turned
+	// cyan and the counter ticked up, but nothing said what had been found or what it paid. This
+	// is the moment-of-discovery feedback, distinct from the archive which is the record.
+	DiscoveryToastText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("DiscoveryToast"));
+	{
+		FSlateFontInfo ToastFont = DiscoveryToastText->GetFont();
+		ToastFont.Size = 22;
+		DiscoveryToastText->SetFont(ToastFont);
+	}
+	DiscoveryToastText->SetColorAndOpacity(FSlateColor(FLinearColor(0.85f, 1.f, 0.95f)));
+	DiscoveryToastText->SetShadowOffset(FVector2D(2.f, 2.f));
+	DiscoveryToastText->SetAutoWrapText(true);
+	DiscoveryToastText->SetJustification(ETextJustify::Center);
+	DiscoveryToastText->SetVisibility(ESlateVisibility::Collapsed);
+	if (UCanvasPanelSlot* ToastSlot = Cast<UCanvasPanelSlot>(Root->AddChild(DiscoveryToastText)))
+	{
+		ToastSlot->SetAnchors(FAnchors(0.5f, 0.22f, 0.5f, 0.22f));
+		ToastSlot->SetAlignment(FVector2D(0.5f, 0.5f));
+		ToastSlot->SetOffsets(FMargin(-380.f, -60.f, 380.f, 60.f));
+		ToastSlot->SetAutoSize(false);
+	}
+}
+
+void ULFGameHUDWidget::ShowDiscoveryToast(const FString& SiteId)
+{
+	if (!DiscoveryToastText)
+	{
+		return;
+	}
+
+	// Resolve the id to the live site so the toast shows the authored title, lore and reward.
+	const ALFDiscoverySite* Site = nullptr;
+	if (UWorld* World = GetWorld())
+	{
+		for (TActorIterator<ALFDiscoverySite> It(World); It; ++It)
+		{
+			if (It->SiteId.ToString() == SiteId)
+			{
+				Site = *It;
+				break;
+			}
+		}
+	}
+
+	const FString Text = Site
+		? FString::Printf(TEXT("SURVEYED  -  %s\n%s\n+%d XP    +%d credits    [J] archive"),
+			*Site->DisplayName.ToString(), *Site->Lore.ToString(), Site->XpReward, Site->CreditReward)
+		: FString::Printf(TEXT("SURVEYED  -  %s"), *SiteId);
+
+	DiscoveryToastText->SetText(FText::FromString(Text));
+	DiscoveryToastText->SetVisibility(ESlateVisibility::HitTestInvisible);
+	DiscoveryToastRemaining = 6.f;
 }
 
 void ULFGameHUDWidget::ToggleArchive()
@@ -305,6 +359,35 @@ void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 	{
 		ArchiveCachedCount = Character->GetDiscoveryCount();
 		RefreshArchive(Character);
+	}
+
+	// A new journal entry is the moment a discovery lands, however it was recorded (a fresh scan or
+	// a replicated record), so the toast hangs off the journal size rather than off the scan call.
+	// That keeps server-host and remote-client feedback identical and does not depend on the
+	// client having been the one to fire the scan.
+	const int32 JournalNow = Character->GetDiscoveryCount();
+	if (DiscoveryCountSeen < 0)
+	{
+		// First tick: a restored journal arriving from the backend must not replay as a burst of
+		// toasts for discoveries the player made in an earlier session.
+		DiscoveryCountSeen = JournalNow;
+	}
+	else if (JournalNow > DiscoveryCountSeen)
+	{
+		DiscoveryCountSeen = JournalNow;
+		const TArray<FString>& Entries = Character->GetDiscoveries();
+		if (Entries.Num() > 0)
+		{
+			ShowDiscoveryToast(Entries.Last());
+		}
+	}
+	if (DiscoveryToastRemaining > 0.f && DiscoveryToastText)
+	{
+		DiscoveryToastRemaining -= InDeltaTime;
+		if (DiscoveryToastRemaining <= 0.f)
+		{
+			DiscoveryToastText->SetVisibility(ESlateVisibility::Collapsed);
+		}
 	}
 
 	// -lfautotest: display the server-authored counters. A client shows values it cannot write.

@@ -246,6 +246,14 @@ $results['Client inventory writes refused'] = [pscustomobject]@{
 
 $rpcPassLine = Select-String -InputObject $serverText -Pattern 'RPC probe PASS' -Quiet
 $rpcFailLine = Select-String -InputObject $serverText -Pattern 'RPC PROBE FAILED' -Quiet
+# Fallback: the same replicated counters every client prints on its heartbeat. They originate on
+# the server (the client only reads RpcProbePassed / RpcProbeFailed), so a missing server log
+# must not turn a probe that demonstrably passed into "probe never armed" - which is exactly what
+# happened on 2026-12-27 when a sibling world_restart_test.ps1 deleted LivingFrontier.log mid-run.
+if (-not $rpcPassLine -and -not $rpcFailLine) {
+    $rpcPassLine = Select-String -InputObject ($clientTexts -join "`n") -Pattern 'rpc probe 1 pass' -Quiet
+    $rpcFailLine = Select-String -InputObject ($clientTexts -join "`n") -Pattern 'rpc probe 0 pass / 1 fail' -Quiet
+}
 $results['Client->server RPC (KI-008)'] = [pscustomobject]@{
     Pass = ($rpcPassLine -and -not $rpcFailLine)
     Detail = if ($rpcPassLine) { 'RPC probe PASS - client-originated ServerInteract produced an authoritative harvest' }

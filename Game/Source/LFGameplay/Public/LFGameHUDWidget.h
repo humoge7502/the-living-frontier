@@ -29,6 +29,23 @@ private:
 	 */
 	void RefreshArchive(class ALivingFrontierCharacter* Character);
 
+	/**
+	 * Shows the "surveyed" toast for one site: its title, its lore and the reward paid.
+	 *
+	 * Fired when the replicated journal grows, so the feedback arrives on the same frame the
+	 * discovery lands regardless of whether the pawn is the listen-server host or a remote client.
+	 */
+	void ShowDiscoveryToast(const FString& SiteId);
+
+	UPROPERTY()
+	TObjectPtr<UTextBlock> DiscoveryToastText;
+
+	/** Seconds the toast stays on screen; counts down in NativeTick. */
+	float DiscoveryToastRemaining = 0.f;
+
+	/** Journal size on the previous tick; a rise is a new discovery. -1 until first tick. */
+	int32 DiscoveryCountSeen = -1;
+
 	UPROPERTY()
 	TObjectPtr<class UBorder> ArchivePanel;
 
