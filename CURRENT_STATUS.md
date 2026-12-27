@@ -182,3 +182,32 @@ Verified by run this date:
 
 Still open: dedicated-server target (KI-007, launcher engine lacks Win64 Server), blockout art quality (KI-011),
 no GPU frame-time measurement, no trade UI audit in docs beyond the in-game panel, no menu/main-menu flow.
+
+## 2026-12-27 late snapshot — chat, trade wire proof, art meshes
+
+Supersedes the harness count in the snapshot above.
+
+- **Chat (T-038, verified).** `ALFChatRelay` is server-authoritative: it validates, normalises,
+  rate-limits (one line per 0.35 s per player) and publishes every line, then replicates a bounded
+  8-line transcript. It refuses empty/whitespace-only text and messages over 160 chars (the length
+  check runs in `ServerSay_Validate` before any bandwidth is spent), and collapses newlines so a
+  message cannot forge a second speaker's name. `ALivingFrontierCharacter::ServerSay` is the only
+  entry point, so a line always carries the sender's own PlayerState name. Enter opens the chat
+  panel, Escape closes it, and opening chat closes the trade panel first so they never compete
+  for the input mode. Evidence: `Documentation/AUDITS/2026-12-27-chat-2client.md` — 13/13 gates
+  PASS including the chat wire probe and the refusal self-check. Limits recorded as KI-028 (one
+  global channel, no private messaging or moderation, transcript not persisted).
+- **Trading proven over the wire.** `ServerRequestTrade`, `ServerAcceptTrade` and
+  `ServerCancelTrade` are each fired from a real remote client in one run; the server judges each
+  step from broker state. Evidence: `Documentation/AUDITS/2026-12-27-trade-accept-cancel-wire-2client.md`.
+- **Imported art meshes (T-022, verified).** Editor verifier passes: all 7 `SM_*` meshes load as
+  StaticMesh with real triangle counts. The cooked build contains all 7 plus 16 materials. A cooked
+  run spawned 4 grazers + 1 predator with zero `could not load species mesh` warnings, and the
+  player pawn logs `LF BodyMesh: 'BlockoutMesh' resolved to 'SM_Explorer'`. Evidence:
+  `Documentation/AUDITS/2026-12-27-art-meshes-verified.md`. These are placeholder-quality meshes,
+  not production art.
+- **Harness baseline is now 13/13 gates** (2 clients, 70–110 s): the previous 7 plus trade
+  request/accept/cancel wire probes, chat wire probe and chat validation refusals.
+- **Still open:** dedicated-server target (KI-007), KI-024 high spawns (PlayerStart measured at Z=250,
+  so not the source; origin still unexplained), KI-027 intermittent demolish probe, no GPU
+  frame-time measurement, placeholder-quality art, no menu/main-menu flow.
