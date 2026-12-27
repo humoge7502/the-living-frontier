@@ -324,6 +324,15 @@ $results['Chat validation refusals'] = [pscustomobject]@{
              else { 'refusal self-check never ran (called at the start of the chat probe)' }
 }
 
+$sprintWirePass = Select-String -InputObject $serverText -Pattern 'sprint wire probe PASS' -Quiet
+$sprintWireFail = Select-String -InputObject $serverText -Pattern 'SPRINT WIRE PROBE FAILED' -Quiet
+$results['Client->server sprint RPC'] = [pscustomobject]@{
+    Pass = ($sprintWirePass -and -not $sprintWireFail)
+    Detail = if ($sprintWirePass) { 'sprint wire probe PASS - client-originated ServerSetSprinting raised the server pawn''s MaxWalkSpeed' }
+             elseif ($sprintWireFail) { 'SPRINT WIRE PROBE FAILED - see server log' }
+             else { 'sprint wire probe never ran (chained after the chat wire probe)' }
+}
+
 # --- Report ---
 Write-Host ""
 Write-Host "== RESULTS ==" -ForegroundColor Cyan

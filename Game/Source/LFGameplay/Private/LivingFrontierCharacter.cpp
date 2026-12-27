@@ -603,6 +603,20 @@ void ALivingFrontierCharacter::ServerDemolish_Implementation()
 	TryDemolishTarget(TraceInteractTarget());
 }
 
+void ALivingFrontierCharacter::RequestSprint(bool bWantsSprint)
+{
+	// Same entry points the Shift binding calls; on a client those forward the intent to the
+	// server via ServerSetSprinting, which is what the remote-client probe is checking.
+	if (bWantsSprint)
+	{
+		BeginSprint();
+	}
+	else
+	{
+		EndSprint();
+	}
+}
+
 void ALivingFrontierCharacter::Say(const FString& Text)
 {
 	if (HasAuthority())

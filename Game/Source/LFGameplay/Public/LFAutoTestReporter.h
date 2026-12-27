@@ -300,6 +300,30 @@ private:
 	/** Relay AcceptedCount when the chat probe armed; a line beyond it is a new line. */
 	int32 ChatWireBaselineCount = 0;
 
+	/**
+	 * Server-only. Remote-client sprint probe (KI-029): asks the remote client to request a sprint
+	 * and checks the server's own copy of the pawn took it (MaxWalkSpeed moved from walk to sprint).
+	 * 0 = idle, 1 = sprint on, 2 = sprint off.
+	 */
+	void ArmSprintWireProbe();
+	void PollSprintWireProbe();
+
+	UPROPERTY(Replicated)
+	int32 SprintWireStep = 0;
+
+	int32 SprintWireStepFired = 0;
+
+	UPROPERTY(Replicated)
+	int32 SprintWireProbePassed = 0;
+
+	UPROPERTY(Replicated)
+	int32 SprintWireProbeFailed = 0;
+
+	/** Server-side baseline: the remote pawn's MaxWalkSpeed before the client asked for sprint. */
+	float SprintWalkSpeedBaseline = 0.f;
+
+	int32 SprintWirePolls = 0;
+
 	float TickAccumulator = 0.f;
 
 	/**
@@ -374,4 +398,5 @@ private:
 	FTimerHandle DemolishProbeTimer;
 	FTimerHandle TradeCheckTimer;
 	FTimerHandle ChatCheckTimer;
+	FTimerHandle SprintCheckTimer;
 };

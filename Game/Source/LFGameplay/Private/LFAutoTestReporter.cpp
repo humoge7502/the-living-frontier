@@ -4,6 +4,7 @@
 #include "Engine/DamageEvents.h"
 #include "Engine/StaticMeshActor.h"
 #include "EngineUtils.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
 #include "Kismet/GameplayStatics.h"
@@ -62,6 +63,9 @@ void ALFAutoTestReporter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	DOREPLIFETIME(ALFAutoTestReporter, ChatWireProbeFailed);
 	DOREPLIFETIME(ALFAutoTestReporter, ChatRefusalsPassed);
 	DOREPLIFETIME(ALFAutoTestReporter, ChatRefusalsFailed);
+	DOREPLIFETIME(ALFAutoTestReporter, SprintWireStep);
+	DOREPLIFETIME(ALFAutoTestReporter, SprintWireProbePassed);
+	DOREPLIFETIME(ALFAutoTestReporter, SprintWireProbeFailed);
 }
 
 void ALFAutoTestReporter::BeginPlay()
@@ -252,6 +256,21 @@ void ALFAutoTestReporter::Tick(float DeltaSeconds)
 				UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest CLIENT: chat wire step %d - saying the probe marker (net mode %d)."),
 					ChatWireStep, static_cast<int32>(World->GetNetMode()));
 				ChatPawn->Say(ChatProbeMarker);
+			}
+		}
+
+		// Sprint wire step (KI-029): the remote client asks for sprint/stop through the player-facing
+		// verb, which forwards to the server; the server checks its own copy of the pawn took it.
+		if (SprintWireStep != 0 && SprintWireStepFired != SprintWireStep)
+		{
+			if (ALivingFrontierCharacter* SprintPawn = Cast<ALivingFrontierCharacter>(
+				UGameplayStatics::GetPlayerPawn(this, 0)))
+			{
+				SprintWireStepFired = SprintWireStep;
+				const bool bWantsSprint = SprintWireStep == 1;
+				UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest CLIENT: sprint wire step %d - RequestSprint(%d) (net mode %d)."),
+					SprintWireStep, bWantsSprint ? 1 : 0, static_cast<int32>(World->GetNetMode()));
+				SprintPawn->RequestSprint(bWantsSprint);
 			}
 		}
 
@@ -1340,6 +1359,18 @@ void ALFAutoTestReporter::ArmTradeSelfCheck()
 	// offerer rather than depending on where the earlier probes left them.
 	Partner->SetActorLocation(Offerer->GetActorLocation() + FVector(150.f, 0.f, 0.f), false, nullptr, ETeleportType::TeleportPhysics);
 
+	// Move every other ready player away from the offerer. Now that spawns are no longer thrown
+	// sky-high, both clients can stand within 150cm of the offerer; the broker's nearest-player
+	// rule would then pick someone other than our chosen partner, and the accept would be refused
+	// as "only the named trading partner can accept this offer" (seen 2026-12-27).
+	for (ALivingFrontierCharacter* Other : Ready)
+	{
+		if (Other && Other != Offerer && Other != Partner)
+		{
+			Other->SetActorLocation(Offerer->GetActorLocation() + FVector(20000.f, 0.f, 0.f), false, nullptr, ETeleportType::TeleportPhysics);
+		}
+	}
+
 	TradeCheckPhase = 1;
 	TradeCheckPolls = 0;
 	UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: trade check armed - offerer '%s' (%d credits) offers 1 to partner '%s' (%d credits)."),
@@ -1438,6 +1469,8 @@ void ALFAutoTestReporter::PollChatWireProbe()
 		}
 
 		ChatWireStep = 0;
+		// Chain the sprint probe after the chat probe settles: it needs the same remote client.
+		GetWorldTimerManager().SetTimer(SprintCheckTimer, this, &ALFAutoTestReporter::ArmSprintWireProbe, 1.5f, false);
 		return;
 	}
 
@@ -1451,6 +1484,94 @@ void ALFAutoTestReporter::PollChatWireProbe()
 	}
 
 	GetWorldTimerManager().SetTimer(ChatCheckTimer, this, &ALFAutoTestReporter::PollChatWireProbe, 0.5f, false);
+}
+
+void ALFAutoTestReporter::ArmSprintWireProbe()
+{
+	if (!HasAuthority() || !GetWorld())
+	{
+		return;
+	}
+
+	APlayerController* PC = ProbeController.Get();
+	ALivingFrontierCharacter* ClientPawn = PC ? Cast<ALivingFrontierCharacter>(PC->GetPawn()) : nullptr;
+	UCharacterMovementComponent* Move = ClientPawn ? ClientPawn->GetCharacterMovement() : nullptr;
+	if (!Move)
+	{
+		++SprintWireProbeFailed;
+		UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: SPRINT WIRE PROBE FAILED - no remote client pawn when arming."));
+		return;
+	}
+
+	SprintWalkSpeedBaseline = Move->MaxWalkSpeed;
+	SprintWirePolls = 0;
+	SprintWireStep = 1;
+	UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: sprint wire probe armed - waiting for remote client's RequestSprint(true); server MaxWalkSpeed baseline %.0f."),
+		SprintWalkSpeedBaseline);
+
+	GetWorldTimerManager().SetTimer(SprintCheckTimer, this, &ALFAutoTestReporter::PollSprintWireProbe, 0.5f, false);
+}
+
+void ALFAutoTestReporter::PollSprintWireProbe()
+{
+	if (!HasAuthority() || !GetWorld())
+	{
+		return;
+	}
+
+	APlayerController* PC = ProbeController.Get();
+	ALivingFrontierCharacter* ClientPawn = PC ? Cast<ALivingFrontierCharacter>(PC->GetPawn()) : nullptr;
+	UCharacterMovementComponent* Move = ClientPawn ? ClientPawn->GetCharacterMovement() : nullptr;
+	if (!Move)
+	{
+		++SprintWireProbeFailed;
+		return;
+	}
+
+	if (SprintWireStep == 1)
+	{
+		// Pass condition: the SERVER'S OWN copy of the remote pawn left walk speed for sprint speed.
+		// Before the fix the server copy never saw the client's sprint at all, so this stayed 600.
+		if (Move->MaxWalkSpeed > SprintWalkSpeedBaseline + 100.f)
+		{
+			++SprintWireProbePassed;
+			UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: sprint wire probe PASS - a client-originated ServerSetSprinting moved server MaxWalkSpeed %.0f -> %.0f."),
+				SprintWalkSpeedBaseline, Move->MaxWalkSpeed);
+			// Ask the client to stop, and confirm the server returns to walk speed.
+			SprintWireStep = 2;
+			SprintWirePolls = 0;
+			GetWorldTimerManager().SetTimer(SprintCheckTimer, this, &ALFAutoTestReporter::PollSprintWireProbe, 0.5f, false);
+			return;
+		}
+		if (++SprintWirePolls > 30)
+		{
+			++SprintWireProbeFailed;
+			SprintWireStep = 0;
+			UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: SPRINT WIRE PROBE FAILED - server MaxWalkSpeed stayed %.0f (baseline %.0f) after the client requested sprint."),
+				Move->MaxWalkSpeed, SprintWalkSpeedBaseline);
+			return;
+		}
+	}
+	else if (SprintWireStep == 2)
+	{
+		if (Move->MaxWalkSpeed <= SprintWalkSpeedBaseline + 1.f)
+		{
+			UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: sprint wire probe stop confirmed - server MaxWalkSpeed back to %.0f."),
+				Move->MaxWalkSpeed);
+			SprintWireStep = 0;
+			return;
+		}
+		if (++SprintWirePolls > 30)
+		{
+			++SprintWireProbeFailed;
+			SprintWireStep = 0;
+			UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: SPRINT WIRE PROBE FAILED - server MaxWalkSpeed stayed %.0f after the client released sprint."),
+				Move->MaxWalkSpeed);
+			return;
+		}
+	}
+
+	GetWorldTimerManager().SetTimer(SprintCheckTimer, this, &ALFAutoTestReporter::PollSprintWireProbe, 0.5f, false);
 }
 
 void ALFAutoTestReporter::RunChatRefusalSelfCheck()

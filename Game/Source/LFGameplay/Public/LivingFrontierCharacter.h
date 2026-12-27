@@ -204,6 +204,13 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "LF|Social")
 	void Say(const FString& Text);
 
+	/**
+	 * Player-facing sprint verb (KI-029 probe): the same BeginSprint/EndSprint the input bindings
+	 * call, made callable by a probe on the local pawn. On a client it forwards to the server.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "LF|Movement")
+	void RequestSprint(bool bWantsSprint);
+
 protected:
 	void MoveForward(float Value);
 	void MoveRight(float Value);
