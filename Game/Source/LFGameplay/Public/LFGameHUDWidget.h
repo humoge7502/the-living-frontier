@@ -51,6 +51,12 @@ private:
 	/** Ferrite count on the previous tick; a rise is a successful harvest. -1 until first tick. */
 	int32 FerriteCountSeen = -1;
 
+	/** Health on the previous tick; a fall is damage. -1 until first tick. */
+	int32 HealthSeen = -1;
+
+	/** Seconds remaining on the red damage flash behind the health readout. */
+	float HealthFlashRemaining = 0.f;
+
 	UPROPERTY()
 	TObjectPtr<class USoundBase> AmbienceSound;
 

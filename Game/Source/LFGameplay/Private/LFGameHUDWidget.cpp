@@ -318,6 +318,26 @@ void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 	{
 		HealthText->SetText(FText::FromString(
 			FString::Printf(TEXT("Health: %d / %d"), Character->GetHealth(), Character->GetMaxHealth())));
+
+		// Damage flash: a fall in the replicated health is the one signal of being hit every
+		// machine shares (the damage itself is server-only). The readout blinks bright red for a
+		// moment so a hit reads even when the player is looking away from the bar.
+		const int32 HealthNow = Character->GetHealth();
+		if (HealthSeen >= 0 && HealthNow < HealthSeen)
+		{
+			HealthFlashRemaining = 0.35f;
+		}
+		HealthSeen = HealthNow;
+
+		if (HealthFlashRemaining > 0.f)
+		{
+			HealthFlashRemaining -= InDeltaTime;
+			HealthText->SetColorAndOpacity(FSlateColor(FLinearColor(1.f, 0.15f, 0.1f)));
+		}
+		else
+		{
+			HealthText->SetColorAndOpacity(FSlateColor(FLinearColor(1.f, 0.55f, 0.5f)));
+		}
 	}
 	if (StaminaText)
 	{
