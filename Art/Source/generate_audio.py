@@ -1,0 +1,156 @@
+"""Generate the original audio set for The Living Frontier.
+
+Pure standard-library synthesis: every sound is built from sine partials, noise
+and envelopes defined in this file. No samples, no third-party libraries, so
+provenance is unambiguous - these are original assets produced by the project's
+own pipeline (same philosophy as generate_assets.py for meshes).
+
+Run:    python Art/Source/generate_audio.py
+Output: Art/Source/wav/*.wav  (44.1 kHz mono 16-bit PCM)
+"""
+
+import math
+import os
+import random
+import struct
+import wave
+
+SR = 44100
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+OUT_DIR = os.path.join(SCRIPT_DIR, "wav")
+
+
+def write_wav(name, samples):
+    os.makedirs(OUT_DIR, exist_ok=True)
+    path = os.path.join(OUT_DIR, name)
+    with wave.open(path, "w") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(SR)
+        frames = b"".join(
+            struct.pack("<h", max(-32767, min(32767, int(s * 32767))))
+            for s in samples
+        )
+        w.writeframes(frames)
+    print(f"wrote {path} ({len(samples) / SR:.2f}s)")
+    return path
+
+
+def sine_tone(freq, dur, amp=0.5, attack=0.008, decay=6.0, phase=0.0):
+    """Decaying sine: quick attack then exponential decay."""
+    n = int(SR * dur)
+    out = []
+    w = 2.0 * math.pi * freq
+    for i in range(n):
+        t = i / SR
+        env = min(1.0, t / attack) if attack > 0 else 1.0
+        out.append(amp * env * math.exp(-decay * t) * math.sin(w * t + phase))
+    return out
+
+
+def sweep(f0, f1, dur, amp=0.45, attack=0.01, decay=10.0):
+    """Linear frequency sweep with a decaying envelope (the scan ping)."""
+    n = int(SR * dur)
+    out = []
+    phase = 0.0
+    for i in range(n):
+        t = i / SR
+        f = f0 + (f1 - f0) * (t / dur)
+        phase += 2.0 * math.pi * f / SR
+        env = min(1.0, t / attack) if attack > 0 else 1.0
+        out.append(amp * env * math.exp(-decay * t) * math.sin(phase))
+    return out
+
+
+def noise_burst(dur, amp=0.35, decay=18.0, lowpass=0.25):
+    """Short filtered noise burst, used for the harvest tick."""
+    n = int(SR * dur)
+    rnd = random.Random(1337)
+    out = []
+    prev = 0.0
+    for i in range(n):
+        t = i / SR
+        white = rnd.uniform(-1.0, 1.0)
+        prev = prev + lowpass * (white - prev)  # one-pole low-pass
+        out.append(amp * math.exp(-decay * t) * prev)
+    return out
+
+
+def mix(*layers):
+    """Sum layers of differing lengths; result length is the longest."""
+    n = max(len(x) for x in layers)
+    out = [0.0] * n
+    for layer in layers:
+        for i, v in enumerate(layer):
+            out[i] += v
+    return out
+
+
+def add_at(base, samples, offset_sec):
+    out = list(base)
+    start = int(offset_sec * SR)
+    if len(out) < start + len(samples):
+        out.extend([0.0] * (start + len(samples) - len(out)))
+    for i, v in enumerate(samples):
+        out[start + i] += v
+    return out
+
+
+def scan_ping():
+    return sweep(760.0, 1680.0, 0.20, amp=0.40, decay=13.0)
+
+
+def discovery_chime():
+    # E5, G5, B5 arpeggio: bright but not shrill.
+    notes = [(659.25, 0.0), (783.99, 0.13), (987.77, 0.26)]
+    layers = []
+    for freq, start in notes:
+        layer = sine_tone(freq, 0.75, amp=0.32, decay=5.0)
+        layers.append(add_at([0.0] * int(SR * start), layer, 0.0))
+    return mix(*layers)
+
+
+def denied():
+    # Low, soft double-tick: "not available" without being harsh.
+    a = sine_tone(138.0, 0.16, amp=0.30, decay=16.0)
+    return add_at(a, sine_tone(138.0, 0.16, amp=0.24, decay=16.0), 0.16)
+
+
+def harvest_tick():
+    return noise_burst(0.14, amp=0.4, decay=22.0, lowpass=0.2)
+
+
+def build_thud():
+    low = sine_tone(84.0, 0.55, amp=0.45, decay=7.0)
+    mid = sine_tone(140.0, 0.35, amp=0.22, decay=11.0)
+    return mix(low, mid)
+
+
+def ambience_loop(dur=12.0):
+    """Slow drifting drone that loops cleanly: LFOs complete whole cycles."""
+    n = int(SR * dur)
+    partials = [(55.0, 0.16, 2), (82.5, 0.11, 3), (110.0, 0.09, 5), (165.0, 0.05, 7)]
+    out = []
+    for i in range(n):
+        t = i / SR
+        v = 0.0
+        for freq, amp, lfo_cycles in partials:
+            # whole-number LFO cycles over the loop length => seamless wrap
+            lfo = 0.55 + 0.45 * math.sin(2.0 * math.pi * lfo_cycles * t / dur)
+            v += amp * lfo * math.sin(2.0 * math.pi * freq * t)
+        out.append(v)
+    return out
+
+
+def main():
+    write_wav("S_ScanPing.wav", scan_ping())
+    write_wav("S_DiscoveryChime.wav", discovery_chime())
+    write_wav("S_Denied.wav", denied())
+    write_wav("S_Harvest.wav", harvest_tick())
+    write_wav("S_Build.wav", build_thud())
+    write_wav("S_Ambience.wav", ambience_loop())
+    print("audio generation complete")
+
+
+if __name__ == "__main__":
+    main()

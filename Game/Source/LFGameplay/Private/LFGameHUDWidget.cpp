@@ -1,6 +1,7 @@
 #include "LFGameHUDWidget.h"
 
 #include "Blueprint/WidgetTree.h"
+#include "Components/AudioComponent.h"
 #include "Components/Border.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
@@ -14,6 +15,7 @@
 #include "LFResourceNode.h"
 #include "LFWorkbench.h"
 #include "LivingFrontierCharacter.h"
+#include "Sound/SoundBase.h"
 
 namespace
 {
@@ -139,6 +141,18 @@ void ULFGameHUDWidget::NativeConstruct()
 		ToastSlot->SetOffsets(FMargin(-380.f, -60.f, 380.f, 60.f));
 		ToastSlot->SetAutoSize(false);
 	}
+
+	// --- Audio ---------------------------------------------------------------
+	// Original synthesized set (Art/Source/generate_audio.py -> import_audio.py). Loaded by path so
+	// a missing asset is silent rather than a hard failure.
+	DiscoveryChimeSound = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/S_DiscoveryChime.S_DiscoveryChime"));
+	AmbienceSound = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/S_Ambience.S_Ambience"));
+	if (AmbienceSound)
+	{
+		// One looping drone for the life of the HUD. SpawnSound2D on the widget's world context
+		// plays for the local player only, which is what an ambience bed should do.
+		AmbienceComponent = UGameplayStatics::SpawnSound2D(this, AmbienceSound, 0.35f);
+	}
 }
 
 void ULFGameHUDWidget::ShowDiscoveryToast(const FString& SiteId)
@@ -170,6 +184,11 @@ void ULFGameHUDWidget::ShowDiscoveryToast(const FString& SiteId)
 	DiscoveryToastText->SetText(FText::FromString(Text));
 	DiscoveryToastText->SetVisibility(ESlateVisibility::HitTestInvisible);
 	DiscoveryToastRemaining = 6.f;
+
+	if (DiscoveryChimeSound)
+	{
+		UGameplayStatics::PlaySound2D(this, DiscoveryChimeSound);
+	}
 }
 
 void ULFGameHUDWidget::ToggleArchive()

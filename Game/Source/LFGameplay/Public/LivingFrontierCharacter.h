@@ -36,6 +36,8 @@ class LFGAMEPLAY_API ALivingFrontierCharacter : public ACharacter
 public:
 	ALivingFrontierCharacter();
 
+	virtual void BeginPlay() override;
+
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
@@ -284,6 +286,13 @@ protected:
 
 private:
 	void ApplyScannerState(bool bNewHasScanner);
+
+	/** Local feedback sounds, loaded in BeginPlay from /Game/Audio (original synthesized set). */
+	UPROPERTY()
+	TObjectPtr<class USoundBase> ScanPingSound;
+
+	UPROPERTY()
+	TObjectPtr<class USoundBase> DeniedSound;
 
 	UPROPERTY(VisibleAnywhere, Category = "LF|Camera")
 	TObjectPtr<USpringArmComponent> CameraBoom;

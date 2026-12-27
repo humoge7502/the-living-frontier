@@ -19,6 +19,7 @@
 #include "LFStructure.h"
 #include "LFWorkbench.h"
 #include "Net/UnrealNetwork.h"
+#include "Sound/SoundBase.h"
 #include "UObject/ConstructorHelpers.h"
 
 ALivingFrontierCharacter::ALivingFrontierCharacter()
@@ -96,6 +97,17 @@ void ALivingFrontierCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProper
 	DOREPLIFETIME(ALivingFrontierCharacter, Xp);
 	DOREPLIFETIME(ALivingFrontierCharacter, Health);
 	DOREPLIFETIME(ALivingFrontierCharacter, Discoveries);
+}
+
+void ALivingFrontierCharacter::BeginPlay()
+{
+	Super::BeginPlay();
+
+	// Local feedback sounds: the original synthesized set imported by
+	// Art/Source/import_audio.py. Loaded by path so a missing asset degrades to
+	// silence rather than a cook-time warning.
+	ScanPingSound = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/S_ScanPing.S_ScanPing"));
+	DeniedSound = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/S_Denied.S_Denied"));
 }
 
 void ALivingFrontierCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
@@ -319,6 +331,10 @@ void ALivingFrontierCharacter::Scan()
 	const ALFDiscoverySite* Aimed = Cast<ALFDiscoverySite>(TraceScannableTarget());
 	if (!Aimed)
 	{
+		if (DeniedSound)
+		{
+			UGameplayStatics::PlaySound2D(this, DeniedSound);
+		}
 		if (GEngine && IsLocallyControlled())
 		{
 			GEngine->AddOnScreenDebugMessage(-1, 2.f, FColor::Silver,
@@ -328,12 +344,23 @@ void ALivingFrontierCharacter::Scan()
 	}
 	if (HasDiscovered(Aimed->SiteId))
 	{
+		if (DeniedSound)
+		{
+			UGameplayStatics::PlaySound2D(this, DeniedSound);
+		}
 		if (GEngine && IsLocallyControlled())
 		{
 			GEngine->AddOnScreenDebugMessage(-1, 2.f, FColor::Silver,
 				FString::Printf(TEXT("Survey: %s is already charted."), *Aimed->DisplayName.ToString()));
 		}
 		return;
+	}
+
+	// The scan itself has fired: a short ping, then the discovery chime plays later from the HUD
+	// when the replicated journal actually grows (so the chime is tied to the real outcome).
+	if (ScanPingSound)
+	{
+		UGameplayStatics::PlaySound2D(this, ScanPingSound);
 	}
 
 	if (HasAuthority())

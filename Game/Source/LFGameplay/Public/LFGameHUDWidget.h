@@ -40,6 +40,17 @@ private:
 	UPROPERTY()
 	TObjectPtr<UTextBlock> DiscoveryToastText;
 
+	/** Original synthesized sounds (Art/Source/import_audio.py), loaded in NativeConstruct. */
+	UPROPERTY()
+	TObjectPtr<class USoundBase> DiscoveryChimeSound;
+
+	UPROPERTY()
+	TObjectPtr<class USoundBase> AmbienceSound;
+
+	/** Looping ambience component so a single drone runs for the life of the HUD. */
+	UPROPERTY()
+	TObjectPtr<class UAudioComponent> AmbienceComponent;
+
 	/** Seconds the toast stays on screen; counts down in NativeTick. */
 	float DiscoveryToastRemaining = 0.f;
 
