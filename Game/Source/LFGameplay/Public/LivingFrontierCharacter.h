@@ -83,6 +83,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "LF|Progression")
 	int32 GetXpToNextLevel() const;
 
+	/** True once the Survey Scanner has been crafted; gates the scan verb. */
+	UFUNCTION(BlueprintCallable, Category = "LF|Discovery")
+	bool CanScan() const { return bHasScanner; }
+
 	/**
 	 * Server-only. Adds XP and applies any level-ups it earns.
 	 * Returns the number of levels gained so callers can announce them.
@@ -109,6 +113,37 @@ public:
 	 */
 	UFUNCTION(BlueprintCallable, Category = "LF|Interact")
 	void Interact();
+
+	/**
+	 * How far in front of the player a structure may be placed. Deliberately shorter than the
+	 * interact range: you build at your feet, not across the basin, and a short reach keeps the
+	 * placement point somewhere the server can re-derive from the pawn's own transform.
+	 */
+	static constexpr float BuildRangeCm = 400.f;
+
+	/**
+	 * The build verb: spends resources and places a structure where the player is looking.
+	 * Same shape as Interact() — the client asks, the server decides — so a modified client
+	 * cannot place free buildings or pick an arbitrary location.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "LF|Build")
+	void BuildStructure();
+
+	/** Server-side placement point, derived from the pawn rather than trusted from the client. */
+	UFUNCTION(BlueprintCallable, Category = "LF|Build")
+	FVector FindBuildSite() const;
+
+	/**
+	 * Server-only construction entry point. Returns the structure it built, or null when the
+	 * player could not pay. Exposed so the automation self-check exercises the same production
+	 * gate a player goes through instead of spawning actors behind its back.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "LF|Build")
+	AActor* TryBuildAt(const FVector& Site);
+
+	/** Structures this player has completed. Server-side count, used by the self-check. */
+	UFUNCTION(BlueprintCallable, Category = "LF|Build")
+	int32 GetStructuresBuilt() const { return StructuresBuilt; }
 
 	/**
 	 * Persistence support. Export returns every inventory stack in the wire DTO shape; Restore
@@ -142,6 +177,10 @@ protected:
 	UFUNCTION(Server, Reliable, WithValidation)
 	void ServerInteract();
 
+	/** Client -> server build request. Carries no target: the server derives the site itself. */
+	UFUNCTION(Server, Reliable, WithValidation)
+	void ServerBuild();
+
 	UFUNCTION()
 	void OnRep_Inventory();
 
@@ -154,13 +193,54 @@ protected:
 	UFUNCTION()
 	void OnRep_Progression();
 
-public:
+	UFUNCTION()
+	void OnRep_Discoveries();
+
+	public:
 	UFUNCTION()
 	void OnRep_Health();
 
 	/** Server-authoritative health. Clients read the replicated value only. */
 	int32 GetHealth() const { return Health; }
 	int32 GetMaxHealth() const { return MaxHealth; }
+
+	/**
+	 * Discovery journal (the exploration pillar's record of progress).
+	 *
+	 * Server-owned and replicated: the client displays it but cannot write it. RecordDiscovery
+	 * is called by ALFDiscoverySite::Discover on the server only, and returns false when the
+	 * site is already known - which is what stops a repeat scan from paying XP twice.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "LF|Discovery")
+	bool RecordDiscovery(FName SiteId);
+
+	UFUNCTION(BlueprintCallable, Category = "LF|Discovery")
+	bool HasDiscovered(FName SiteId) const;
+
+	UFUNCTION(BlueprintCallable, Category = "LF|Discovery")
+	int32 GetDiscoveryCount() const { return Discoveries.Num(); }
+
+	/** Journal contents for the HUD archive line, newest last. */
+	UFUNCTION(BlueprintCallable, Category = "LF|Discovery")
+	const TArray<FString>& GetDiscoveries() const { return Discoveries; }
+
+	/**
+	 * The scan verb, bound to the Scan input action.
+	 *
+	 * Requires the Survey Scanner: before it is crafted there is nothing to survey *with*, and
+	 * giving every player a free scan would remove the reason to craft anything. Like Interact(),
+	 * this is public so the multiplayer harness can drive the real client -> server path.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "LF|Discovery")
+	void Scan();
+
+	/** Shared trace used by Scan() and the HUD's survey prompt. Null when nothing is in range. */
+	UFUNCTION(BlueprintCallable, Category = "LF|Discovery")
+	AActor* TraceScannableTarget() const;
+
+	/** Server-only. Re-validates range against the given site before recording a discovery. */
+	UFUNCTION(BlueprintCallable, Category = "LF|Discovery")
+	bool TryScanTarget(AActor* Target);
 
 	/**
 	 * Damage entry point. Server-only: a client calling this does nothing, so a modified client
@@ -255,4 +335,7 @@ private:
 	/** Seconds between out-of-world checks; the pawn cannot travel far in this window. */
 	float OutOfWorldCheckAccumulator = 0.f;
 	static constexpr float OutOfWorldCheckInterval = 0.5f;
+
+	/** Number of structures this player has paid for. Server-side tally for the self-check. */
+	int32 StructuresBuilt = 0;
 };

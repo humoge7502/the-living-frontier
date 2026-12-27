@@ -8,6 +8,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "LFGameplay.h"
 #include "LFResourceNode.h"
+#include "LFStructure.h"
 #include "LivingFrontierCharacter.h"
 #include "Net/UnrealNetwork.h"
 #include "TimerManager.h"
@@ -269,6 +270,50 @@ void ALFAutoTestReporter::RunAuthoritySelfCheck()
 	{
 		++AuthorityChecksFailed;
 		UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: AUTHORITY CHECK 5 FAILED - lethal damage left health at %d/%d."), Pawn->GetHealth(), Pawn->GetMaxHealth());
+	}
+
+	// Checks 6 and 7 cover the build verb. They run through the production entry point
+	// (TryBuildAt), not by spawning an actor directly, so what is proven is the same path a
+	// player's BuildStructure() takes after the ServerBuild RPC arrives.
+	const ALFStructure* StructureDefaults = GetDefault<ALFStructure>();
+
+	// Check 6 (must fail): with the cost withheld, no structure is created and nothing is charged.
+	if (StructureDefaults)
+	{
+		const int32 HeldBefore = Pawn->GetResourceCount(StructureDefaults->CostResourceId);
+		// Drain the cost resource so affordability is unambiguous regardless of what was gathered.
+		Pawn->RemoveResource(StructureDefaults->CostResourceId, HeldBefore);
+		const FVector Site = Pawn->GetActorLocation() + Pawn->GetActorForwardVector() * 100.f;
+		const int32 BuiltBefore = Pawn->GetStructuresBuilt();
+		AActor* Refused = Pawn->TryBuildAt(Site);
+		if (Refused == nullptr && Pawn->GetStructuresBuilt() == BuiltBefore)
+		{
+			++AuthorityChecksPassed;
+			UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: authority check 6 pass - build refused with no resources held."));
+		}
+		else
+		{
+			++AuthorityChecksFailed;
+			UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: AUTHORITY CHECK 6 FAILED - build succeeded with 0 %s held."), *StructureDefaults->CostResourceId.ToString());
+		}
+
+		// Check 7 (must succeed): grant exactly the cost, build, and confirm the charge landed.
+		Pawn->AddResource(StructureDefaults->CostResourceId, StructureDefaults->CostAmount);
+		const int32 BuiltBeforeOk = Pawn->GetStructuresBuilt();
+		AActor* Built = Pawn->TryBuildAt(Pawn->GetActorLocation() + Pawn->GetActorForwardVector() * 100.f);
+		const int32 HeldAfter = Pawn->GetResourceCount(StructureDefaults->CostResourceId);
+		if (Built != nullptr && Pawn->GetStructuresBuilt() == BuiltBeforeOk + 1 && HeldAfter == 0)
+		{
+			++AuthorityChecksPassed;
+			UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: authority check 7 pass - build succeeded, %d %s charged, structure '%s' spawned."),
+				StructureDefaults->CostAmount, *StructureDefaults->CostResourceId.ToString(), *Built->GetName());
+		}
+		else
+		{
+			++AuthorityChecksFailed;
+			UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: AUTHORITY CHECK 7 FAILED - build with exact cost did not complete (built=%d, held %d -> %d)."),
+				Built != nullptr ? 1 : 0, StructureDefaults->CostAmount, HeldAfter);
+		}
 	}
 
 	UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: authority self-check complete - %d passed, %d failed."), AuthorityChecksPassed, AuthorityChecksFailed);

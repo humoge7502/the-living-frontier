@@ -1,0 +1,109 @@
+#include "LFStructure.h"
+
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "GameFramework/PlayerState.h"
+#include "LivingFrontierCharacter.h"
+#include "Materials/MaterialInterface.h"
+#include "Net/UnrealNetwork.h"
+#include "UObject/ConstructorHelpers.h"
+
+ALFStructure::ALFStructure()
+{
+	PrimaryActorTick.bCanEverTick = false;
+
+	// Every client must see what was built. Direct flag assignment, not SetReplicates():
+	// the setter runs against the CDO before initialization and warns at cook (KI-010).
+	bReplicates = true;
+	SetReplicateMovement(false);
+
+	Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mesh"));
+	RootComponent = Mesh;
+
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeMesh(TEXT("/Engine/BasicShapes/Cube"));
+	if (CubeMesh.Succeeded())
+	{
+		Mesh->SetStaticMesh(CubeMesh.Object);
+	}
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> RockMat(TEXT("/Game/Materials/M_Rock"));
+	if (RockMat.Succeeded())
+	{
+		Mesh->SetMaterial(0, RockMat.Object);
+	}
+
+	// A habitable hut footprint: wide enough to walk around, low enough to see over.
+	Mesh->SetRelativeScale3D(FVector(4.f, 4.f, 3.f));
+	// The cube's origin is its centre, so lift it half its height to sit on the ground.
+	Mesh->SetRelativeLocation(FVector(0.f, 0.f, 150.f));
+
+	Mesh->SetCollisionObjectType(ECC_WorldDynamic);
+	Mesh->SetCollisionResponseToAllChannels(ECR_Ignore);
+	Mesh->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+	Mesh->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
+}
+
+void ALFStructure::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+
+	DOREPLIFETIME(ALFStructure, bConstructionComplete);
+	DOREPLIFETIME(ALFStructure, OwnerCharacterName);
+}
+
+FString ALFStructure::GetCostDescription() const
+{
+	return FString::Printf(TEXT("%d x %s"), CostAmount, *CostResourceId.ToString());
+}
+
+bool ALFStructure::TryCompleteConstruction(ALivingFrontierCharacter* Builder)
+{
+	// Server-only: this is the transaction, not a request. A client calling it changes nothing.
+	if (!HasAuthority() || !Builder)
+	{
+		return false;
+	}
+
+	// Idempotence guard: a structure can only be paid for once, so a doubled RPC (a lagging
+	// client resending, or a bug retrying) cannot charge the builder twice for one building.
+	if (bConstructionComplete)
+	{
+		return true;
+	}
+
+	// RemoveResource is itself server-only and refuses to go negative, so an under-resourced
+	// builder fails here with no partial charge.
+	if (!Builder->RemoveResource(CostResourceId, CostAmount))
+	{
+		if (GEngine)
+		{
+			GEngine->AddOnScreenDebugMessage(-1, 3.f, FColor::Red,
+				FString::Printf(TEXT("Need %s to build (have %d)."),
+					*GetCostDescription(), Builder->GetResourceCount(CostResourceId)));
+		}
+		return false;
+	}
+
+	bConstructionComplete = true;
+	OwnerCharacterName = Builder->GetPlayerState() ? Builder->GetPlayerState()->GetPlayerName() : Builder->GetName();
+	OnRep_ConstructionComplete();
+
+	Builder->AwardXp(XpPerBuild);
+
+	if (GEngine)
+	{
+		GEngine->AddOnScreenDebugMessage(-1, 4.f, FColor::Green,
+			FString::Printf(TEXT("Structure built by %s. Settlement expanded."), *OwnerCharacterName));
+	}
+	return true;
+}
+
+void ALFStructure::OnRep_ConstructionComplete()
+{
+	// Presentation hook. The mesh is already visible on spawn; keeping this explicit means a
+	// later build-up animation (or a "under construction" look) has one place to live, and
+	// clients that receive the actor mid-placement still end in the completed state.
+	if (bConstructionComplete)
+	{
+		Mesh->SetVisibility(true);
+	}
+}

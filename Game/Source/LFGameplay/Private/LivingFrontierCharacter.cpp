@@ -12,6 +12,7 @@
 #include "LFGameplay.h"
 #include "LFPersistenceComponent.h"
 #include "LFResourceNode.h"
+#include "LFStructure.h"
 #include "LFWorkbench.h"
 #include "Net/UnrealNetwork.h"
 #include "UObject/ConstructorHelpers.h"
@@ -106,6 +107,7 @@ void ALivingFrontierCharacter::SetupPlayerInputComponent(UInputComponent* Player
 	PlayerInputComponent->BindAction(TEXT("Sprint"), IE_Pressed, this, &ALivingFrontierCharacter::BeginSprint);
 	PlayerInputComponent->BindAction(TEXT("Sprint"), IE_Released, this, &ALivingFrontierCharacter::EndSprint);
 	PlayerInputComponent->BindAction(TEXT("Interact"), IE_Pressed, this, &ALivingFrontierCharacter::Interact);
+	PlayerInputComponent->BindAction(TEXT("Build"), IE_Pressed, this, &ALivingFrontierCharacter::BuildStructure);
 }
 
 void ALivingFrontierCharacter::MoveForward(float Value)
@@ -259,6 +261,123 @@ bool ALivingFrontierCharacter::TryInteractWith(AActor* Target)
 		return Bench->TryCraftScanner(this);
 	}
 	return false;
+}
+
+void ALivingFrontierCharacter::BuildStructure()
+{
+	if (!IsLocallyControlled())
+	{
+		return;
+	}
+
+	if (HasAuthority())
+	{
+		TryBuildAt(FindBuildSite());
+		return;
+	}
+
+	// Client: ask the server. The request carries no coordinates, so a modified client cannot
+	// choose where its building lands — the server re-derives the site from the pawn's transform.
+	ServerBuild();
+}
+
+bool ALivingFrontierCharacter::ServerBuild_Validate()
+{
+	// Nothing to validate in the payload: the RPC has no arguments, and the server re-runs the
+	// affordability and range checks itself in TryBuildAt. Returning true here is not "trust the
+	// client" — it is that the client sent no data capable of influencing the outcome.
+	return true;
+}
+
+void ALivingFrontierCharacter::ServerBuild_Implementation()
+{
+	const FVector Site = FindBuildSite();
+	UE_LOG(LogLFGameplay, Log, TEXT("LF ServerBuild: pawn '%s' at %s requested build at %s"),
+		*GetName(),
+		*GetActorLocation().ToCompactString(),
+		*Site.ToCompactString());
+	TryBuildAt(Site);
+}
+
+FVector ALivingFrontierCharacter::FindBuildSite() const
+{
+	// Placement is derived from the pawn, never from a client-supplied point. Forward is the
+	// pawn's facing rather than the camera's aim: the server does not drive a remote pawn's
+	// camera boom, so using it here would let the resolved site differ from the one the player
+	// saw (the same reasoning as TraceInteractTarget, KI-017).
+	FVector Forward = GetActorForwardVector();
+	Forward.Z = 0.f;
+	if (!Forward.Normalize())
+	{
+		Forward = FVector::ForwardVector;
+	}
+
+	FVector Site = GetActorLocation() + Forward * BuildRangeCm;
+
+	// Seat the structure on the ground rather than at the pawn's mid-height, so a slope does not
+	// leave it floating or buried.
+	if (GetWorld())
+	{
+		FHitResult Hit;
+		const FCollisionQueryParams Params(FName(TEXT("BuildSiteTrace")), false, this);
+		const FVector Start = Site + FVector(0.f, 0.f, 300.f);
+		const FVector End = Site - FVector(0.f, 0.f, 1000.f);
+		if (GetWorld()->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility, Params))
+		{
+			Site = Hit.ImpactPoint;
+		}
+	}
+	return Site;
+}
+
+AActor* ALivingFrontierCharacter::TryBuildAt(const FVector& Site)
+{
+	if (!HasAuthority() || !GetWorld())
+	{
+		return nullptr;
+	}
+
+	// Range re-validation from the pawn's own position. The RPC carries no location, but the
+	// self-check and any future caller can pass one, so the gate lives here rather than in the
+	// caller. Slack matches the interact path's margin for interpolation and latency.
+	if (FVector::Dist2D(Site, GetActorLocation()) > BuildRangeCm + 150.f)
+	{
+		return nullptr;
+	}
+
+	// Cost gate: refuse before spawning, so a failed build leaves no orphan actor behind.
+	const ALFStructure* Defaults = GetDefault<ALFStructure>();
+	if (!Defaults || GetResourceCount(Defaults->CostResourceId) < Defaults->CostAmount)
+	{
+		if (GEngine)
+		{
+			GEngine->AddOnScreenDebugMessage(-1, 3.f, FColor::Red,
+				FString::Printf(TEXT("Need %s to build (have %d)."),
+					Defaults ? *Defaults->GetCostDescription() : TEXT("resources"),
+					Defaults ? GetResourceCount(Defaults->CostResourceId) : 0));
+		}
+		return nullptr;
+	}
+
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ALFStructure* Built = GetWorld()->SpawnActor<ALFStructure>(
+		ALFStructure::StaticClass(), Site, FRotator(0.f, GetActorRotation().Yaw, 0.f), Params);
+	if (!Built)
+	{
+		return nullptr;
+	}
+
+	// Charging happens inside the structure so ownership and cost stay one transaction; if it
+	// refuses, the actor is already spawned, so remove it rather than leaving a free building.
+	if (!Built->TryCompleteConstruction(this))
+	{
+		Built->Destroy();
+		return nullptr;
+	}
+
+	++StructuresBuilt;
+	return Built;
 }
 
 FLFInventoryEntry* ALivingFrontierCharacter::FindInventoryEntry(FName ResourceId)
