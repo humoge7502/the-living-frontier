@@ -47,6 +47,9 @@ void ALFAutoTestReporter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	DOREPLIFETIME(ALFAutoTestReporter, DemolishChecksFailed);
 	DOREPLIFETIME(ALFAutoTestReporter, TradeChecksPassed);
 	DOREPLIFETIME(ALFAutoTestReporter, TradeChecksFailed);
+	DOREPLIFETIME(ALFAutoTestReporter, bTradeWireProbeActive);
+	DOREPLIFETIME(ALFAutoTestReporter, TradeWireProbePassed);
+	DOREPLIFETIME(ALFAutoTestReporter, TradeWireProbeFailed);
 	DOREPLIFETIME(ALFAutoTestReporter, WorldStructuresRestored);
 }
 
@@ -176,6 +179,33 @@ void ALFAutoTestReporter::Tick(float DeltaSeconds)
 					if (DemolishProbeShots >= 4)
 					{
 						bDemolishProbeFired = true;
+					}
+				}
+			}
+		}
+
+		// Prove the counter arrived from the server rather than being simulated here.
+		// Trade wire probe: the client calls ServerRequestTrade on its own persistence component -
+		// the same call the trade panel's Offer button makes - so the RPC travels over the wire.
+		if (bTradeWireProbeActive && !bTradeWireProbeFired)
+		{
+			if (ALivingFrontierCharacter* ClientPawn = Cast<ALivingFrontierCharacter>(
+				UGameplayStatics::GetPlayerPawn(this, 0)))
+			{
+				TradeWireProbeFireTimer += DeltaSeconds;
+				if (TradeWireProbeFireTimer >= 1.5f)
+				{
+					TradeWireProbeFireTimer = 0.f;
+					++TradeWireProbeShots;
+					UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest CLIENT: trade wire probe firing ServerRequestTrade(1, 0) shot %d (net mode %d)."),
+						TradeWireProbeShots, static_cast<int32>(World->GetNetMode()));
+					if (ULFPersistenceComponent* Persistence = ClientPawn->GetPersistence())
+					{
+						Persistence->ServerRequestTrade(1, 0);
+					}
+					if (TradeWireProbeShots >= 3)
+					{
+						bTradeWireProbeFired = true;
 					}
 				}
 			}
@@ -1251,6 +1281,81 @@ void ALFAutoTestReporter::ArmTradeSelfCheck()
 	GetWorldTimerManager().SetTimer(TradeCheckTimer, this, &ALFAutoTestReporter::PollTradeSelfCheck, 0.5f, false);
 }
 
+void ALFAutoTestReporter::ArmTradeWireProbe()
+{
+	if (!HasAuthority() || !GetWorld())
+	{
+		return;
+	}
+
+	ALFTradeSession* Session = ALFTradeSession::Get(GetWorld());
+	APlayerController* PC = ProbeController.Get();
+	ALivingFrontierCharacter* ClientPawn = PC ? Cast<ALivingFrontierCharacter>(PC->GetPawn()) : nullptr;
+	ULFPersistenceComponent* Persistence = ClientPawn ? ClientPawn->GetPersistence() : nullptr;
+	if (!Session || !Persistence || Persistence->GetState() != ELFPersistenceState::Ready
+		|| Persistence->GetAccountUserId().IsEmpty())
+	{
+		++TradeWireProbeFailed;
+		UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: TRADE WIRE PROBE FAILED - no ready remote client to arm it with."));
+		return;
+	}
+
+	// The broker offers to the nearest other ready player, so there must be one in reach.
+	if (!ALFTradeSession::FindNearbyCounterparty(GetWorld(), ClientPawn, 2500.f))
+	{
+		++TradeWireProbeFailed;
+		UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: TRADE WIRE PROBE FAILED - no ready counterparty near the remote client."));
+		return;
+	}
+
+	TradeWireClientComponent = Persistence;
+	TradeWireProbePolls = 0;
+	bTradeWireProbeActive = true;
+	UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: trade wire probe armed for client pawn '%s' - waiting for its ServerRequestTrade RPC."),
+		*ClientPawn->GetName());
+	GetWorldTimerManager().SetTimer(TradeCheckTimer, this, &ALFAutoTestReporter::PollTradeWireProbe, 0.5f, false);
+}
+
+void ALFAutoTestReporter::PollTradeWireProbe()
+{
+	if (!HasAuthority() || !GetWorld() || !bTradeWireProbeActive)
+	{
+		return;
+	}
+
+	ALFTradeSession* Session = ALFTradeSession::Get(GetWorld());
+	if (!Session)
+	{
+		++TradeWireProbeFailed;
+		bTradeWireProbeActive = false;
+		return;
+	}
+
+	++TradeWireProbePolls;
+	if (Session->bTradePending)
+	{
+		++TradeWireProbePassed;
+		bTradeWireProbeActive = false;
+		UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: trade wire probe PASS - a client-originated ServerRequestTrade produced a pending offer."));
+		// Clean up: cancel the probe offer as its offerer so the escrow goes back to the client.
+		if (ULFPersistenceComponent* ClientComp = TradeWireClientComponent.Get())
+		{
+			Session->HandleCancelRequest(ClientComp);
+		}
+		return;
+	}
+	if (TradeWireProbePolls > 24)
+	{
+		++TradeWireProbeFailed;
+		bTradeWireProbeActive = false;
+		UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: TRADE WIRE PROBE FAILED - no pending offer arrived from the client's ServerRequestTrade (message: %s)."),
+			*Session->TradeMessage);
+		return;
+	}
+
+	GetWorldTimerManager().SetTimer(TradeCheckTimer, this, &ALFAutoTestReporter::PollTradeWireProbe, 0.5f, false);
+}
+
 void ALFAutoTestReporter::PollTradeSelfCheck()
 {
 	if (!HasAuthority() || !GetWorld() || TradeCheckPhase == 0)
@@ -1300,6 +1405,8 @@ void ALFAutoTestReporter::PollTradeSelfCheck()
 			UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: trade check PASS - offer accepted and reloaded; offerer credits %d -> %d, partner %d -> %d."),
 				TradeCreditsOffererBefore, Offerer->GetCredits(), TradeCreditsPartnerBefore, Partner->GetCredits());
 			TradeCheckPhase = 0;
+			// Chain the wire probe after the accepted trade has settled and reloaded.
+			GetWorldTimerManager().SetTimer(TradeCheckTimer, this, &ALFAutoTestReporter::ArmTradeWireProbe, 2.f, false);
 			return;
 		}
 		if (TradeCheckPolls > 30)

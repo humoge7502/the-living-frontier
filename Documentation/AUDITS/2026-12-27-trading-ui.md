@@ -81,8 +81,40 @@ trade check PASS - offer accepted and reloaded; offerer credits 480 -> 479, part
 - The **panel's buttons and text fields** have not been exercised by a human or an input-level
   test. The end-to-end check above drives the broker and backend calls directly (not through
   button clicks), so the UI wiring compiles but its click handlers are untested.
-- The client -> server `ServerRequestTrade/Accept/Cancel` RPCs have not been driven over the
-  wire from a remote client; the broker path is tested server-side only.
+
+## Client-originated trade RPC over the wire (two real clients)
+
+The broker path was first proven server-side; the client -> server leg is now proven too. After
+the end-to-end trade check the autotest arms a trade wire probe: the remote client calls
+`ServerRequestTrade(1, 0)` on its own persistence component - the same call the trade panel's
+Offer button makes - and the server decides pass/fail from whether that produced a pending offer
+in the broker. Two-client harness (-RunSeconds 90), report
+`Documentation/AUDITS/2026-12-27-trade-wire-2client.md`:
+
+```
+[PASS] In-game trade (offer/accept/reload): trade check PASS - offer accepted; credits moved and were reloaded into both characters
+[PASS] Client->server trade RPC: trade wire probe PASS - client-originated ServerRequestTrade produced a pending offer
+```
+
+Server log:
+
+```
+trade wire probe armed for client pawn 'LivingFrontierCharacter_2147482056' - waiting for its ServerRequestTrade RPC.
+trade wire probe PASS - a client-originated ServerRequestTrade produced a pending offer.
+```
+
+Client logs (both remote clients fired; one got "no other connected player is close enough",
+the other produced the offer):
+
+```
+LFAutoTest CLIENT: trade wire probe firing ServerRequestTrade(1, 0) shot 1 (net mode 3).
+```
+
+The probe offer is then cancelled as its offerer and the escrow returned (`Offer cancelled; the
+escrow was returned to its owner.`), so the check leaves no open trade.
+
+Still not verified: `ServerAcceptTrade` and `ServerCancelTrade` have not been driven over the
+wire from a remote client either - only the offer RPC was probed client-side.
 
 ## Deliberate limits
 

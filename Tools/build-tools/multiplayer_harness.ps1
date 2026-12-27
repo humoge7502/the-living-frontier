@@ -279,6 +279,15 @@ $results['In-game trade (offer/accept/reload)'] = [pscustomobject]@{
              else { 'trade check never ran (needs two connected players with ready persistence)' }
 }
 
+$tradeWirePass = Select-String -InputObject $serverText -Pattern 'trade wire probe PASS' -Quiet
+$tradeWireFail = Select-String -InputObject $serverText -Pattern 'TRADE WIRE PROBE FAILED' -Quiet
+$results['Client->server trade RPC'] = [pscustomobject]@{
+    Pass = ($tradeWirePass -and -not $tradeWireFail)
+    Detail = if ($tradeWirePass) { 'trade wire probe PASS - client-originated ServerRequestTrade produced a pending offer' }
+             elseif ($tradeWireFail) { 'TRADE WIRE PROBE FAILED - see server log' }
+             else { 'trade wire probe never armed (chained after the end-to-end trade check)' }
+}
+
 # --- Report ---
 Write-Host ""
 Write-Host "== RESULTS ==" -ForegroundColor Cyan

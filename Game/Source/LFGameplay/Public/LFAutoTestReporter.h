@@ -111,6 +111,21 @@ public:
 	UPROPERTY(Replicated)
 	int32 TradeChecksFailed = 0;
 
+	/**
+	 * Trade wire probe. Armed after the end-to-end trade check: the remote client calls
+	 * ServerRequestTrade on its own persistence component (the same call the trade panel's
+	 * Offer button makes), and the server decides pass/fail from whether that produced a
+	 * pending offer in the broker.
+	 */
+	UPROPERTY(Replicated)
+	bool bTradeWireProbeActive = false;
+
+	UPROPERTY(Replicated)
+	int32 TradeWireProbePassed = 0;
+
+	UPROPERTY(Replicated)
+	int32 TradeWireProbeFailed = 0;
+
 	/** Number of structures rebuilt from the world document at server start. */
 	UPROPERTY(Replicated)
 	int32 WorldStructuresRestored = 0;
@@ -197,6 +212,12 @@ private:
 	/** Server-only. Polls the broker through offer-pending then accepted/reloaded. */
 	void PollTradeSelfCheck();
 
+	/** Server-only. Arms the trade wire probe for the remote client used by the earlier probes. */
+	void ArmTradeWireProbe();
+
+	/** Server-only. Waits for the client-originated ServerRequestTrade to produce a pending offer. */
+	void PollTradeWireProbe();
+
 	float TickAccumulator = 0.f;
 
 	/**
@@ -245,6 +266,12 @@ private:
 	int32 TradeCreditsPartnerBefore = 0;
 	int32 TradeCheckPhase = 0;
 	int32 TradeCheckPolls = 0;
+	/** Trade wire probe state (server + client-side fire bookkeeping). */
+	TWeakObjectPtr<class ULFPersistenceComponent> TradeWireClientComponent;
+	int32 TradeWireProbePolls = 0;
+	bool bTradeWireProbeFired = false;
+	float TradeWireProbeFireTimer = 0.f;
+	int32 TradeWireProbeShots = 0;
 	FTimerHandle SelfCheckTimer;
 	FTimerHandle DiscoveryCheckTimer;
 	FTimerHandle BuildCheckTimer;
