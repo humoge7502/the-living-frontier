@@ -31,6 +31,7 @@ private:
 	UFUNCTION() void OnMediumClicked();
 	UFUNCTION() void OnHighClicked();
 	UFUNCTION() void OnCloseClicked();
+	UFUNCTION() void OnQuitClicked();
 
 	/** Applies one of the engine's overall scalability levels and saves it. */
 	void ApplyQuality(int32 Level);

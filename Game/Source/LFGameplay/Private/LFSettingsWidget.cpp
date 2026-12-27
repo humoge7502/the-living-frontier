@@ -8,6 +8,7 @@
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "GameFramework/GameUserSettings.h"
+#include "Kismet/KismetSystemLibrary.h"
 #include "LFPlayerController.h"
 
 void ULFSettingsWidget::NativeConstruct()
@@ -75,6 +76,8 @@ void ULFSettingsWidget::NativeConstruct()
 	HighButton->OnClicked.AddDynamic(this, &ULFSettingsWidget::OnHighClicked);
 	UButton* CloseButton = AddButton(TEXT("Close (Esc)"));
 	CloseButton->OnClicked.AddDynamic(this, &ULFSettingsWidget::OnCloseClicked);
+	UButton* QuitButton = AddButton(TEXT("Quit to desktop"));
+	QuitButton->OnClicked.AddDynamic(this, &ULFSettingsWidget::OnQuitClicked);
 
 	SetVisibility(ESlateVisibility::Collapsed);
 }
@@ -125,4 +128,9 @@ void ULFSettingsWidget::OnCloseClicked()
 	{
 		PC->CloseSettings();
 	}
+}
+
+void ULFSettingsWidget::OnQuitClicked()
+{
+	UKismetSystemLibrary::QuitGame(this, GetOwningPlayer(), EQuitPreference::Quit, false);
 }
