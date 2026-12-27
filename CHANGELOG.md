@@ -98,3 +98,7 @@ akama_world_smoke.mjs 17/17.
   authority 7 / 0.
 - **Still open**: dedicated-server target (KI-007), no save-on-shutdown, structures lack repair/upgrade,
   no trading UI (KI-025), audio absent, blockout art (KI-011).
+
+## Audio pipeline (2026-12-27)
+- Added `Art/Source/generate_audio.py` (stdlib synthesis) and `import_audio.py`: six original SoundWaves in /Game/Audio (scan ping, discovery chime, denied tick, harvest tick, build thud, 12s ambience).
+- Playback hooks: scan/denied in Scan(), discovery chime on journal growth, looping ambience in HUD. Cook verified to include /Game/Audio; 2-client harness 7/7 PASS. Audible playback not yet verified (-nosound).
