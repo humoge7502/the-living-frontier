@@ -59,6 +59,23 @@ public:
 	UPROPERTY(Replicated)
 	int32 RpcProbeFailed = 0;
 
+	/**
+	 * Demolition wire probe. Armed by the server right after the harvest probe passes, for the
+	 * same remote client: a completed structure owned by that client is spawned, the client
+	 * fires the real DemolishStructure() (which sends ServerDemolish over the wire), and the
+	 * server decides pass/fail from whether its own probe structure was actually destroyed.
+	 */
+	UPROPERTY(Replicated)
+	bool bDemolishProbeActive = false;
+
+	/** 1 once a client-originated ServerDemolish destroyed the probe structure. */
+	UPROPERTY(Replicated)
+	int32 DemolishProbePassed = 0;
+
+	/** 1 if the demolition probe was armed and the structure still stood at the deadline. */
+	UPROPERTY(Replicated)
+	int32 DemolishProbeFailed = 0;
+
 	/** Server-only: increments ServerHarvests when an authoritative harvest succeeds. */
 	void RecordServerHarvest();
 
@@ -148,6 +165,19 @@ private:
 	/** Server-only. Fails the probe if no authoritative harvest arrived before the deadline. */
 	void FailRpcProbeIfNoHarvest();
 
+	/**
+	 * Server-only. Arms the demolition wire probe for the same remote client: spawns a completed
+	 * structure owned by that client's character id, aims the pawn at it, and waits for the
+	 * client-originated ServerDemolish to actually remove it.
+	 */
+	void ArmDemolishProbe(APlayerController* RemotePC);
+
+	/** Server-only. Keeps the probe pawn aimed at the probe structure while the probe is live. */
+	void KeepDemolishProbeAimed();
+
+	/** Server-only. Decides pass/fail from whether the server's probe structure was destroyed. */
+	void FailDemolishProbeIfNoRemoval();
+
 	float TickAccumulator = 0.f;
 	/** Server-only: the node the probe pawn is being kept aimed at, and its owning controller. */
 	TWeakObjectPtr<AActor> ProbeTargetNode;
@@ -170,8 +200,15 @@ private:
 	/** Client-side: accumulates time between probe shots so the trace runs after the teleport lands. */
 	float RpcProbeFireTimer = 0.f;
 	int32 RpcProbeShots = 0;
+	/** Demolition wire probe state (server-side target/pawn, client-side fire bookkeeping). */
+	TWeakObjectPtr<AActor> DemolishProbeTarget;
+	TWeakObjectPtr<class APlayerController> DemolishProbeController;
+	bool bDemolishProbeFired = false;
+	float DemolishProbeFireTimer = 0.f;
+	int32 DemolishProbeShots = 0;
 	FTimerHandle SelfCheckTimer;
 	FTimerHandle DiscoveryCheckTimer;
 	FTimerHandle BuildCheckTimer;
 	FTimerHandle RpcProbeTimer;
+	FTimerHandle DemolishProbeTimer;
 };

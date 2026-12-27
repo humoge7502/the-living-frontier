@@ -5,9 +5,11 @@
 #include "Engine/StaticMeshActor.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerState.h"
 #include "Kismet/GameplayStatics.h"
 #include "LFDiscoverySite.h"
 #include "LFGameplay.h"
+#include "LFPersistenceComponent.h"
 #include "LFResourceNode.h"
 #include "LFSettlementRegistry.h"
 #include "LFStructure.h"
@@ -35,8 +37,13 @@ void ALFAutoTestReporter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	DOREPLIFETIME(ALFAutoTestReporter, bRpcProbeActive);
 	DOREPLIFETIME(ALFAutoTestReporter, RpcProbePassed);
 	DOREPLIFETIME(ALFAutoTestReporter, RpcProbeFailed);
+	DOREPLIFETIME(ALFAutoTestReporter, bDemolishProbeActive);
+	DOREPLIFETIME(ALFAutoTestReporter, DemolishProbePassed);
+	DOREPLIFETIME(ALFAutoTestReporter, DemolishProbeFailed);
 	DOREPLIFETIME(ALFAutoTestReporter, BuildChecksPassed);
 	DOREPLIFETIME(ALFAutoTestReporter, BuildChecksFailed);
+	DOREPLIFETIME(ALFAutoTestReporter, DemolishChecksPassed);
+	DOREPLIFETIME(ALFAutoTestReporter, DemolishChecksFailed);
 	DOREPLIFETIME(ALFAutoTestReporter, WorldStructuresRestored);
 }
 
@@ -135,6 +142,30 @@ void ALFAutoTestReporter::Tick(float DeltaSeconds)
 			}
 		}
 
+		// Demolition wire probe: same shape as the harvest probe, but firing the real
+		// DemolishStructure() verb so ServerDemolish travels over the wire. The server decides
+		// pass/fail from whether its own probe structure was actually destroyed.
+		if (bDemolishProbeActive && !bDemolishProbeFired)
+		{
+			if (ALivingFrontierCharacter* ClientPawn = Cast<ALivingFrontierCharacter>(
+				UGameplayStatics::GetPlayerPawn(this, 0)))
+			{
+				DemolishProbeFireTimer += DeltaSeconds;
+				if (DemolishProbeFireTimer >= 1.5f)
+				{
+					DemolishProbeFireTimer = 0.f;
+					++DemolishProbeShots;
+					UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest CLIENT: demolish probe firing DemolishStructure() shot %d (net mode %d)."),
+						DemolishProbeShots, static_cast<int32>(World->GetNetMode()));
+					ClientPawn->DemolishStructure();
+					if (DemolishProbeShots >= 4)
+					{
+						bDemolishProbeFired = true;
+					}
+				}
+			}
+		}
+
 		// Prove the counter arrived from the server rather than being simulated here.
 		// Print once per second using the replicated value only.
 		TickAccumulator += DeltaSeconds;
@@ -158,6 +189,7 @@ void ALFAutoTestReporter::Tick(float DeltaSeconds)
 
 	// Keep the probe pawn pointed at its node for the whole probe window (KI-008).
 	KeepProbeAimed();
+	KeepDemolishProbeAimed();
 }
 
 void ALFAutoTestReporter::RecordServerHarvest()
@@ -926,7 +958,8 @@ void ALFAutoTestReporter::FailRpcProbeIfNoHarvest()
 		return;
 	}
 
-	if (ServerHarvests > RpcProbeBaseline)
+	const bool bHarvestArrived = ServerHarvests > RpcProbeBaseline;
+	if (bHarvestArrived)
 	{
 		++RpcProbePassed;
 		UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: RPC probe PASS - a client-originated ServerInteract produced an authoritative harvest (%d -> %d)."),
@@ -940,4 +973,131 @@ void ALFAutoTestReporter::FailRpcProbeIfNoHarvest()
 	}
 
 	bRpcProbeActive = false;
+
+	// Only chain the demolition probe after the harvest probe has genuinely succeeded: a client
+	// that never got the interact RPC through will not get the demolish RPC through either, and
+	// reporting two failures for one broken wire would double-count the same fault.
+	if (bHarvestArrived)
+	{
+		ArmDemolishProbe(ProbeController.Get());
+	}
+}
+
+void ALFAutoTestReporter::ArmDemolishProbe(APlayerController* RemotePC)
+{
+	if (!HasAuthority() || bDemolishProbeActive || DemolishProbePassed || DemolishProbeFailed)
+	{
+		return;
+	}
+
+	ALivingFrontierCharacter* RemotePawn = RemotePC ? Cast<ALivingFrontierCharacter>(RemotePC->GetPawn()) : nullptr;
+	if (!RemotePawn)
+	{
+		++DemolishProbeFailed;
+		UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: DEMOLISH PROBE FAILED - no remote pawn to arm it with."));
+		return;
+	}
+
+	// The pawn is still facing the node after the harvest probe, so behind it is clear ground.
+	FVector Forward = RemotePawn->GetActorForwardVector();
+	Forward.Z = 0.f;
+	if (!Forward.Normalize())
+	{
+		Forward = FVector::ForwardVector;
+	}
+	const FVector Site = RemotePawn->GetActorLocation() - Forward * 220.f;
+
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ALFStructure* Probe = GetWorld()->SpawnActor<ALFStructure>(
+		ALFStructure::StaticClass(), Site, FRotator::ZeroRotator, Params);
+	if (!Probe)
+	{
+		++DemolishProbeFailed;
+		UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: DEMOLISH PROBE FAILED - could not spawn the probe structure."));
+		return;
+	}
+
+	// Owned by the remote client's character id, so the client's own owner id passes the
+	// production permission gate when its ServerDemolish arrives.
+	const FString Name = RemotePawn->GetPlayerState() ? RemotePawn->GetPlayerState()->GetPlayerName() : RemotePawn->GetName();
+	const FString OwnerId = ULFPersistenceComponent::MakeCharacterId(Name);
+	Probe->RestoreOwnership(OwnerId, Name, TEXT("demolish_wire_probe"));
+	// Registered with the settlement so a successful demolition also takes the count back down.
+	if (ALFSettlementRegistry* Registry = ALFSettlementRegistry::GetOrCreate(GetWorld()))
+	{
+		Registry->RegisterStructure(Probe, OwnerId, Name);
+	}
+
+	DemolishProbeTarget = Probe;
+	DemolishProbeController = RemotePC;
+	bDemolishProbeActive = true;
+	DemolishProbeShots = 0;
+	DemolishProbeFireTimer = 0.f;
+	KeepDemolishProbeAimed();
+
+	UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: demolish probe armed for pawn '%s': probe structure '%s' at %s owned by '%s'."),
+		*RemotePawn->GetName(), *Probe->GetStructureId(), *Site.ToCompactString(), *OwnerId);
+
+	// The client fires about every 1.5 s; allow several shots before judging it.
+	GetWorldTimerManager().SetTimer(DemolishProbeTimer, this, &ALFAutoTestReporter::FailDemolishProbeIfNoRemoval, 14.f, false);
+}
+
+void ALFAutoTestReporter::KeepDemolishProbeAimed()
+{
+	if (!HasAuthority() || !bDemolishProbeActive)
+	{
+		return;
+	}
+
+	AActor* Target = DemolishProbeTarget.Get();
+	APlayerController* PC = DemolishProbeController.Get();
+	if (!Target || !PC)
+	{
+		return;
+	}
+
+	ALivingFrontierCharacter* Pawn = Cast<ALivingFrontierCharacter>(PC->GetPawn());
+	if (!Pawn)
+	{
+		return;
+	}
+
+	// Aim at the body of the structure, not its ground origin: the cube is 300 cm tall above the
+	// actor's origin, and aiming at the origin sends the trace into the ground short of the box.
+	const FVector AimPoint = Target->GetActorLocation() + FVector(0.f, 0.f, 150.f);
+	const FRotator Aim = (AimPoint - Pawn->GetActorLocation()).Rotation();
+	PC->SetControlRotation(Aim);
+	Pawn->SetActorRotation(Aim);
+}
+
+void ALFAutoTestReporter::FailDemolishProbeIfNoRemoval()
+{
+	if (!HasAuthority() || !bDemolishProbeActive)
+	{
+		return;
+	}
+
+	AActor* Target = DemolishProbeTarget.Get();
+	if (!IsValid(Target))
+	{
+		++DemolishProbePassed;
+		UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: demolish probe PASS - a client-originated ServerDemolish destroyed the probe structure."));
+	}
+	else
+	{
+		++DemolishProbeFailed;
+		UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: DEMOLISH PROBE FAILED - probe structure still standing after a client fired DemolishStructure()."));
+		// Never leak the probe into the saved world on failure; remove it through the same
+		// production gate so the settlement count stays consistent.
+		if (ALFStructure* Probe = Cast<ALFStructure>(Target))
+		{
+			if (!Probe->Demolish(Probe->GetOwnerId()))
+			{
+				Probe->Destroy();
+			}
+		}
+	}
+
+	bDemolishProbeActive = false;
 }

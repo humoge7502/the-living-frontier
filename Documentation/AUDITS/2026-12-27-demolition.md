@@ -99,11 +99,45 @@ the live set is boot + 1. A fresh process restored that count, not boot + 2: the
 building did not return. The original `world_restart_test.ps1` was also re-run and passed
 (saved 28, restored 28).
 
+## Client-originated ServerDemolish over the wire (two real clients)
+
+The direct self-check never exercised the RPC path. The autotest now chains a demolition wire
+probe after the existing harvest probe: the server spawns a completed structure owned by the
+remote client's character id and aims that client's pawn at it; the client fires the real
+`DemolishStructure()` (which sends `ServerDemolish`); the server decides pass/fail from whether
+its own probe structure was actually destroyed.
+
+`multiplayer_harness.ps1 -ClientCount 2 -RunSeconds 70`, report
+`Documentation/AUDITS/2026-12-27-demolish-wire-2client.md`:
+
+```
+[PASS] Clients connected: 2 'Join succeeded' event(s) on the server for 2 client(s)
+[PASS] Server authority checks: 7 passed, 0 failed
+[PASS] Client->server RPC (KI-008): RPC probe PASS - client-originated ServerInteract produced an authoritative harvest
+[PASS] Client->server demolish RPC: demolish probe PASS - client-originated ServerDemolish destroyed the probe structure
+```
+
+Server log:
+
+```
+demolish probe armed for pawn 'LivingFrontierCharacter_2147482085': probe structure 'demolish_wire_probe' at V(X=12031.15, Y=2090.13, Z=170.00) owned by 'char_Krishna-368499484FA2'.
+demolish probe PASS - a client-originated ServerDemolish destroyed the probe structure.
+```
+
+Client log (one of the two remote clients):
+
+```
+LFAutoTest CLIENT: demolish probe firing DemolishStructure() shot 1 (net mode 3).
+LFAutoTest CLIENT: demolish probe firing DemolishStructure() shot 2 (net mode 3).
+LFAutoTest CLIENT: demolish probe firing DemolishStructure() shot 3 (net mode 3).
+LFAutoTest CLIENT: demolish probe firing DemolishStructure() shot 4 (net mode 3).
+```
+
+The probe is chained only after the harvest RPC probe succeeds, so a single broken wire cannot be
+double-counted as two failures.
+
 ## Limits, stated plainly
 
-- Not yet tested: a client-originated `ServerDemolish` RPC over the wire (the self-check calls the
-  server-side entry point directly, as it does for other verbs). A two-client demolition test is
-  the next step.
 - Only owner demolition exists. Abandoned buildings remain permanent; administrative removal is
   not implemented.
 - `StructureCount` is decremented; a settlement with zero structures is intentionally kept (its

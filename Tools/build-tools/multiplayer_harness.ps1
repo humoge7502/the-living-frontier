@@ -261,6 +261,15 @@ $results['Client->server RPC (KI-008)'] = [pscustomobject]@{
              else { 'probe never armed (no remote client pawn was ever seen in range)' }
 }
 
+$demolishProbePass = Select-String -InputObject $serverText -Pattern 'demolish probe PASS' -Quiet
+$demolishProbeFail = Select-String -InputObject $serverText -Pattern 'DEMOLISH PROBE FAILED' -Quiet
+$results['Client->server demolish RPC'] = [pscustomobject]@{
+    Pass = ($demolishProbePass -and -not $demolishProbeFail)
+    Detail = if ($demolishProbePass) { 'demolish probe PASS - client-originated ServerDemolish destroyed the probe structure' }
+             elseif ($demolishProbeFail) { 'DEMOLISH PROBE FAILED - probe armed but the structure was not removed' }
+             else { 'demolish probe never armed (chained after the harvest RPC probe)' }
+}
+
 # --- Report ---
 Write-Host ""
 Write-Host "== RESULTS ==" -ForegroundColor Cyan
