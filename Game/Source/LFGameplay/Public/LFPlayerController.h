@@ -6,6 +6,7 @@
 
 class ULFTradeWidget;
 class ULFChatWidget;
+class ULFSettingsWidget;
 
 /**
  * Project player controller. Its only addition over APlayerController is the trading panel:
@@ -34,10 +35,19 @@ public:
 	void OpenChat();
 	void CloseChat();
 
+	/** Escape: closes chat/trade when open, otherwise opens (or closes) the settings panel. */
+	void HandleEscape();
+
+	void OpenSettings();
+	void CloseSettings();
+
 private:
 	UPROPERTY()
 	TObjectPtr<ULFTradeWidget> TradeWidget;
 
 	UPROPERTY()
 	TObjectPtr<ULFChatWidget> ChatWidget;
+
+	UPROPERTY()
+	TObjectPtr<ULFSettingsWidget> SettingsWidget;
 };

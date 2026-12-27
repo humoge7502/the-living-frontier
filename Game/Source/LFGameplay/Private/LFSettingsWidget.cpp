@@ -1,0 +1,128 @@
+#include "LFSettingsWidget.h"
+
+#include "Blueprint/WidgetTree.h"
+#include "Components/Border.h"
+#include "Components/Button.h"
+#include "Components/CanvasPanel.h"
+#include "Components/CanvasPanelSlot.h"
+#include "Components/TextBlock.h"
+#include "Components/VerticalBox.h"
+#include "GameFramework/GameUserSettings.h"
+#include "LFPlayerController.h"
+
+void ULFSettingsWidget::NativeConstruct()
+{
+	Super::NativeConstruct();
+
+	UCanvasPanel* Root = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("SettingsRoot"));
+	WidgetTree->RootWidget = Root;
+
+	Panel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("SettingsPanel"));
+	Panel->SetBrushColor(FLinearColor(0.02f, 0.04f, 0.06f, 0.95f));
+	Panel->SetPadding(FMargin(18.f));
+	if (UCanvasPanelSlot* PanelSlot = Cast<UCanvasPanelSlot>(Root->AddChild(Panel)))
+	{
+		PanelSlot->SetAnchors(FAnchors(0.5f, 0.5f));
+		PanelSlot->SetAlignment(FVector2D(0.5f, 0.5f));
+		PanelSlot->SetAutoSize(true);
+		PanelSlot->SetPosition(FVector2D(0.f, 0.f));
+	}
+
+	UVerticalBox* Box = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("SettingsBox"));
+	Panel->SetContent(Box);
+
+	auto AddText = [this, Box](const FString& Text, int32 Size, const FLinearColor& Color) -> UTextBlock*
+	{
+		UTextBlock* Block = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
+		Block->SetText(FText::FromString(Text));
+		FSlateFontInfo Font = Block->GetFont();
+		Font.Size = Size;
+		Block->SetFont(Font);
+		Block->SetColorAndOpacity(FSlateColor(Color));
+		Box->AddChildToVerticalBox(Block);
+		return Block;
+	};
+
+	auto AddButton = [this, Box](const FString& Label) -> UButton*
+	{
+		UButton* Button = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass());
+		UTextBlock* LabelBlock = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
+		LabelBlock->SetText(FText::FromString(Label));
+		FSlateFontInfo Font = LabelBlock->GetFont();
+		Font.Size = 13;
+		LabelBlock->SetFont(Font);
+		LabelBlock->SetColorAndOpacity(FSlateColor(FLinearColor(0.02f, 0.03f, 0.04f)));
+		Button->AddChild(LabelBlock);
+		Box->AddChildToVerticalBox(Button);
+		return Button;
+	};
+
+	AddText(TEXT("SETTINGS"), 24, FLinearColor(0.85f, 0.95f, 1.f));
+
+	AddText(TEXT("CONTROLS"), 13, FLinearColor(0.95f, 0.9f, 0.55f));
+	AddText(TEXT("WASD move   |   Mouse look   |   Shift sprint   |   Space jump"), 12, FLinearColor(0.86f, 0.92f, 0.96f));
+	AddText(TEXT("E interact   |   F scan   |   B build   |   X demolish"), 12, FLinearColor(0.86f, 0.92f, 0.96f));
+	AddText(TEXT("J archive   |   T trade   |   Enter chat   |   Esc settings"), 12, FLinearColor(0.86f, 0.92f, 0.96f));
+
+	AddText(TEXT("GRAPHICS QUALITY"), 13, FLinearColor(0.95f, 0.9f, 0.55f));
+	QualityText = AddText(FString(), 12, FLinearColor(0.8f, 0.95f, 0.85f));
+
+	UButton* LowButton = AddButton(TEXT("Low"));
+	LowButton->OnClicked.AddDynamic(this, &ULFSettingsWidget::OnLowClicked);
+	UButton* MediumButton = AddButton(TEXT("Medium"));
+	MediumButton->OnClicked.AddDynamic(this, &ULFSettingsWidget::OnMediumClicked);
+	UButton* HighButton = AddButton(TEXT("High"));
+	HighButton->OnClicked.AddDynamic(this, &ULFSettingsWidget::OnHighClicked);
+	UButton* CloseButton = AddButton(TEXT("Close (Esc)"));
+	CloseButton->OnClicked.AddDynamic(this, &ULFSettingsWidget::OnCloseClicked);
+
+	SetVisibility(ESlateVisibility::Collapsed);
+}
+
+void ULFSettingsWidget::SetPanelOpen(bool bOpen)
+{
+	bPanelOpen = bOpen;
+	if (bOpen)
+	{
+		RefreshQualityLabel();
+	}
+	SetVisibility(bOpen ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+}
+
+void ULFSettingsWidget::ApplyQuality(int32 Level)
+{
+	if (UGameUserSettings* Settings = UGameUserSettings::GetGameUserSettings())
+	{
+		Settings->SetOverallScalabilityLevel(Level);
+		Settings->ApplySettings(false);
+		Settings->SaveSettings();
+	}
+	RefreshQualityLabel();
+}
+
+void ULFSettingsWidget::RefreshQualityLabel()
+{
+	if (!QualityText)
+	{
+		return;
+	}
+	int32 Current = 0;
+	if (UGameUserSettings* Settings = UGameUserSettings::GetGameUserSettings())
+	{
+		Current = Settings->GetOverallScalabilityLevel();
+	}
+	const TCHAR* Name = Current <= 0 ? TEXT("Low") : (Current == 1 ? TEXT("Medium") : TEXT("High"));
+	QualityText->SetText(FText::FromString(FString::Printf(TEXT("Current preset: %s"), Name)));
+}
+
+void ULFSettingsWidget::OnLowClicked() { ApplyQuality(0); }
+void ULFSettingsWidget::OnMediumClicked() { ApplyQuality(1); }
+void ULFSettingsWidget::OnHighClicked() { ApplyQuality(2); }
+
+void ULFSettingsWidget::OnCloseClicked()
+{
+	if (ALFPlayerController* PC = Cast<ALFPlayerController>(GetOwningPlayer()))
+	{
+		PC->CloseSettings();
+	}
+}

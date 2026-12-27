@@ -1,0 +1,45 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Blueprint/UserWidget.h"
+#include "LFSettingsWidget.generated.h"
+
+class UBorder;
+class UTextBlock;
+
+/**
+ * In-game settings and controls panel (all-C++ UMG, same construction pattern as the chat and
+ * trade panels). Opened with Escape when no other panel is open.
+ *
+ * It shows the full controls list and lets the player pick a graphics quality preset, which is
+ * applied through UGameUserSettings (the engine's own scalability levels) and saved. Everything
+ * else in the game is server-authoritative; this is a local presentation option.
+ */
+UCLASS()
+class LFGAMEPLAY_API ULFSettingsWidget : public UUserWidget
+{
+	GENERATED_BODY()
+
+public:
+	virtual void NativeConstruct() override;
+
+	bool IsPanelOpen() const { return bPanelOpen; }
+	void SetPanelOpen(bool bOpen);
+
+private:
+	UFUNCTION() void OnLowClicked();
+	UFUNCTION() void OnMediumClicked();
+	UFUNCTION() void OnHighClicked();
+	UFUNCTION() void OnCloseClicked();
+
+	/** Applies one of the engine's overall scalability levels and saves it. */
+	void ApplyQuality(int32 Level);
+
+	/** Shows the currently applied preset. */
+	void RefreshQualityLabel();
+
+	UPROPERTY() TObjectPtr<UBorder> Panel;
+	UPROPERTY() TObjectPtr<UTextBlock> QualityText;
+
+	bool bPanelOpen = false;
+};

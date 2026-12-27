@@ -3,6 +3,7 @@
 #include "Components/InputComponent.h"
 #include "InputCoreTypes.h"
 #include "LFChatWidget.h"
+#include "LFSettingsWidget.h"
 #include "LFTradeWidget.h"
 
 ALFPlayerController::ALFPlayerController()
@@ -18,7 +19,7 @@ void ALFPlayerController::SetupInputComponent()
 	{
 		InputComponent->BindAction(TEXT("Trade"), IE_Pressed, this, &ALFPlayerController::ToggleTrade);
 		InputComponent->BindAction(TEXT("Chat"), IE_Pressed, this, &ALFPlayerController::ToggleChat);
-		InputComponent->BindAction(TEXT("ChatEscape"), IE_Pressed, this, &ALFPlayerController::CloseChat);
+		InputComponent->BindAction(TEXT("ChatEscape"), IE_Pressed, this, &ALFPlayerController::HandleEscape);
 	}
 }
 
@@ -100,6 +101,10 @@ void ALFPlayerController::ToggleChat()
 	{
 		CloseTrade();
 	}
+	if (SettingsWidget && SettingsWidget->IsPanelOpen())
+	{
+		CloseSettings();
+	}
 	OpenChat();
 }
 
@@ -138,6 +143,76 @@ void ALFPlayerController::CloseChat()
 	if (ChatWidget)
 	{
 		ChatWidget->CloseChat();
+	}
+	if (IsLocalController())
+	{
+		bShowMouseCursor = false;
+		SetInputMode(FInputModeGameOnly());
+	}
+}
+
+void ALFPlayerController::HandleEscape()
+{
+	if (!IsLocalController())
+	{
+		return;
+	}
+
+	// Escape first dismisses whatever panel currently has the keyboard, and only opens the
+	// settings panel when nothing else is open.
+	if (ChatWidget && ChatWidget->IsChatOpen())
+	{
+		CloseChat();
+		return;
+	}
+	if (SettingsWidget && SettingsWidget->IsPanelOpen())
+	{
+		CloseSettings();
+		return;
+	}
+	if (TradeWidget && TradeWidget->IsPanelOpen())
+	{
+		CloseTrade();
+		return;
+	}
+	OpenSettings();
+}
+
+void ALFPlayerController::OpenSettings()
+{
+	if (!IsLocalController())
+	{
+		return;
+	}
+
+	if (!SettingsWidget)
+	{
+		SettingsWidget = CreateWidget<ULFSettingsWidget>(this, ULFSettingsWidget::StaticClass());
+		if (SettingsWidget)
+		{
+			SettingsWidget->AddToViewport(18);
+		}
+	}
+	if (!SettingsWidget)
+	{
+		return;
+	}
+
+	SettingsWidget->SetPanelOpen(true);
+	bShowMouseCursor = true;
+
+	FInputModeGameAndUI Mode;
+	Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+	Mode.SetHideCursorDuringCapture(false);
+	Mode.SetWidgetToFocus(SettingsWidget->TakeWidget());
+	SetInputMode(Mode);
+}
+
+void ALFPlayerController::CloseSettings()
+{
+	if (SettingsWidget)
+	{
+		SettingsWidget->SetPanelOpen(false);
 	}
 	if (IsLocalController())
 	{
