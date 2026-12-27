@@ -162,6 +162,15 @@ void ALFSettlementRegistry::RequestWorldSave()
 	{
 		return;
 	}
+	if (!bWorldLoaded)
+	{
+		// The world document is still in flight. The registry is spawned lazily and its
+		// auth+load can finish after the first build (observed 2026-12-27: self-check build at
+		// 8.4s, world load at 11.1s). A debounced SaveWorld would fire while !bWorldLoaded and
+		// return without writing, losing this change; remember it and re-issue after the load.
+		bSaveRequestedBeforeLoad = true;
+		return;
+	}
 	GetWorld()->GetTimerManager().SetTimer(SaveDebounceTimer, this,
 		&ALFSettlementRegistry::SaveWorld, SaveDebounceSeconds, false);
 }
@@ -272,6 +281,51 @@ void ALFSettlementRegistry::HandleWorldLoaded(bool bTransportOk, const FString& 
 		WorldSaveSeq = FMath::Max(0, static_cast<int32>(Root->GetNumberField(TEXT("seq"))));
 	}
 
+	// Settlements are stored as their own records (KI-020): an emptied settlement keeps its
+	// claimed ground across a restart, and the anchor/id does not depend on the order in which
+	// structures happen to be restored. They are read BEFORE the structures so each rebuilt
+	// structure joins its stored settlement (RegisterStructure increments its count) instead of
+	// founding a new one. Older documents have no settlements array: the structures loop below
+	// then derives settlements from structure order exactly as before.
+	const TArray<TSharedPtr<FJsonValue>>* StoredSettlements = nullptr;
+	if (Root->TryGetArrayField(TEXT("settlements"), StoredSettlements) && StoredSettlements)
+	{
+		TSet<FString> SeenSettlementIds;
+		for (const TSharedPtr<FJsonValue>& Entry : *StoredSettlements)
+		{
+			const TSharedPtr<FJsonObject>* Object = nullptr;
+			if (!Entry.IsValid() || !Entry->TryGetObject(Object) || !Object)
+			{
+				continue;
+			}
+			const TSharedPtr<FJsonObject>& Obj = *Object;
+			FLFSettlement Record;
+			Record.SettlementId = Obj->GetStringField(TEXT("id"));
+			Record.OwnerId = Obj->GetStringField(TEXT("ownerId"));
+			Record.FounderName = Obj->GetStringField(TEXT("founderName"));
+			const TSharedPtr<FJsonObject>* AnchorObj = nullptr;
+			if (Obj->TryGetObjectField(TEXT("anchor"), AnchorObj) && AnchorObj)
+			{
+				Record.Anchor.X = (*AnchorObj)->GetNumberField(TEXT("x"));
+				Record.Anchor.Y = (*AnchorObj)->GetNumberField(TEXT("y"));
+				Record.Anchor.Z = (*AnchorObj)->GetNumberField(TEXT("z"));
+			}
+			// Same rules as a structure: no id or owner id would be unclaimable debris. Merge
+			// rather than reset: a settlement founded by a structure built before the document
+			// arrived (see RequestWorldSave) must not be discarded by the load.
+			if (Record.SettlementId.IsEmpty() || Record.OwnerId.IsEmpty()
+				|| SeenSettlementIds.Contains(Record.SettlementId)
+				|| Settlements.ContainsByPredicate([&Record](const FLFSettlement& Existing)
+					{ return Existing.SettlementId == Record.SettlementId; }))
+			{
+				continue;
+			}
+			SeenSettlementIds.Add(Record.SettlementId);
+			Record.StructureCount = 0;
+			Settlements.Add(Record);
+		}
+	}
+
 	const TArray<TSharedPtr<FJsonValue>>* Structures = nullptr;
 	if (Root->TryGetArrayField(TEXT("structures"), Structures) && Structures)
 	{
@@ -338,8 +392,15 @@ void ALFSettlementRegistry::HandleWorldLoaded(bool bTransportOk, const FString& 
 	}
 
 	bWorldLoaded = true;
-	UE_LOG(LogTemp, Log, TEXT("LF World: restored %d structure(s) from the world document (seq %d)."),
-		RestoredStructureCount, WorldSaveSeq);
+	UE_LOG(LogTemp, Log, TEXT("LF World: restored %d structure(s) and %d settlement(s) from the world document (seq %d)."),
+		RestoredStructureCount, Settlements.Num(), WorldSaveSeq);
+
+	if (bSaveRequestedBeforeLoad)
+	{
+		// Something was built/changed while the document was still in flight; write it now.
+		bSaveRequestedBeforeLoad = false;
+		RequestWorldSave();
+	}
 }
 
 void ALFSettlementRegistry::RestoreStructure(const FLFNakamaStructure& Record)
@@ -372,8 +433,13 @@ void ALFSettlementRegistry::RestoreStructure(const FLFNakamaStructure& Record)
 
 void ALFSettlementRegistry::SaveWorld()
 {
-	if (!HasAuthority() || !NakamaClient || !bWorldLoaded)
+	if (!HasAuthority())
 	{
+		return;
+	}
+	if (!bWorldLoaded || !NakamaClient)
+	{
+		bSaveRequestedBeforeLoad = true;
 		return;
 	}
 
@@ -429,11 +495,34 @@ void ALFSettlementRegistry::SaveWorld()
 		Entries.Add(MakeShared<FJsonValueObject>(Entry));
 	}
 
+	// Settlement records are the authority on claimed ground, independent of the structures
+	// that founded them: a settlement whose last structure was demolished still claims its
+	// ground after a restart, so persist every settlement, not only those with a live building.
+	TArray<TSharedPtr<FJsonValue>> SettlementEntries;
+	for (const FLFSettlement& Settlement : Settlements)
+	{
+		if (Settlement.SettlementId.IsEmpty() || Settlement.OwnerId.IsEmpty())
+		{
+			continue;
+		}
+		TSharedPtr<FJsonObject> Entry = MakeShared<FJsonObject>();
+		Entry->SetStringField(TEXT("id"), Settlement.SettlementId);
+		Entry->SetStringField(TEXT("ownerId"), Settlement.OwnerId);
+		Entry->SetStringField(TEXT("founderName"), Settlement.FounderName);
+		TSharedPtr<FJsonObject> Anchor = MakeShared<FJsonObject>();
+		Anchor->SetNumberField(TEXT("x"), Settlement.Anchor.X);
+		Anchor->SetNumberField(TEXT("y"), Settlement.Anchor.Y);
+		Anchor->SetNumberField(TEXT("z"), Settlement.Anchor.Z);
+		Entry->SetObjectField(TEXT("anchor"), Anchor);
+		SettlementEntries.Add(MakeShared<FJsonValueObject>(Entry));
+	}
+
 	const FString Key = FString::Printf(TEXT("world_%d_%d"), WorldSaveSeq + 1, FMath::RandRange(1000, 999999));
 	TSharedPtr<FJsonObject> Payload = MakeShared<FJsonObject>();
 	Payload->SetStringField(TEXT("idempotencyKey"), Key);
 	Payload->SetNumberField(TEXT("seq"), WorldSaveSeq + 1);
 	Payload->SetArrayField(TEXT("structures"), Entries);
+	Payload->SetArrayField(TEXT("settlements"), SettlementEntries);
 
 	FString Serialised;
 	const TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&Serialised);
@@ -462,5 +551,5 @@ void ALFSettlementRegistry::SaveWorld()
 			UE_LOG(LogTemp, Log, TEXT("LF World: save accepted by backend (seq %d)."), WorldSaveSeq);
 		}));
 
-	UE_LOG(LogTemp, Log, TEXT("LF World: saved %d structure(s)."), SavedCount);
+	UE_LOG(LogTemp, Log, TEXT("LF World: saved %d structure(s), %d settlement(s)."), SavedCount, SettlementEntries.Num());
 }

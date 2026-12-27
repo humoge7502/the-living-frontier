@@ -45,6 +45,12 @@ var MAX_DISCOVERIES = 128;
  * player will build in a session.
  */
 var MAX_STRUCTURES = 200;
+/**
+ * Cap on persisted settlements. A settlement is normally derived from its structures, but a
+ * settlement whose last structure was demolished must keep its claimed ground across a
+ * restart, so it is stored as its own small record.
+ */
+var MAX_SETTLEMENTS = 128;
 var MAX_STACK = 1000000;
 var MAX_COORD = 200000.0; // world guard rail (cm)
 var MAX_LEVEL = 200;
@@ -278,12 +284,54 @@ function validateWorld(raw) {
         });
     }
 
+    // Optional settlement records (KI-020). Older documents have no settlements array, so an
+    // absent field means "none stored" and the client falls back to deriving settlements from
+    // structures exactly as before.
+    var settlements = [];
+    if (raw.settlements !== undefined) {
+        if (Object.prototype.toString.call(raw.settlements) !== '[object Array]') {
+            return fail('invalid_settlements', 'settlements must be an array');
+        }
+        if (raw.settlements.length > MAX_SETTLEMENTS) {
+            return fail('settlements_too_large', 'settlements exceeds ' + MAX_SETTLEMENTS + ' entries');
+        }
+        for (var j = 0; j < raw.settlements.length; j++) {
+            var st = raw.settlements[j];
+            if (!st || typeof st !== 'object') {
+                return fail('invalid_settlement', 'settlement ' + j + ' is not an object');
+            }
+            if (!isSafeId(st.id)) {
+                return fail('invalid_settlement_id', 'settlement ' + j + ' has an invalid id');
+            }
+            if (!isSafeId(st.ownerId)) {
+                return fail('invalid_settlement_owner_id', 'settlement ' + j + ' has an invalid ownerId');
+            }
+            if (typeof st.founderName !== 'string' || st.founderName.length > MAX_NAME) {
+                return fail('invalid_settlement_founder_name', 'settlement ' + j + ' founderName is invalid');
+            }
+            if (!st.anchor || typeof st.anchor !== 'object' ||
+                !isFiniteNumber(st.anchor.x) || !isFiniteNumber(st.anchor.y) || !isFiniteNumber(st.anchor.z)) {
+                return fail('invalid_settlement_anchor', 'settlement ' + j + ' anchor must be {x,y,z} numbers');
+            }
+            if (Math.abs(st.anchor.x) > MAX_COORD || Math.abs(st.anchor.y) > MAX_COORD || Math.abs(st.anchor.z) > MAX_COORD) {
+                return fail('settlement_out_of_bounds', 'settlement ' + j + ' is outside the world guard rail');
+            }
+            settlements.push({
+                id: st.id,
+                ownerId: st.ownerId,
+                founderName: st.founderName,
+                anchor: { x: st.anchor.x, y: st.anchor.y, z: st.anchor.z }
+            });
+        }
+    }
+
     return {
         ok: true,
         value: {
             idempotencyKey: raw.idempotencyKey,
             seq: raw.seq,
-            structures: structures
+            structures: structures,
+            settlements: settlements
         }
     };
 }
@@ -337,6 +385,7 @@ var saveWorld = function (ctx, logger, nk, payload) {
             idempotencyKey: doc.idempotencyKey,
             seq: doc.seq,
             structures: doc.structures,
+            settlements: doc.settlements || [],
             updatedAt: Math.floor(Date.now() / 1000)
         },
         permissionRead: 2, // server-only: world state is not client-readable
@@ -372,7 +421,8 @@ var loadWorld = function (ctx, logger, nk, payload) {
         ok: true,
         found: true,
         seq: typeof value.seq === 'number' ? value.seq : 0,
-        structures: value.structures || []
+        structures: value.structures || [],
+        settlements: value.settlements || []
     });
 };
 

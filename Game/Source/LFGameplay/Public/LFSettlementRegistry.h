@@ -190,6 +190,13 @@ private:
 	bool bSaveInFlight = false;
 
 	/**
+	 * A save was requested (a structure built/demolished) while the world document was still
+	 * being fetched. The debounced SaveWorld would run while !bWorldLoaded and return without
+	 * writing, so the request is remembered and re-issued once the load completes.
+	 */
+	bool bSaveRequestedBeforeLoad = false;
+
+	/**
 	 * True while rebuild-from-document is running. RegisterStructure fires a save, and the restore
 	 * path calls RegisterStructure for every rebuilt building - without this guard loading the
 	 * world would immediately write it back, and a partial load would persist a truncated world.

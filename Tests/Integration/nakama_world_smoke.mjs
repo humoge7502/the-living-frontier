@@ -256,6 +256,102 @@ async function main() {
   console.log(`\nWORLD_SENTINEL id=${one.id} count=${afterStructures.length} seq=${seq}`);
   console.log(`WORLD_BASELINE_BEFORE=${baselineCount}`);
 
+  // 8. Settlement records (KI-020): a settlement is stored as its own record, so the claimed
+  // ground and owner do not depend on which structures happen to be present.
+  const settlementId = 'settlement_' + hex(6);
+  const settlement = {
+    id: settlementId,
+    ownerId: 'char_tester',
+    founderName: 'Pathfinder',
+    anchor: { x: 420.0, y: -130.5, z: 150.0 },
+  };
+  seq += 1;
+  const savedSettlement = await client.call('lf_save_world', {
+    idempotencyKey: 'w' + hex(12),
+    seq,
+    structures: [one],
+    settlements: [settlement],
+  });
+  const loadedSettlement = await client.call('lf_load_world', {});
+  const gotSettlement = (loadedSettlement?.settlements || []).find((s) => s.id === settlementId);
+  check(
+    'settlement round-trips exactly',
+    savedSettlement?.ok === true &&
+      !!gotSettlement &&
+      gotSettlement.ownerId === settlement.ownerId &&
+      gotSettlement.founderName === settlement.founderName &&
+      gotSettlement.anchor?.x === settlement.anchor.x &&
+      gotSettlement.anchor?.y === settlement.anchor.y &&
+      gotSettlement.anchor?.z === settlement.anchor.z,
+    JSON.stringify(gotSettlement).slice(0, 200),
+  );
+
+  // 9. An emptied settlement survives a save with zero structures: the founder's claimed
+  // ground must not silently vanish when the last building is demolished.
+  seq += 1;
+  const emptied = await client.call('lf_save_world', {
+    idempotencyKey: 'w' + hex(12),
+    seq,
+    structures: [],
+    settlements: [settlement],
+  });
+  const loadedEmptied = await client.call('lf_load_world', {});
+  check(
+    'emptied settlement persists with no structures',
+    emptied?.ok === true &&
+      (loadedEmptied?.structures || []).length === 0 &&
+      (loadedEmptied?.settlements || []).some((s) => s.id === settlementId),
+    JSON.stringify({ structures: (loadedEmptied?.structures || []).length, settlements: loadedEmptied?.settlements }).slice(0, 200),
+  );
+
+  // 10. Hostile settlement payloads are rejected before storage.
+  const hostileSettlements = {
+    'settlement with path characters in id': {
+      idempotencyKey: 'w' + hex(12),
+      seq: seq + 5,
+      structures: [],
+      settlements: [{ ...settlement, id: '../settlement' }],
+    },
+    'settlement with empty owner id': {
+      idempotencyKey: 'w' + hex(12),
+      seq: seq + 5,
+      structures: [],
+      settlements: [{ ...settlement, ownerId: '' }],
+    },
+    'settlement anchor out of guard rail': {
+      idempotencyKey: 'w' + hex(12),
+      seq: seq + 5,
+      structures: [],
+      settlements: [{ ...settlement, anchor: { x: 9e9, y: 0, z: 0 } }],
+    },
+    'settlement anchor non-numeric': {
+      idempotencyKey: 'w' + hex(12),
+      seq: seq + 5,
+      structures: [],
+      settlements: [{ ...settlement, anchor: { x: 'far', y: 0, z: 0 } }],
+    },
+    'settlements not an array': {
+      idempotencyKey: 'w' + hex(12),
+      seq: seq + 5,
+      structures: [],
+      settlements: 'nope',
+    },
+  };
+  for (const [label, payload] of Object.entries(hostileSettlements)) {
+    const res = await client.call('lf_save_world', payload);
+    check(`hostile settlement payload rejected: ${label}`, res?.ok === false, JSON.stringify(res).slice(0, 120));
+  }
+
+  // 11. The stored world is untouched by the rejected settlement attempts.
+  const afterHostileSettlement = await client.call('lf_load_world', {});
+  check(
+    'stored settlements unchanged after hostile attempts',
+    (afterHostileSettlement?.structures || []).length === 0 &&
+      (afterHostileSettlement?.settlements || []).length === 1 &&
+      afterHostileSettlement.settlements[0].id === settlementId,
+    JSON.stringify({ structures: (afterHostileSettlement?.structures || []).length, settlements: (afterHostileSettlement?.settlements || []).length }),
+  );
+
   client.close();
   return finish();
 }

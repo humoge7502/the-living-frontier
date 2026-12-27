@@ -127,3 +127,16 @@ akama_world_smoke.mjs 17/17.
   `Documentation/AUDITS/2026-12-27-packaged-candidate.md`.
 - Limits: Development config; no human playthrough / image judgement; no installer; dedicated
   server still blocked by the launcher engine (KI-007).
+
+
+## 2026-12-27 late - settlements persisted as their own records + world-load save race
+- `Backend/nakama/index.js`: `lf_save_world` / `lf_load_world` now carry an optional `settlements` array
+  (id, ownerId, founderName, anchor; bounded by MAX_SETTLEMENTS=128, same guard rails as structures).
+- `ALFSettlementRegistry`: writes all settlements (including ones with 0 structures), reads them before
+  restoring structures, merges rather than resets, and remembers a save requested before the world
+  document finished loading (`bSaveRequestedBeforeLoad`) so it is re-issued after the load.
+- `Tests/Integration/nakama_world_smoke.mjs`: 17 -> 25 checks (settlement round-trip, emptied settlement
+  persists with zero structures, five hostile payload refusals, stored world unchanged). 25/25 PASS.
+- Evidence: 2-client harness 70 s 13/13 PASS (`2026-12-27-settlement-persist-final.md`),
+  `world_restart_test.ps1` run 1 now saves (seq 1284/1285) and run 2 restores 4 structures + 3 settlements.
+  Full write-up: `Documentation/AUDITS/2026-12-27-settlement-persistence.md`.
