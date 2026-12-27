@@ -96,6 +96,7 @@ void ALivingFrontierCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProper
 	DOREPLIFETIME(ALivingFrontierCharacter, Level);
 	DOREPLIFETIME(ALivingFrontierCharacter, Xp);
 	DOREPLIFETIME(ALivingFrontierCharacter, Health);
+	DOREPLIFETIME(ALivingFrontierCharacter, Stamina);
 	DOREPLIFETIME(ALivingFrontierCharacter, Discoveries);
 }
 
@@ -186,11 +187,19 @@ void ALivingFrontierCharacter::LookUpAtRate(float Value)
 
 void ALivingFrontierCharacter::BeginSprint()
 {
+	// Need a little reserve to start a sprint, so a player who has drained it to zero cannot
+	// keep stuttering short bursts by tapping the key.
+	if (Stamina <= 1.f)
+	{
+		return;
+	}
+	bSprinting = true;
 	GetCharacterMovement()->MaxWalkSpeed = SprintSpeed;
 }
 
 void ALivingFrontierCharacter::EndSprint()
 {
+	bSprinting = false;
 	GetCharacterMovement()->MaxWalkSpeed = WalkSpeed;
 }
 
@@ -919,6 +928,24 @@ void ALivingFrontierCharacter::Tick(float DeltaSeconds)
 	if (!HasAuthority())
 	{
 		return;
+	}
+
+	// Stamina: spent only while the pawn is actually sprinting and moving, regenerated otherwise.
+	// Server-authoritative like health, so a modified client cannot give itself infinite sprint.
+	{
+		const bool bActuallySprinting = bSprinting && GetVelocity().Size2D() > 50.f;
+		if (bActuallySprinting)
+		{
+			Stamina = FMath::Max(0.f, Stamina - StaminaDrainPerSecond * DeltaSeconds);
+			if (Stamina <= 0.f)
+			{
+				EndSprint();
+			}
+		}
+		else
+		{
+			Stamina = FMath::Min(MaxStamina, Stamina + StaminaRegenPerSecond * DeltaSeconds);
+		}
 	}
 
 	OutOfWorldCheckAccumulator += DeltaSeconds;

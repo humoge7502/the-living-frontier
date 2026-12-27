@@ -237,6 +237,12 @@ protected:
 	int32 GetHealth() const { return Health; }
 	int32 GetMaxHealth() const { return MaxHealth; }
 
+	/** Sprint reserve, 0..MaxStamina. Server-owned and replicated; the HUD reads it verbatim. */
+	UFUNCTION(BlueprintCallable, Category = "LF|Survival")
+	float GetStamina() const { return Stamina; }
+	UFUNCTION(BlueprintCallable, Category = "LF|Survival")
+	float GetMaxStamina() const { return MaxStamina; }
+
 	/**
 	 * Discovery journal (the exploration pillar's record of progress).
 	 *
@@ -336,6 +342,10 @@ private:
 	UPROPERTY(ReplicatedUsing = OnRep_Health)
 	int32 Health = 100;
 
+	/** Replicated sprint reserve. Spent while actually sprinting, regenerates when not. */
+	UPROPERTY(Replicated)
+	float Stamina = 100.f;
+
 	/**
 	 * Discovery journal, server-owned. FString rather than FName because this is the exact wire
 	 * shape the backend stores and validates; converting on every save would be wasted work.
@@ -347,6 +357,16 @@ private:
 	static constexpr int32 MaxDiscoveries = 128;
 
 	static constexpr int32 MaxHealth = 100;
+
+	/** Sprint reserve ceiling. */
+	static constexpr float MaxStamina = 100.f;
+
+	/** Reserve spent per second of actual sprinting, and regained per second when not sprinting. */
+	static constexpr float StaminaDrainPerSecond = 15.f;
+	static constexpr float StaminaRegenPerSecond = 10.f;
+
+	/** True while the sprint speed is applied (server-side state; not replicated). */
+	bool bSprinting = false;
 
 	/** Server-only. Resets health and returns the pawn to the basin spawn after a death. */
 	void DieAndRespawn();

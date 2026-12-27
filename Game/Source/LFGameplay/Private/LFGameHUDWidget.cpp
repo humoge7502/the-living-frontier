@@ -51,6 +51,8 @@ void ULFGameHUDWidget::NativeConstruct()
 	FerriteText = MakeLabel(WidgetTree, Stats, TEXT("Ferrite Shard: 0"));
 	HealthText = MakeLabel(WidgetTree, Stats, TEXT("Health: 100 / 100"));
 	HealthText->SetColorAndOpacity(FSlateColor(FLinearColor(1.f, 0.55f, 0.5f)));
+	StaminaText = MakeLabel(WidgetTree, Stats, TEXT("Stamina: 100 / 100"));
+	StaminaText->SetColorAndOpacity(FSlateColor(FLinearColor(0.7f, 0.9f, 0.55f)));
 	LevelText = MakeLabel(WidgetTree, Stats, TEXT("Level 1 (0 XP)"));
 	LevelText->SetColorAndOpacity(FSlateColor(FLinearColor(0.7f, 0.9f, 1.f)));
 	CreditsText = MakeLabel(WidgetTree, Stats, TEXT("Credits: 0"));
@@ -303,6 +305,11 @@ void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 	{
 		HealthText->SetText(FText::FromString(
 			FString::Printf(TEXT("Health: %d / %d"), Character->GetHealth(), Character->GetMaxHealth())));
+	}
+	if (StaminaText)
+	{
+		StaminaText->SetText(FText::FromString(
+			FString::Printf(TEXT("Stamina: %.0f / %.0f"), Character->GetStamina(), Character->GetMaxStamina())));
 	}
 	if (CreditsText)
 	{

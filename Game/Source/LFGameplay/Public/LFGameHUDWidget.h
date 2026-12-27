@@ -79,6 +79,10 @@ private:
 	UPROPERTY()
 	TObjectPtr<UTextBlock> HealthText;
 
+	/** Server-replicated sprint reserve ("Stamina: 62 / 100"). */
+	UPROPERTY()
+	TObjectPtr<UTextBlock> StaminaText;
+
 	UPROPERTY()
 	TObjectPtr<UTextBlock> ScannerText;
 
