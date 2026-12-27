@@ -2,6 +2,7 @@
 
 #include "Engine/World.h"
 #include "LFAutoTestReporter.h"
+#include "LFChatRelay.h"
 #include "LFLandingHUD.h"
 #include "LFPlayerController.h"
 #include "LFTradeSession.h"
@@ -36,6 +37,15 @@ void ALivingFrontierGameMode::BeginPlay()
 		TradeParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 		World->SpawnActor<ALFTradeSession>(ALFTradeSession::StaticClass(),
 			FVector::ZeroVector, FRotator::ZeroRotator, TradeParams);
+	}
+
+	// Same rule for chat: one relay per server session, spawned unconditionally so a player can
+	// talk in any session rather than only in harness runs. Clients only look it up.
+	{
+		FActorSpawnParameters ChatParams;
+		ChatParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		World->SpawnActor<ALFChatRelay>(ALFChatRelay::StaticClass(),
+			FVector::ZeroVector, FRotator::ZeroRotator, ChatParams);
 	}
 	if (!FParse::Param(FCommandLine::Get(), TEXT("lfautotest")))
 	{

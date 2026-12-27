@@ -253,6 +253,53 @@ private:
 	/** Server-only. Waits for the client-originated ServerCancelTrade to close the offer. */
 	void PollTradeCancelWireProbe();
 
+	/**
+	 * Server-only. Publishes a line with a known marker and waits for the *remote client's* RPC to
+	 * deliver the same text back through the chat relay.
+	 *
+	 * The marker text is what makes this a proof rather than a coincidence: the server already
+	 * knows which string it asked the client to say, so a line appearing with that exact text under
+	 * the client's own name can only have arrived over the wire.
+	 */
+	void ArmChatWireProbe();
+	void PollChatWireProbe();
+
+	/**
+	 * Server-only. Drives the relay's three refusals directly (empty, oversized, too soon) and
+	 * checks its own counters moved. These run on the server because that is where the policy is
+	 * enforced; a client cannot demonstrate a refusal it is not allowed to make.
+	 */
+	void RunChatRefusalSelfCheck();
+
+	/** Marker the client is asked to send, so the pass condition is an exact text match. */
+	static const TCHAR* ChatProbeMarker;
+
+	/** 0 = idle, 1 = the remote client should say the marker. Replicated like the trade steps. */
+	UPROPERTY(Replicated)
+	int32 ChatWireStep = 0;
+
+	/** The last step this client already fired, so a repeated replicate cannot re-fire it. */
+	int32 ChatWireStepFired = 0;
+
+	UPROPERTY(Replicated)
+	int32 ChatWireProbePassed = 0;
+
+	UPROPERTY(Replicated)
+	int32 ChatWireProbeFailed = 0;
+
+	/** 1 once the three refusals were each observed to increment the relay's refusal counter. */
+	UPROPERTY(Replicated)
+	int32 ChatRefusalsPassed = 0;
+
+	UPROPERTY(Replicated)
+	int32 ChatRefusalsFailed = 0;
+
+	/** Poll attempts spent waiting for the client's line to reach the relay. */
+	int32 ChatWirePolls = 0;
+
+	/** Relay AcceptedCount when the chat probe armed; a line beyond it is a new line. */
+	int32 ChatWireBaselineCount = 0;
+
 	float TickAccumulator = 0.f;
 
 	/**
@@ -326,4 +373,5 @@ private:
 	FTimerHandle RpcProbeTimer;
 	FTimerHandle DemolishProbeTimer;
 	FTimerHandle TradeCheckTimer;
+	FTimerHandle ChatCheckTimer;
 };

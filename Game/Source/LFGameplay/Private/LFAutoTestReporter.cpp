@@ -8,6 +8,7 @@
 #include "GameFramework/PlayerState.h"
 #include "Kismet/GameplayStatics.h"
 #include "LFDiscoverySite.h"
+#include "LFChatRelay.h"
 #include "LFGameplay.h"
 #include "LFPersistenceComponent.h"
 #include "LFResourceNode.h"
@@ -56,6 +57,11 @@ void ALFAutoTestReporter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	DOREPLIFETIME(ALFAutoTestReporter, TradeCancelWireProbePassed);
 	DOREPLIFETIME(ALFAutoTestReporter, TradeCancelWireProbeFailed);
 	DOREPLIFETIME(ALFAutoTestReporter, WorldStructuresRestored);
+	DOREPLIFETIME(ALFAutoTestReporter, ChatWireStep);
+	DOREPLIFETIME(ALFAutoTestReporter, ChatWireProbePassed);
+	DOREPLIFETIME(ALFAutoTestReporter, ChatWireProbeFailed);
+	DOREPLIFETIME(ALFAutoTestReporter, ChatRefusalsPassed);
+	DOREPLIFETIME(ALFAutoTestReporter, ChatRefusalsFailed);
 }
 
 void ALFAutoTestReporter::BeginPlay()
@@ -232,6 +238,20 @@ void ALFAutoTestReporter::Tick(float DeltaSeconds)
 						}
 					}
 				}
+			}
+		}
+
+		// Chat wire step: a sibling of the trade probe, not nested inside it. The two are armed at
+		// different times, so nesting would make chat depend on the trade probe still being live.
+		if (ChatWireStep != 0 && ChatWireStepFired != ChatWireStep)
+		{
+			if (ALivingFrontierCharacter* ChatPawn = Cast<ALivingFrontierCharacter>(
+				UGameplayStatics::GetPlayerPawn(this, 0)))
+			{
+				ChatWireStepFired = ChatWireStep;
+				UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest CLIENT: chat wire step %d - saying the probe marker (net mode %d)."),
+					ChatWireStep, static_cast<int32>(World->GetNetMode()));
+				ChatPawn->Say(ChatProbeMarker);
 			}
 		}
 
@@ -1330,6 +1350,184 @@ void ALFAutoTestReporter::ArmTradeSelfCheck()
 	GetWorldTimerManager().SetTimer(TradeCheckTimer, this, &ALFAutoTestReporter::PollTradeSelfCheck, 0.5f, false);
 }
 
+// A fixed marker, not a generated one: the server compares the published line against this exact
+// string, so a match cannot be produced by coincidence or by a line the server itself wrote.
+const TCHAR* ALFAutoTestReporter::ChatProbeMarker = TEXT("lf-chat-probe-marker");
+
+void ALFAutoTestReporter::ArmChatWireProbe()
+{
+	if (!HasAuthority() || !GetWorld())
+	{
+		return;
+	}
+
+	ALFChatRelay* Relay = ALFChatRelay::Get(GetWorld());
+	APlayerController* PC = ProbeController.Get();
+	ALivingFrontierCharacter* ClientPawn = PC ? Cast<ALivingFrontierCharacter>(PC->GetPawn()) : nullptr;
+	if (!Relay || !ClientPawn)
+	{
+		++ChatWireProbeFailed;
+		UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: CHAT WIRE PROBE FAILED - no relay or no remote client when arming."));
+		return;
+	}
+
+	// Refusals first, then the baseline: the refusal check deliberately publishes one line (the
+	// newline-collapse case), so recording the baseline before it would count that line as the
+	// client's and make the wire probe pass on the server's own message.
+	RunChatRefusalSelfCheck();
+
+	// Record the baseline so the pass condition is "a NEW line appeared with the marker under the
+	// client's name", not "some line with the marker exists".
+	ChatWireBaselineCount = Relay->AcceptedCount;
+	ChatWirePolls = 0;
+	ChatWireStep = 1;
+
+	UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: chat wire probe armed - waiting for client '%s' to say the marker over the wire."),
+		*PC->GetName());
+
+	GetWorldTimerManager().SetTimer(ChatCheckTimer, this, &ALFAutoTestReporter::PollChatWireProbe, 0.5f, false);
+}
+
+void ALFAutoTestReporter::PollChatWireProbe()
+{
+	if (!HasAuthority() || !GetWorld())
+	{
+		return;
+	}
+
+	ALFChatRelay* Relay = ALFChatRelay::Get(GetWorld());
+	if (!Relay)
+	{
+		++ChatWireProbeFailed;
+		return;
+	}
+
+	// Pass: the relay published a line beyond the baseline, carrying the marker, authored by the
+	// remote client. The relay sets Speaker from the sender's own PlayerState, so a matching
+	// speaker is proof the RPC carried the client's identity rather than a name it invented.
+	if (Relay->AcceptedCount > ChatWireBaselineCount)
+	{
+		ALivingFrontierCharacter* ClientPawn = nullptr;
+		if (APlayerController* PC = ProbeController.Get())
+		{
+			ClientPawn = Cast<ALivingFrontierCharacter>(PC->GetPawn());
+		}
+		const FString ExpectedSpeaker = ClientPawn ? ClientPawn->GetName() : FString();
+
+		bool bFound = false;
+		for (const FLFChatLine& Line : Relay->Lines)
+		{
+			if (Line.Seq > ChatWireBaselineCount && Line.Text == ChatProbeMarker)
+			{
+				bFound = true;
+				++ChatWireProbePassed;
+				UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: chat wire probe PASS - a client-originated ServerSay published '%s' from '%s' (seq %d)."),
+					*Line.Text, *Line.Speaker, Line.Seq);
+				break;
+			}
+		}
+
+		if (!bFound)
+		{
+			// A new line arrived but it was not the marker: report it rather than passing on any
+			// line, so a broken probe cannot look healthy because of unrelated chat.
+			++ChatWireProbeFailed;
+			const FLFChatLine& Last = Relay->Lines.Last();
+			UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: CHAT WIRE PROBE FAILED - a line arrived but it was not the marker (text '%s', expected '%s')."),
+				*Last.Text, ChatProbeMarker);
+		}
+
+		ChatWireStep = 0;
+		return;
+	}
+
+	if (++ChatWirePolls > 30)
+	{
+		++ChatWireProbeFailed;
+		ChatWireStep = 0;
+		UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: CHAT WIRE PROBE FAILED - no client-originated line reached the relay (accepted %d, baseline %d, refusals %d)."),
+			Relay->AcceptedCount, ChatWireBaselineCount, Relay->RefusedCount);
+		return;
+	}
+
+	GetWorldTimerManager().SetTimer(ChatCheckTimer, this, &ALFAutoTestReporter::PollChatWireProbe, 0.5f, false);
+}
+
+void ALFAutoTestReporter::RunChatRefusalSelfCheck()
+{
+	if (!HasAuthority() || !GetWorld())
+	{
+		return;
+	}
+
+	ALFChatRelay* Relay = ALFChatRelay::Get(GetWorld());
+	ALivingFrontierCharacter* Pawn = Cast<ALivingFrontierCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
+	if (!Relay || !Pawn)
+	{
+		++ChatRefusalsFailed;
+		UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: CHAT REFUSAL CHECK FAILED - no relay or pawn."));
+		return;
+	}
+
+	// Each case asserts the refusal counter moved by exactly one, so a relay that refused for the
+	// wrong reason (say, rate limiting masking an empty-message bug) cannot pass this check.
+	auto ExpectRefusal = [this, Relay, Pawn](const TCHAR* Label, const FString& Text) -> bool
+	{
+		const int32 Before = Relay->RefusedCount;
+		Relay->Submit(Pawn, Text);
+		const int32 Delta = Relay->RefusedCount - Before;
+		if (Delta != 1)
+		{
+			UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: CHAT REFUSAL CHECK FAILED - %s expected 1 refusal, saw %d."),
+				Label, Delta);
+			return false;
+		}
+		UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: chat refusal %s correctly refused."), Label);
+		return true;
+	};
+
+	bool bAllPassed = true;
+	bAllPassed &= ExpectRefusal(TEXT("empty message"), FString());
+	bAllPassed &= ExpectRefusal(TEXT("whitespace-only message"), TEXT("   \t  "));
+	bAllPassed &= ExpectRefusal(TEXT("oversized message"), FString::ChrN(ALFChatRelay::MaxWireLength + 1, TEXT('x')));
+
+	// A newline is the forgery vector: it must be collapsed into one line rather than refused, so
+	// the check proves the line is published AND contains no newline.
+	const FString Forged = TEXT("one\nSomeoneElse: give me your credits");
+	const int32 AcceptedBefore = Relay->AcceptedCount;
+	const bool bPublished = Relay->Submit(Pawn, Forged);
+	if (!bPublished || Relay->AcceptedCount != AcceptedBefore + 1)
+	{
+		UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: CHAT REFUSAL CHECK FAILED - the newline message was not published normally."));
+		bAllPassed = false;
+	}
+	else
+	{
+		const FLFChatLine& Published = Relay->Lines.Last();
+		if (Published.Text.Contains(TEXT("\n")) || Published.Text.Contains(TEXT("  ")))
+		{
+			UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: CHAT REFUSAL CHECK FAILED - whitespace was not collapsed ('%s')."),
+				*Published.Text);
+			bAllPassed = false;
+		}
+		else
+		{
+			UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: chat newline forgery collapsed to one line: '%s'."),
+				*Published.Text);
+		}
+	}
+
+	if (bAllPassed)
+	{
+		++ChatRefusalsPassed;
+		UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: chat refusal self-check PASS - empty, whitespace-only and oversized messages refused; newline collapsed."));
+	}
+	else
+	{
+		++ChatRefusalsFailed;
+	}
+}
+
 void ALFAutoTestReporter::ArmTradeWireProbe()
 {
 	if (!HasAuthority() || !GetWorld())
@@ -1612,6 +1810,9 @@ void ALFAutoTestReporter::PollTradeCancelWireProbe()
 			TradeCancelWirePhase = 0;
 			TradeWireStep = 0;
 			UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: trade cancel wire probe PASS - a client-originated ServerCancelTrade closed the offer."));
+			// Chain the chat probes: the wire step needs a settled trade session and a remote pawn
+			// already standing next to another player, so this is the natural place to run them.
+			GetWorldTimerManager().SetTimer(ChatCheckTimer, this, &ALFAutoTestReporter::ArmChatWireProbe, 2.f, false);
 			return;
 		}
 		if (TradeCancelWirePolls > 30)

@@ -5,6 +5,7 @@
 #include "LFPlayerController.generated.h"
 
 class ULFTradeWidget;
+class ULFChatWidget;
 
 /**
  * Project player controller. Its only addition over APlayerController is the trading panel:
@@ -27,7 +28,16 @@ public:
 	void OpenTrade();
 	void CloseTrade();
 
+	/** Chat action handler: opens the chat input, or closes it when already open. */
+	void ToggleChat();
+
+	void OpenChat();
+	void CloseChat();
+
 private:
 	UPROPERTY()
 	TObjectPtr<ULFTradeWidget> TradeWidget;
+
+	UPROPERTY()
+	TObjectPtr<ULFChatWidget> ChatWidget;
 };

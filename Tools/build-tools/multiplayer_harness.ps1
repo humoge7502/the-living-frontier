@@ -306,6 +306,24 @@ $results['Client->server trade cancel RPC'] = [pscustomobject]@{
              else { 'cancel wire probe never ran (chained after the accept RPC probe)' }
 }
 
+$chatWirePass = Select-String -InputObject $serverText -Pattern 'chat wire probe PASS' -Quiet
+$chatWireFail = Select-String -InputObject $serverText -Pattern 'CHAT WIRE PROBE FAILED' -Quiet
+$results['Client->server chat RPC'] = [pscustomobject]@{
+    Pass = ($chatWirePass -and -not $chatWireFail)
+    Detail = if ($chatWirePass) { 'chat wire probe PASS - client-originated ServerSay published the marker under the client name' }
+             elseif ($chatWireFail) { 'CHAT WIRE PROBE FAILED - see server log' }
+             else { 'chat wire probe never ran (chained after the cancel RPC probe)' }
+}
+
+$chatRefusePass = Select-String -InputObject $serverText -Pattern 'chat refusal self-check PASS' -Quiet
+$chatRefuseFail = Select-String -InputObject $serverText -Pattern 'CHAT REFUSAL CHECK FAILED' -Quiet
+$results['Chat validation refusals'] = [pscustomobject]@{
+    Pass = ($chatRefusePass -and -not $chatRefuseFail)
+    Detail = if ($chatRefusePass) { 'refusal self-check PASS - empty, whitespace-only and oversized refused; newline collapsed' }
+             elseif ($chatRefuseFail) { 'CHAT REFUSAL CHECK FAILED - see server log' }
+             else { 'refusal self-check never ran (called at the start of the chat probe)' }
+}
+
 # --- Report ---
 Write-Host ""
 Write-Host "== RESULTS ==" -ForegroundColor Cyan

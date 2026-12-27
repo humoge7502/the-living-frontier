@@ -187,6 +187,16 @@ public:
 	/** Wired by the game mode; friendships live in the game mode, not the pawn. */
 	ULFPersistenceComponent* GetPersistence() const { return PersistenceComponent; }
 
+	/**
+	 * Sends a chat line: directly on the server, over the wire from a client.
+	 *
+	 * Public because it is a player-facing verb, like Interact() and BuildStructure(): the HUD's
+	 * chat panel calls it on the local pawn. It carries no authority of its own - on a client it
+	 * only forwards to ServerSay, and the server-side relay decides what is actually published.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "LF|Social")
+	void Say(const FString& Text);
+
 protected:
 	void MoveForward(float Value);
 	void MoveRight(float Value);
@@ -213,6 +223,13 @@ protected:
 	/** Client -> server demolish request. Carries no target: the server re-traces the aiming pawn. */
 	UFUNCTION(Server, Reliable, WithValidation)
 	void ServerDemolish();
+
+	/**
+	 * Client -> server chat request. The text is the only thing the client chooses, and the server
+	 * re-validates it (length, emptiness, rate) before publishing it under the sender's own name.
+	 */
+	UFUNCTION(Server, Reliable, WithValidation)
+	void ServerSay(const FString& Text);
 
 	UFUNCTION()
 	void OnRep_Inventory();

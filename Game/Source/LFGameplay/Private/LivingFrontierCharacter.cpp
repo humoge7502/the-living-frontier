@@ -10,6 +10,7 @@
 #include "GameFramework/SpringArmComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "LFAutoTestReporter.h"
+#include "LFChatRelay.h"
 #include "LFDiscoverySite.h"
 #include "LFGameHUDWidget.h"
 #include "LFGameplay.h"
@@ -570,6 +571,38 @@ bool ALivingFrontierCharacter::ServerDemolish_Validate()
 void ALivingFrontierCharacter::ServerDemolish_Implementation()
 {
 	TryDemolishTarget(TraceInteractTarget());
+}
+
+void ALivingFrontierCharacter::Say(const FString& Text)
+{
+	if (HasAuthority())
+	{
+		// Listen-server host: its own line never crosses the wire, so it goes straight to the relay.
+		if (ALFChatRelay* Relay = ALFChatRelay::Get(GetWorld()))
+		{
+			Relay->Submit(this, Text);
+		}
+		return;
+	}
+
+	ServerSay(Text);
+}
+
+bool ALivingFrontierCharacter::ServerSay_Validate(const FString& Text)
+{
+	// The payload is checked, unlike the target-less verbs above: an oversized string would be
+	// replicated by the call itself, so refusing it here refuses it before any bandwidth is spent.
+	return Text.Len() <= ALFChatRelay::MaxWireLength;
+}
+
+void ALivingFrontierCharacter::ServerSay_Implementation(const FString& Text)
+{
+	// The relay re-validates rather than trusting this path: it owns length, emptiness and the rate
+	// limit, so a line published here is one the server decided to publish.
+	if (ALFChatRelay* Relay = ALFChatRelay::Get(GetWorld()))
+	{
+		Relay->Submit(this, Text);
+	}
 }
 
 bool ALivingFrontierCharacter::TryDemolishTarget(AActor* Target)
