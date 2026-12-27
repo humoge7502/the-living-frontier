@@ -20,6 +20,16 @@
 var COLLECTION = 'lf_character';
 var LEDGER_COLLECTION = 'lf_transfer';
 var TRADE_COLLECTION = 'lf_trade';
+/**
+ * Player-built world state (structures). A shared persistent world is not owned by any one
+ * player, so it is stored under Nakama's nil user id — the documented way to keep a
+ * server-owned record — rather than under whoever happened to save first.
+ */
+var WORLD_COLLECTION = 'lf_world';
+var WORLD_KEY = 'world_main';
+var SYSTEM_USER_ID = '00000000-0000-0000-0000-000000000000';
+/** Bounded so one document stays inside a single storage record. */
+var MAX_STRUCTURES = 512;
 /** How long an open offer holds the offerer's escrowed credits before it can be refunded. */
 var TRADE_TTL_SECONDS = 300;
 var MAX_INVENTORY_ENTRIES = 64;

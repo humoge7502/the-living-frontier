@@ -393,12 +393,20 @@ void ALFAutoTestReporter::RunDiscoverySelfCheck()
 	ALFDiscoverySite* Site = nullptr;
 	for (TActorIterator<ALFDiscoverySite> It(GetWorld()); It; ++It)
 	{
-		Site = *It;
-		break;
+		// Must pick a site this character has NOT already charted. The journal now persists, so
+		// on any run after the first the basin's first site is already in it - and a check that
+		// expects an undiscovered site then fails for a reason that has nothing to do with the
+		// code under test. (Observed 2026-12-27: checks A and B "failed" purely because
+		// Site_Basin_Anomaly had been carried over from the previous run.)
+		if (!Pawn->HasDiscovered(It->SiteId))
+		{
+			Site = *It;
+			break;
+		}
 	}
 	if (!Site)
 	{
-		UE_LOG(LogLFGameplay, Warning, TEXT("LFAutoTest SERVER: discovery self-check skipped - no discovery site in world."));
+		UE_LOG(LogLFGameplay, Warning, TEXT("LFAutoTest SERVER: discovery self-check skipped - this character has already charted every site."));
 		return;
 	}
 
@@ -411,6 +419,8 @@ void ALFAutoTestReporter::RunDiscoverySelfCheck()
 
 	const int32 JournalBefore = Pawn->GetDiscoveryCount();
 	const int32 CreditsBefore = Pawn->GetCredits();
+	UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: discovery self-check using uncharted site '%s' (journal starts at %d)."),
+		*Site->SiteId.ToString(), JournalBefore);
 
 	// Check A (must fail): out of scan range, the server refuses to record a discovery.
 	Pawn->SetActorLocation(Site->GetActorLocation() + FVector(100000.f, 0.f, 0.f), false, nullptr, ETeleportType::TeleportPhysics);
