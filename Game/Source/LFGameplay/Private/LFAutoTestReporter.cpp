@@ -224,12 +224,29 @@ void ALFAutoTestReporter::LogPerformanceSummary()
 	const float P95 = Sorted[FMath::Clamp(FMath::CeilToInt(0.95f * N) - 1, 0, N - 1)];
 	const float Max = Sorted.Last();
 
+	// Count over-budget frames: 33.3 ms is one 30 Hz server tick and 16.7 ms is a 60 fps frame.
+	// These two counters separate "a few real hitches" from "a uniformly slow window", which an
+	// average cannot tell apart.
+	int32 Over33 = 0;
+	int32 Over16 = 0;
+	for (const float Ms : Sorted)
+	{
+		if (Ms > 33.3f) { ++Over33; }
+		if (Ms > 16.7f) { ++Over16; }
+	}
+
+	// The window's own statistics, then reset: this is a rolling 10-second window, not a
+	// cumulative average. Cumulative stats were dominated by the first frame after map load
+	// (clamped at 400 ms), hiding whether later windows were actually smooth.
 	UE_LOG(LogLFGameplay, Log,
-		TEXT("LFAutoTest %s PERF (simulation only, -nullrhi): frames %d over %.1fs | avg %.2f ms (%.1f fps) | p50 %.2f | p95 %.2f | max %.2f"),
+		TEXT("LFAutoTest %s PERF window (simulation only, -nullrhi): frames %d over %.1fs | avg %.2f ms (%.1f fps) | p50 %.2f | p95 %.2f | max %.2f | over33ms %d | over16ms %d"),
 		HasAuthority() ? TEXT("SERVER") : TEXT("CLIENT"),
 		N, PerfElapsedSeconds,
 		Avg, Avg > 0.f ? 1000.f / Avg : 0.f,
-		P50, P95, Max);
+		P50, P95, Max, Over33, Over16);
+
+	PerfFrameSamplesMs.Reset();
+	PerfElapsedSeconds = 0.f;
 }
 
 void ALFAutoTestReporter::RecordServerHarvest()

@@ -37,3 +37,27 @@ What this does and does not say:
 - The server's p95 (33.6 ms) and 400 ms max are hitches well outside its 5.4 ms median - causes not yet
   investigated (suspects: autonomous world save round trip, periodic self-checks). Open item.
 - No FPS/VRAM measurements on a real GPU, no 5/10-client perf run, no Unreal Insights trace yet.
+
+### Per-window follow-up (same day)
+
+The baseline above was cumulative, so the first frame after map load (clamped by the engine at
+400 ms) dominated max and p95. The summary now resets every 10 s window and also counts frames
+over 33.3 ms / 16.7 ms. Full 70 s run, 2 clients, all gates PASS:
+
+| Server window (10 s each) | frames | avg | p50 | p95 | max | >33 ms |
+|---|---|---|---|---|---|---|
+| 1 | 3426 | 2.93 ms | 2.09 | 4.24 | 400.00 | 10 |
+| 2 | 3124 | 3.20 ms | 2.58 | 6.96 | 103.93 | 4 |
+| 3 | 3341 | 2.99 ms | 2.61 | 5.51 | 11.59 | 0 |
+| 4 | 2405 | 4.16 ms | 3.62 | 7.91 | 16.90 | 0 |
+| 5 | 2010 | 4.98 ms | 4.18 | 10.26 | 24.82 | 0 |
+| 6 | 1939 | 5.16 ms | 4.28 | 10.64 | 31.17 | 0 |
+| 7 | 2268 | 4.41 ms | 3.76 | 8.70 | 23.35 | 0 |
+
+Client process windows stayed at ~0.51 ms avg / 0.5 ms p50 / p95 under 0.7 ms, 0 frames over 16 ms.
+
+Reading: the large hitches are confined to the first two windows - startup (400 ms is the engine's
+delta clamp) and the period where the self-checks fire (max 104 ms in window 2). Steady-state
+windows have **no** frames over 33.3 ms and a p95 of 5.5-10.6 ms. So the "33.6 ms p95" in the
+cumulative baseline was a startup artefact, not a steady-state hitch. Still simulation-only
+(-nullrhi, no rendering/audio), 2 clients, and the window-2 self-check spike is unexplained in detail.
