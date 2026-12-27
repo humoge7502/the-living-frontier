@@ -78,6 +78,14 @@ public:
 	UPROPERTY(Replicated)
 	int32 BuildChecksFailed = 0;
 
+	/** Count of demolition-permission checks the server ran and passed. */
+	UPROPERTY(Replicated)
+	int32 DemolishChecksPassed = 0;
+
+	/** Count of demolition-permission checks the server ran and failed. */
+	UPROPERTY(Replicated)
+	int32 DemolishChecksFailed = 0;
+
 	/** Number of structures rebuilt from the world document at server start. */
 	UPROPERTY(Replicated)
 	int32 WorldStructuresRestored = 0;
@@ -119,6 +127,13 @@ private:
 	 * build and report a false failure.
 	 */
 	void VerifyBuildPersistSave();
+
+	/**
+	 * Server-only. Exercises the demolition gate on a real structure: an intruder's id must be
+	 * refused (the building still stands) and the owner's id must be able to remove it. Runs
+	 * after the build-save check so it cannot change what that check measured.
+	 */
+	void RunDemolishSelfCheck();
 
 	/** Server-only. Waits for a remote client pawn, aims it at a node, then arms the RPC probe. */
 	void ArmRpcProbe();

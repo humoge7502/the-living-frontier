@@ -130,6 +130,22 @@ public:
 	void BuildStructure();
 
 	/**
+	 * The demolish verb, bound to the Demolish input action. Client asks, server decides: the
+	 * server re-traces the target and re-validates range and ownership itself, so a modified
+	 * client can neither name an arbitrary building nor claim to be its owner.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "LF|Build")
+	void DemolishStructure();
+
+	/**
+	 * Server-side demolish entry point. Re-checks range against Target and derives the caller's
+	 * owner id from the same identity the build transaction recorded. Exposed so the automation
+	 * self-check drives the production gate rather than destroying actors directly.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "LF|Build")
+	bool TryDemolishTarget(AActor* Target);
+
+	/**
 	 * Opens or closes the survey archive. Client-side presentation only: it reads the replicated
 	 * journal and never mutates it, so a client cannot use this to invent a discovery.
 	 */
@@ -191,6 +207,10 @@ protected:
 	/** Client -> server build request. Carries no target: the server derives the site itself. */
 	UFUNCTION(Server, Reliable, WithValidation)
 	void ServerBuild();
+
+	/** Client -> server demolish request. Carries no target: the server re-traces the aiming pawn. */
+	UFUNCTION(Server, Reliable, WithValidation)
+	void ServerDemolish();
 
 	UFUNCTION()
 	void OnRep_Inventory();

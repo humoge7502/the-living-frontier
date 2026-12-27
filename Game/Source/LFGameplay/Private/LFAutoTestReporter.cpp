@@ -631,6 +631,86 @@ void ALFAutoTestReporter::VerifyBuildPersistSave()
 
 	UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: build self-check complete - %d passed, %d failed (world save seq %d)."),
 		BuildChecksPassed, BuildChecksFailed, SeqNow);
+
+	RunDemolishSelfCheck();
+}
+
+void ALFAutoTestReporter::RunDemolishSelfCheck()
+{
+	if (!HasAuthority() || !GetWorld())
+	{
+		return;
+	}
+
+	ALFSettlementRegistry* Registry = ALFSettlementRegistry::GetOrCreate(GetWorld());
+	ALivingFrontierCharacter* Pawn = nullptr;
+	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+	{
+		if (APlayerController* PC = It->Get())
+		{
+			Pawn = Cast<ALivingFrontierCharacter>(PC->GetPawn());
+			if (Pawn)
+			{
+				break;
+			}
+		}
+	}
+	if (!Registry || !Pawn)
+	{
+		UE_LOG(LogLFGameplay, Warning, TEXT("LFAutoTest SERVER: demolish self-check skipped - no registry or pawn."));
+		return;
+	}
+
+	// A throwaway structure built for this check, not one of the world's real buildings: the
+	// check must not change the persistent world it is verifying. It is spawned, registered and
+	// removed in the same tick, so no debounced save can observe it in between.
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	const FVector Site = Pawn->GetActorLocation() + FVector(0.f, 300.f, 0.f);
+	ALFStructure* Subject = GetWorld()->SpawnActor<ALFStructure>(
+		ALFStructure::StaticClass(), Site, FRotator::ZeroRotator, Params);
+	if (!Subject)
+	{
+		++DemolishChecksFailed;
+		UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: DEMOLISH CHECK E FAILED - could not spawn a probe structure."));
+		return;
+	}
+
+	const FString OwnerId = TEXT("lf_demolish_check_owner");
+	const FString OwnerName = TEXT("Demolition Check");
+	Subject->RestoreOwnership(OwnerId, OwnerName, TEXT("demolish_check_probe"));
+	// Registered so the settlement bookkeeping is exercised too: a completed structure joins a
+	// settlement, and demolition must take it back out again rather than leaving the count high.
+	Registry->RegisterStructure(Subject, OwnerId, OwnerName);
+
+	// Check E: an id that does not own the building must be refused, and the building survive.
+	if (Subject->CanBeDemolishedBy(TEXT("someone_else")) || Subject->Demolish(TEXT("someone_else")) || !IsValid(Subject))
+	{
+		++DemolishChecksFailed;
+		UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: DEMOLISH CHECK E FAILED - a non-owner removed a structure."));
+	}
+	else
+	{
+		++DemolishChecksPassed;
+		UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: demolish check E pass - non-owner refused, structure still standing."));
+	}
+
+	// Check F: the owner can remove it, and the actor is actually gone (not merely flagged).
+	const bool bRemoved = Subject->Demolish(OwnerId);
+	if (!bRemoved || IsValid(Subject))
+	{
+		++DemolishChecksFailed;
+		UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: DEMOLISH CHECK F FAILED - owner could not demolish (returned %s, actor %s)."),
+			bRemoved ? TEXT("true") : TEXT("false"), IsValid(Subject) ? TEXT("still valid") : TEXT("destroyed"));
+	}
+	else
+	{
+		++DemolishChecksPassed;
+		UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: demolish check F pass - owner removed the structure."));
+	}
+
+	UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: demolish self-check complete - %d passed, %d failed."),
+		DemolishChecksPassed, DemolishChecksFailed);
 }
 
 void ALFAutoTestReporter::ArmRpcProbe()

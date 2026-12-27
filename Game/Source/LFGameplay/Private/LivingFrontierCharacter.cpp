@@ -6,6 +6,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerState.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "LFAutoTestReporter.h"
@@ -112,6 +113,7 @@ void ALivingFrontierCharacter::SetupPlayerInputComponent(UInputComponent* Player
 	PlayerInputComponent->BindAction(TEXT("Sprint"), IE_Released, this, &ALivingFrontierCharacter::EndSprint);
 	PlayerInputComponent->BindAction(TEXT("Interact"), IE_Pressed, this, &ALivingFrontierCharacter::Interact);
 	PlayerInputComponent->BindAction(TEXT("Build"), IE_Pressed, this, &ALivingFrontierCharacter::BuildStructure);
+	PlayerInputComponent->BindAction(TEXT("Demolish"), IE_Pressed, this, &ALivingFrontierCharacter::DemolishStructure);
 	PlayerInputComponent->BindAction(TEXT("Scan"), IE_Pressed, this, &ALivingFrontierCharacter::Scan);
 	PlayerInputComponent->BindAction(TEXT("Journal"), IE_Pressed, this, &ALivingFrontierCharacter::ToggleJournal);
 }
@@ -478,6 +480,65 @@ void ALivingFrontierCharacter::OnRep_Discoveries()
 {
 	// The HUD polls GetDiscoveryCount(); this exists so client-side presentation (journal toast,
 	// discovery chime) has a hook that only ever fires on a real server-driven change.
+}
+
+void ALivingFrontierCharacter::DemolishStructure()
+{
+	if (!IsLocallyControlled())
+	{
+		return;
+	}
+
+	if (HasAuthority())
+	{
+		TryDemolishTarget(TraceInteractTarget());
+		return;
+	}
+
+	// Client: request the demolish. Like Interact, the server re-traces and re-validates so a
+	// modified client cannot choose the building or claim someone else's ownership.
+	ServerDemolish();
+}
+
+bool ALivingFrontierCharacter::ServerDemolish_Validate()
+{
+	// No payload to validate: the RPC carries no target, distance or owner id. Every decision is
+	// made server-side in TryDemolishTarget. Returning true here is not trusting the client; it
+	// sends nothing that can influence the outcome.
+	return true;
+}
+
+void ALivingFrontierCharacter::ServerDemolish_Implementation()
+{
+	TryDemolishTarget(TraceInteractTarget());
+}
+
+bool ALivingFrontierCharacter::TryDemolishTarget(AActor* Target)
+{
+	if (!HasAuthority() || !Target)
+	{
+		return false;
+	}
+
+	ALFStructure* Structure = Cast<ALFStructure>(Target);
+	if (!Structure)
+	{
+		return false;
+	}
+
+	// Server-side range re-validation, same slack as the interact path: a modified client can
+	// neither pick a building across the basin nor demolish one it is not standing next to.
+	const float MaxRange = InteractRangeCm + 150.f;
+	if (FVector::Dist(Structure->GetActorLocation(), GetActorLocation()) > MaxRange)
+	{
+		return false;
+	}
+
+	// Ownership is derived from the same identity the build transaction recorded (KI-026: the
+	// stable character id, not the display name), never supplied by the client.
+	const FString Name = GetPlayerState() ? GetPlayerState()->GetPlayerName() : GetName();
+	const FString OwnerId = ULFPersistenceComponent::MakeCharacterId(Name);
+	return Structure->Demolish(OwnerId);
 }
 
 void ALivingFrontierCharacter::BuildStructure()
