@@ -53,6 +53,30 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "LF|Build")
 	FString GetOwnerCharacterName() const { return OwnerCharacterName; }
 
+	/**
+	 * Stable settlement permission key of the builder. This, not the display name, is what the
+	 * world document stores and what a restored structure is attributed to.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "LF|Build")
+	FString GetOwnerId() const { return OwnerId; }
+
+	/**
+	 * Stable identity for persistence. Assigned once when the structure is created and reused
+	 * when it is restored, so a rebuild from the world document does not fork a second copy of
+	 * the same building on every restart.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "LF|Build")
+	FString GetStructureId() const { return StructureId; }
+
+	/**
+	 * Server-only. Re-applies ownership when a structure is rebuilt from the world document, so
+	 * a restored building keeps its original owner instead of becoming unowned debris.
+	 * The id is re-applied too: falling back to a freshly derived one would let a rounding
+	 * difference fork the same building into two records across restarts.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "LF|Build")
+	void RestoreOwnership(const FString& InOwnerId, const FString& InOwnerName, const FString& InStructureId);
+
 	/** True once the server has charged a builder. A structure exists only after this. */
 	UFUNCTION(BlueprintCallable, Category = "LF|Build")
 	bool IsConstructionComplete() const { return bConstructionComplete; }
@@ -74,4 +98,20 @@ private:
 
 	UPROPERTY(Replicated)
 	FString OwnerCharacterName;
+
+	/**
+	 * Stable permission key of the builder. Stored alongside the name because the two answer
+	 * different questions: the name is shown to players, the id decides who may extend the
+	 * settlement (KI-026). Replicated so a client can tell whose settlement it is walking through
+	 * without a second lookup.
+	 */
+	UPROPERTY(Replicated)
+	FString OwnerId;
+
+	/**
+	 * Persistence identity. Unique per building and stable across restarts, so the world document
+	 * can be rewritten without duplicating or losing entries.
+	 */
+	UPROPERTY(Replicated)
+	FString StructureId;
 };

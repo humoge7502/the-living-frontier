@@ -2,9 +2,11 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "LFNakamaTypes.h"
 #include "LFSettlementRegistry.generated.h"
 
 class ALFStructure;
+class ULFNakamaClient;
 
 /** One player-founded settlement: an anchor, a radius, and who may build inside it. */
 USTRUCT()
@@ -103,9 +105,54 @@ public:
 	 */
 	static ALFSettlementRegistry* GetOrCreate(UWorld* World);
 
+	/**
+	 * Server-only. Pulls the world document and rebuilds every stored structure.
+	 *
+	 * Without this the backend's lf_load_world had no caller: structures were written by nothing
+	 * and read by nothing, so a restart still lost the world. Called once on begin play.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "LF|Settlement")
+	void LoadWorld();
+
+	/** Server-only. Writes the current structure set back to the world document. */
+	UFUNCTION(BlueprintCallable, Category = "LF|Settlement")
+	void SaveWorld();
+
+	/** Number of structures the last successful load rebuilt. Zero before the first load. */
+	UFUNCTION(BlueprintCallable, Category = "LF|Settlement")
+	int32 GetRestoredStructureCount() const { return RestoredStructureCount; }
+
+	/** True once a load has completed successfully, so a save cannot overwrite an unread world. */
+	UFUNCTION(BlueprintCallable, Category = "LF|Settlement")
+	bool HasLoadedWorld() const { return bWorldLoaded; }
+
+protected:
+	virtual void BeginPlay() override;
+
 private:
 	/** Index of the settlement whose territory contains Site, or INDEX_NONE. */
 	int32 FindSettlementAt(const FVector& Site) const;
+
+	/** Server-only. Rebuilds one structure actor from a stored record. */
+	void RestoreStructure(const FLFNakamaStructure& Record);
+
+	void HandleAuthResult(bool bSuccess, const FString& Error);
+	void HandleWorldLoaded(bool bTransportOk, const FString& JsonPayload);
+
+	/** Lazily created; the world document is only touched on the server. */
+	UPROPERTY()
+	TObjectPtr<ULFNakamaClient> NakamaClient;
+
+	/** Monotonic per-save sequence for the world document, matching the backend's contract. */
+	int32 WorldSaveSeq = 0;
+
+	int32 RestoredStructureCount = 0;
+
+	/** Gates saving until a load has succeeded, so a failed read never truncates the world. */
+	bool bWorldLoaded = false;
+
+	/** Set between issuing a save and its callback, so two changes in flight cannot interleave. */
+	bool bSaveInFlight = false;
 
 	UPROPERTY()
 	TArray<FLFSettlement> Settlements;

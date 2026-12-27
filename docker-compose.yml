@@ -33,7 +33,13 @@ services:
       NAKAMA_SERVER_KEY: ${NAKAMA_SERVER_KEY:-defaultkey}
       NAKAMA_CONSOLE_USERNAME: ${NAKAMA_CONSOLE_USERNAME:-admin}
       NAKAMA_CONSOLE_PASSWORD: ${NAKAMA_CONSOLE_PASSWORD:-change-me-dev-only}
-    entrypoint: ["/bin/sh", "-ec", "/nakama/nakama migrate up --database.address \"$${NAKAMA_DATABASE_ADDRESS}\" && exec /nakama/nakama --name livingfrontier --database.address \"$${NAKAMA_DATABASE_ADDRESS}\" --console.username \"$${NAKAMA_CONSOLE_USERNAME}\" --console.password \"$${NAKAMA_CONSOLE_PASSWORD}\""]
+    # --socket.max_message_size_bytes: Nakama defaults this to 4096, which is far too small for
+    # this game's save payloads. Measured 2026-12-27: a world save with 25 structures (2.5 KB)
+    # succeeded, but 40 structures (4.0 KB) produced NO verdict at all - the socket was closed
+    # mid-send, so the client saw a timeout instead of a rejection. Character saves are at risk
+    # too: 128 discovery ids of 40 chars is ~5.5 KB, which would silently break saving for a
+    # well-travelled player. 256 KB leaves room for the largest legal document with headroom.
+    entrypoint: ["/bin/sh", "-ec", "/nakama/nakama migrate up --database.address \"$${NAKAMA_DATABASE_ADDRESS}\" && exec /nakama/nakama --name livingfrontier --database.address \"$${NAKAMA_DATABASE_ADDRESS}\" --socket.max_message_size_bytes 262144 --console.username \"$${NAKAMA_CONSOLE_USERNAME}\" --console.password \"$${NAKAMA_CONSOLE_PASSWORD}\""]
     volumes:
       - ./Backend/nakama:/nakama/data/modules:ro
     ports:

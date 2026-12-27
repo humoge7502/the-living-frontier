@@ -50,6 +50,8 @@ void ALFStructure::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
 
 	DOREPLIFETIME(ALFStructure, bConstructionComplete);
 	DOREPLIFETIME(ALFStructure, OwnerCharacterName);
+	DOREPLIFETIME(ALFStructure, OwnerId);
+	DOREPLIFETIME(ALFStructure, StructureId);
 }
 
 FString ALFStructure::GetCostDescription() const
@@ -111,6 +113,15 @@ bool ALFStructure::TryCompleteConstruction(ALivingFrontierCharacter* Builder)
 
 	bConstructionComplete = true;
 	OwnerCharacterName = BuilderName;
+	OwnerId = BuilderOwnerId;
+	// Deterministic from the placement, not random: the same building at the same spot always
+	// produces the same id, so a save/restore round trip cannot accumulate duplicates.
+	// RoundToInt32, not RoundToInt: FVector components are doubles in UE5 and RoundToInt takes a
+	// float, so the float overload would silently narrow a world coordinate.
+	StructureId = FString::Printf(TEXT("struct_%d_%d_%d"),
+		FMath::RoundToInt32(GetActorLocation().X),
+		FMath::RoundToInt32(GetActorLocation().Y),
+		FMath::RoundToInt32(GetActorLocation().Z));
 	OnRep_ConstructionComplete();
 
 	// Record the structure in the territory it just joined or founded, so later builds by other
@@ -128,6 +139,23 @@ bool ALFStructure::TryCompleteConstruction(ALivingFrontierCharacter* Builder)
 			FString::Printf(TEXT("Structure built by %s. Settlement expanded."), *OwnerCharacterName));
 	}
 	return true;
+}
+
+void ALFStructure::RestoreOwnership(const FString& InOwnerId, const FString& InOwnerName, const FString& InStructureId)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	// Restoring is not a build: no charge, no XP, no settlement registration. The structure was
+	// already paid for in an earlier session, so re-running the transaction here would either
+	// double-charge nobody (no builder pawn) or credit XP for a building that already earned it.
+	OwnerId = InOwnerId;
+	OwnerCharacterName = InOwnerName;
+	StructureId = InStructureId;
+	bConstructionComplete = true;
+	OnRep_ConstructionComplete();
 }
 
 void ALFStructure::OnRep_ConstructionComplete()

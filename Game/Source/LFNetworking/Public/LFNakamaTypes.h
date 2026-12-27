@@ -83,6 +83,44 @@ struct LFNETWORKING_API FLFNakamaCharacterDoc
 	TArray<FString> Discoveries;
 };
 
+/**
+ * One player-built structure, as stored in the server-owned world document.
+ *
+ * Field names here are the wire contract with Backend/nakama/index.js validateWorld(); renaming
+ * any of them silently drops the field rather than failing loudly.
+ *
+ * Kept deliberately minimal: position, owner and facing. There is no contents field because
+ * structures hold nothing yet, and persisting a shape nothing maintains is worse than not
+ * persisting it.
+ */
+USTRUCT()
+struct LFNETWORKING_API FLFNakamaStructure
+{
+	GENERATED_BODY()
+
+	/** Stable id, [A-Za-z0-9_-]{1,40}. Validated server-side. */
+	UPROPERTY()
+	FString Id;
+
+	/**
+	 * Settlement permission key of the builder - the same id LFSettlementRegistry compares
+	 * against. The backend rejects an empty one, because an ownerless building could never be
+	 * extended and would be undeletable debris.
+	 */
+	UPROPERTY()
+	FString OwnerId;
+
+	/** Display name only. Never used for a permission decision. */
+	UPROPERTY()
+	FString FounderName;
+
+	UPROPERTY()
+	FVector Position = FVector::ZeroVector;
+
+	UPROPERTY()
+	double Yaw = 0.0;
+};
+
 /** Outcome of a persistence RPC, including the server-side rejection reason when refused. */
 USTRUCT()
 struct LFNETWORKING_API FLFNakamaRpcResult
