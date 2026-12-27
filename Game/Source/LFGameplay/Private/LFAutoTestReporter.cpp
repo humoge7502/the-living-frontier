@@ -305,7 +305,7 @@ void ALFAutoTestReporter::Tick(float DeltaSeconds)
 		// Print once per second using the replicated value only.
 		// Settings panel probe (T-039), client side: drive the real Escape handler and check the
 		// widget actually opened and closed. This is the only test that presses that path.
-		if (SettingsProbeStage < 3)
+		if (SettingsProbeStage < 5)
 		{
 			SettingsProbeElapsed += DeltaSeconds;
 			if (SettingsProbeStage == 0 && SettingsProbeElapsed >= 4.f)
@@ -367,6 +367,38 @@ void ALFAutoTestReporter::Tick(float DeltaSeconds)
 					if (OriginalLevel >= 0)
 					{
 						PC->ProbeApplyQuality(OriginalLevel);
+					}
+				}
+			}
+			else if (SettingsProbeStage == 3 && SettingsProbeElapsed >= 7.5f)
+			{
+				SettingsProbeStage = 4;
+				if (ALFPlayerController* PC = Cast<ALFPlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
+				{
+					PC->OpenMainMenu();
+					if (PC->IsMainMenuOpen())
+					{
+						UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest CLIENT: main menu probe PASS - main menu opened."));
+					}
+					else
+					{
+						UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest CLIENT: MAIN MENU PROBE FAILED - main menu did not open."));
+					}
+				}
+			}
+			else if (SettingsProbeStage == 4 && SettingsProbeElapsed >= 8.5f)
+			{
+				SettingsProbeStage = 5;
+				if (ALFPlayerController* PC = Cast<ALFPlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
+				{
+					PC->CloseMainMenu();
+					if (!PC->IsMainMenuOpen())
+					{
+						UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest CLIENT: main menu probe PASS - main menu closed."));
+					}
+					else
+					{
+						UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest CLIENT: MAIN MENU PROBE FAILED - main menu did not close."));
 					}
 				}
 			}

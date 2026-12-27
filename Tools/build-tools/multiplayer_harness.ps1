@@ -353,6 +353,16 @@ $results['Settings quality preset applied'] = [pscustomobject]@{
              else { 'settings quality probe did not report' }
 }
 
+$mainMenuOpenPass = Select-String -InputObject $clientAll -Pattern 'main menu probe PASS - main menu opened' -Quiet
+$mainMenuClosePass = Select-String -InputObject $clientAll -Pattern 'main menu probe PASS - main menu closed' -Quiet
+$mainMenuFail = Select-String -InputObject $clientAll -Pattern 'MAIN MENU PROBE FAILED' -Quiet
+$results['Main menu open/close'] = [pscustomobject]@{
+    Pass = ($mainMenuOpenPass -and $mainMenuClosePass -and -not $mainMenuFail)
+    Detail = if ($mainMenuOpenPass -and $mainMenuClosePass) { 'main menu probe PASS - opened and closed on both clients' }
+             elseif ($mainMenuFail) { 'MAIN MENU PROBE FAILED - see client logs' }
+             else { 'main menu probe did not report' }
+}
+
 # --- Report ---
 Write-Host ""
 Write-Host "== RESULTS ==" -ForegroundColor Cyan
