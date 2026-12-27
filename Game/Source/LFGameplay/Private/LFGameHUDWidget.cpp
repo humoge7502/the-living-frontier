@@ -86,7 +86,7 @@ void ULFGameHUDWidget::NativeConstruct()
 	NetTestText->SetVisibility(ESlateVisibility::Collapsed);
 
 	UTextBlock* Controls = MakeLabel(WidgetTree, Stats,
-		TEXT("WASD move | Mouse look | Shift sprint | Space jump | E interact | F scan | B build | X demolish | J archive | T trade"));
+		TEXT("WASD move | Mouse look | Shift sprint | Space jump | E interact | F scan | B build | X demolish | J archive | T trade | Enter chat | Esc settings"));
 	Controls->SetColorAndOpacity(FSlateColor(FLinearColor(0.75f, 0.8f, 0.85f)));
 
 	PromptText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("PromptText"));
