@@ -62,6 +62,11 @@ void ULFGameHUDWidget::NativeConstruct()
 	JournalText = MakeLabel(WidgetTree, Stats, TEXT("Sites charted: 0"));
 	JournalText->SetColorAndOpacity(FSlateColor(FLinearColor(0.55f, 0.95f, 0.85f)));
 
+	// Navigation line. The basin is large and the HUD gave no sense of direction at all: a player
+	// could see a beacon but not which way it lay, how far, or whether they were facing it.
+	CompassText = MakeLabel(WidgetTree, Stats, TEXT("Heading N 000"));
+	CompassText->SetColorAndOpacity(FSlateColor(FLinearColor(0.75f, 0.85f, 0.95f)));
+
 	// Shows where the character's state came from, so a player (or QA) can tell at a glance
 	// whether this session is backed by the server or running purely in memory.
 	PersistText = MakeLabel(WidgetTree, Stats, FString());
@@ -339,6 +344,58 @@ void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 		JournalText->SetText(FText::FromString(TotalSites > 0
 			? FString::Printf(TEXT("Sites charted: %d / %d"), Character->GetDiscoveryCount(), TotalSites)
 			: FString::Printf(TEXT("Sites charted: %d"), Character->GetDiscoveryCount())));
+	}
+
+	if (CompassText)
+	{
+		// Heading from the pawn's body facing (not the camera): the camera can look around while
+		// the player stands still, and a compass must follow where the character is pointed.
+		const float Yaw = FMath::Fmod(Character->GetActorRotation().Yaw + 360.f, 360.f);
+		static const TCHAR* const Cardinals[] = { TEXT("N"), TEXT("NE"), TEXT("E"), TEXT("SE"), TEXT("S"), TEXT("SW"), TEXT("W"), TEXT("NW") };
+		const int32 Sector = FMath::RoundToInt(Yaw / 45.f) % 8;
+
+		FString Line = FString::Printf(TEXT("Heading %s %03.0f"), Cardinals[Sector], Yaw);
+
+		// Nearest charted site and nearest still-uncharted signal. The uncharted one is
+		// deliberately not named - navigation must not spoil what the survey is meant to reveal.
+		const ALFDiscoverySite* NearestCharted = nullptr;
+		float BestCharted = TNumericLimits<float>::Max();
+		float BestUncharted = TNumericLimits<float>::Max();
+		if (UWorld* World = GetWorld())
+		{
+			for (TActorIterator<ALFDiscoverySite> It(World); It; ++It)
+			{
+				const float Dist = FVector::Dist2D(It->GetActorLocation(), Character->GetActorLocation());
+				if (Character->HasDiscovered(It->SiteId))
+				{
+					if (Dist < BestCharted)
+					{
+						BestCharted = Dist;
+						NearestCharted = *It;
+					}
+				}
+				else if (Dist < BestUncharted)
+				{
+					BestUncharted = Dist;
+				}
+			}
+		}
+
+		if (NearestCharted)
+		{
+			// Bearing relative to the pawn's facing: 0 = straight ahead, positive = to the right.
+			const FVector To = NearestCharted->GetActorLocation() - Character->GetActorLocation();
+			const float Bearing = FMath::RadiansToDegrees(FMath::Atan2(To.Y, To.X));
+			const float Relative = FMath::UnwindDegrees(Bearing - Character->GetActorRotation().Yaw);
+			Line += FString::Printf(TEXT("   |   %s  %.0fm  %+.0f deg"),
+				*NearestCharted->DisplayName.ToString(), BestCharted / 100.f, Relative);
+		}
+		if (BestUncharted < TNumericLimits<float>::Max())
+		{
+			Line += FString::Printf(TEXT("   |   uncharted signal %.0fm"), BestUncharted / 100.f);
+		}
+
+		CompassText->SetText(FText::FromString(Line));
 	}
 
 	AActor* Target = Character->TraceInteractTarget();

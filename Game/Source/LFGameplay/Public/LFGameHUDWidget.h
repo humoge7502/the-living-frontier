@@ -100,6 +100,10 @@ private:
 	UPROPERTY()
 	TObjectPtr<UTextBlock> JournalText;
 
+	/** Heading and nearest-site bearings ("Heading NE 041 | Meridian Spire 210m +23 deg"). */
+	UPROPERTY()
+	TObjectPtr<UTextBlock> CompassText;
+
 	/** Replicated server counters; only visible when the run uses -lfautotest. */
 	UPROPERTY()
 	TObjectPtr<UTextBlock> NetTestText;
