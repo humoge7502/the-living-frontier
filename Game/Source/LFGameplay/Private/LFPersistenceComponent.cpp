@@ -1,14 +1,18 @@
 #include "LFPersistenceComponent.h"
 
 #include "Engine/World.h"
+#include "Dom/JsonObject.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
 #include "Kismet/GameplayStatics.h"
 #include "LFBackendConfig.h"
 #include "LFGameplay.h"
 #include "LFNakamaClient.h"
+#include "LFTradeSession.h"
 #include "LivingFrontierCharacter.h"
 #include "Misc/Guid.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
 #include "TimerManager.h"
 
 namespace
@@ -50,6 +54,9 @@ ULFPersistenceComponent::ULFPersistenceComponent()
 	PrimaryComponentTick.bStartWithTickEnabled = true;
 	// Saves are cheap and debounced; no need to tick every frame.
 	PrimaryComponentTick.TickInterval = 0.25f;
+	// Trade requests are Server RPCs on this component; a component must opt into replication
+	// for its RPCs to be callable from the owning client's pawn.
+	SetIsReplicatedByDefault(true);
 }
 
 ALivingFrontierCharacter* ULFPersistenceComponent::GetCharacter() const
@@ -418,5 +425,197 @@ void ULFPersistenceComponent::OnSaveResult(const FLFNakamaRpcResult& Result)
 		--SaveRetriesLeft;
 		Sequence = FMath::Max(Sequence, LastStoredSequence) + 1;
 		SendDocument();
+	}
+}
+
+namespace
+{
+	/**
+	 * Trade RPCs answer {ok:true,...} or {ok:false,error,message}. Returns true only when the
+	 * backend says the operation succeeded; OutMessage is a short human-readable result either
+	 * way (for the trade panel).
+	 */
+	bool ParseTradeResultJson(const FString& Json, FString& OutMessage)
+	{
+		TSharedPtr<FJsonObject> Object;
+		const TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(Json);
+		if (!FJsonSerializer::Deserialize(Reader, Object) || !Object.IsValid())
+		{
+			OutMessage = TEXT("backend returned an unreadable response");
+			return false;
+		}
+
+		bool bOk = false;
+		Object->TryGetBoolField(TEXT("ok"), bOk);
+		if (bOk)
+		{
+			FString Status;
+			Object->TryGetStringField(TEXT("status"), Status);
+			bool bDuplicate = false;
+			Object->TryGetBoolField(TEXT("duplicate"), bDuplicate);
+			OutMessage = Status.IsEmpty() ? TEXT("accepted") : Status;
+			return true;
+		}
+
+		FString Error;
+		FString Message;
+		Object->TryGetStringField(TEXT("error"), Error);
+		Object->TryGetStringField(TEXT("message"), Message);
+		OutMessage = Error.IsEmpty() ? Message : (Message.IsEmpty() ? Error : Error + TEXT(": ") + Message);
+		return false;
+	}
+}
+
+FString ULFPersistenceComponent::GetAccountUserId() const
+{
+	return NakamaClient ? NakamaClient->GetUserId() : FString();
+}
+
+void ULFPersistenceComponent::TradeOffer(const FString& TradeId, const FString& PartnerUserId,
+	const FString& PartnerCharacterId, int32 GiveCredits, int32 RequestCredits,
+	TFunction<void(bool, const FString&)> OnDone)
+{
+	if (!NakamaClient || !NakamaClient->IsAuthenticated() || CharacterId.IsEmpty())
+	{
+		if (OnDone) { OnDone(false, TEXT("not connected to the backend")); }
+		return;
+	}
+
+	// Ids are generated server-side from the same sanitised inputs as the character ids
+	// (MakeCharacterId), so embedding them as JSON strings cannot inject anything.
+	const FString Payload = FString::Printf(
+		TEXT("{\"tradeId\":\"%s\",\"partnerUserId\":\"%s\",\"fromCharacterId\":\"%s\",\"toCharacterId\":\"%s\",\"giveCredits\":%d,\"requestCredits\":%d}"),
+		*TradeId, *PartnerUserId, *CharacterId, *PartnerCharacterId, GiveCredits, RequestCredits);
+
+	UE_LOG(LogLFGameplay, Log, TEXT("Trade offer %s from %s to %s: give %d, request %d"),
+		*TradeId, *CharacterId, *PartnerCharacterId, GiveCredits, RequestCredits);
+
+	NakamaClient->CallRpc(TEXT("lf_trade_offer"), Payload,
+		FLFNakamaRpcDone::CreateLambda([OnDone](bool bTransportOk, const FString& JsonPayload)
+		{
+			FString Message;
+			const bool bOk = bTransportOk && ParseTradeResultJson(JsonPayload, Message);
+			if (!bTransportOk) { Message = TEXT("could not reach the backend"); }
+			if (OnDone) { OnDone(bOk, Message); }
+		}));
+}
+
+void ULFPersistenceComponent::TradeAccept(const FString& TradeId, const FString& OwnerUserId,
+	TFunction<void(bool, const FString&)> OnDone)
+{
+	if (!NakamaClient || !NakamaClient->IsAuthenticated() || CharacterId.IsEmpty())
+	{
+		if (OnDone) { OnDone(false, TEXT("not connected to the backend")); }
+		return;
+	}
+
+	const FString Payload = FString::Printf(
+		TEXT("{\"tradeId\":\"%s\",\"ownerUserId\":\"%s\",\"toCharacterId\":\"%s\"}"),
+		*TradeId, *OwnerUserId, *CharacterId);
+
+	NakamaClient->CallRpc(TEXT("lf_trade_accept"), Payload,
+		FLFNakamaRpcDone::CreateLambda([OnDone](bool bTransportOk, const FString& JsonPayload)
+		{
+			FString Message;
+			const bool bOk = bTransportOk && ParseTradeResultJson(JsonPayload, Message);
+			if (!bTransportOk) { Message = TEXT("could not reach the backend"); }
+			if (OnDone) { OnDone(bOk, Message); }
+		}));
+}
+
+void ULFPersistenceComponent::TradeCancel(const FString& TradeId, const FString& OwnerUserId,
+	TFunction<void(bool, const FString&)> OnDone)
+{
+	if (!NakamaClient || !NakamaClient->IsAuthenticated() || CharacterId.IsEmpty())
+	{
+		if (OnDone) { OnDone(false, TEXT("not connected to the backend")); }
+		return;
+	}
+
+	const FString Payload = FString::Printf(
+		TEXT("{\"tradeId\":\"%s\",\"ownerUserId\":\"%s\"}"), *TradeId, *OwnerUserId);
+
+	NakamaClient->CallRpc(TEXT("lf_trade_cancel"), Payload,
+		FLFNakamaRpcDone::CreateLambda([OnDone](bool bTransportOk, const FString& JsonPayload)
+		{
+			FString Message;
+			const bool bOk = bTransportOk && ParseTradeResultJson(JsonPayload, Message);
+			if (!bTransportOk) { Message = TEXT("could not reach the backend"); }
+			if (OnDone) { OnDone(bOk, Message); }
+		}));
+}
+
+void ULFPersistenceComponent::ReloadAfterTrade()
+{
+	ALivingFrontierCharacter* Character = GetCharacter();
+	if (State != ELFPersistenceState::Ready || !NakamaClient || !Character || !Character->HasAuthority())
+	{
+		return;
+	}
+
+	TWeakObjectPtr<ULFPersistenceComponent> WeakThis(this);
+	NakamaClient->LoadCharacter(CharacterId,
+		[WeakThis](const FLFNakamaRpcResult& Result, const FLFNakamaCharacterDoc& Doc)
+		{
+			ULFPersistenceComponent* Self = WeakThis.Get();
+			ALivingFrontierCharacter* Owner = Self ? Cast<ALivingFrontierCharacter>(Self->GetOwner()) : nullptr;
+			if (!Self || !Owner || !Result.bTransportOk || !Result.bServerOk || !Result.bFound)
+			{
+				return;
+			}
+			// A trade changed the stored credits/inventory. Replace the local copies so the next
+			// save cannot send pre-trade values and undo the trade. The stored position is NOT
+			// restored here: the player keeps standing where they are after a trade.
+			Owner->RestorePersistedState(Doc.bHasScanner, Doc.Inventory, Owner->GetActorLocation());
+			Owner->RestoreCredits(Doc.Credits);
+			Owner->RestoreProgression(Doc.Level, Doc.Xp);
+			Owner->RestoreDiscoveries(Doc.Discoveries);
+
+			Self->LastStoredSequence = FMath::Max(Self->LastStoredSequence, Doc.Seq);
+			Self->Sequence = FMath::Max(Self->Sequence, Self->LastStoredSequence + 1);
+			UE_LOG(LogLFGameplay, Log, TEXT("Reloaded %s after trade: credits=%d, seq %d"),
+				*Self->CharacterId, Doc.Credits, Doc.Seq);
+		});
+}
+
+bool ULFPersistenceComponent::ServerRequestTrade_Validate(int32 InGiveCredits, int32 InRequestCredits)
+{
+	// No negative or absurd amounts; the backend re-validates the same range independently.
+	return InGiveCredits >= 0 && InRequestCredits >= 0
+		&& InGiveCredits <= 1000000000 && InRequestCredits <= 1000000000;
+}
+
+void ULFPersistenceComponent::ServerRequestTrade_Implementation(int32 InGiveCredits, int32 InRequestCredits)
+{
+	if (ALFTradeSession* Session = ALFTradeSession::Get(GetWorld()))
+	{
+		Session->HandleOfferRequest(this, InGiveCredits, InRequestCredits);
+	}
+}
+
+bool ULFPersistenceComponent::ServerAcceptTrade_Validate()
+{
+	// No payload: the server decides which offer (and whose) from its own record.
+	return true;
+}
+
+void ULFPersistenceComponent::ServerAcceptTrade_Implementation()
+{
+	if (ALFTradeSession* Session = ALFTradeSession::Get(GetWorld()))
+	{
+		Session->HandleAcceptRequest(this);
+	}
+}
+
+bool ULFPersistenceComponent::ServerCancelTrade_Validate()
+{
+	return true;
+}
+
+void ULFPersistenceComponent::ServerCancelTrade_Implementation()
+{
+	if (ALFTradeSession* Session = ALFTradeSession::Get(GetWorld()))
+	{
+		Session->HandleCancelRequest(this);
 	}
 }

@@ -65,6 +65,15 @@ public:
 	bool IsConnected() const { return bSocketConnected; }
 	bool IsAuthenticated() const { return !AuthToken.IsEmpty(); }
 
+	/**
+	 * The authenticated account id (Nakama uid) for this client's session, or empty before auth.
+	 *
+	 * Exposed for in-game trading: the trade RPCs are scoped to the authenticated account, and
+	 * the game server needs the offerer's uid to name them as the owner when the counterparty
+	 * accepts. Read-only; nothing may write it.
+	 */
+	const FString& GetUserId() const { return UserId; }
+
 	/** Exposed for tests: the exact JSON this client would send for a document. */
 	static FString SerializeCharacterDoc(const FLFNakamaCharacterDoc& Doc);
 	static bool DeserializeCharacterDoc(const FString& Json, FLFNakamaCharacterDoc& OutDoc);

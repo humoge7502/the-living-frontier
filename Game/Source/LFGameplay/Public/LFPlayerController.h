@@ -1,0 +1,33 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/PlayerController.h"
+#include "LFPlayerController.generated.h"
+
+class ULFTradeWidget;
+
+/**
+ * Project player controller. Its only addition over APlayerController is the trading panel:
+ * the Trade action (T) toggles a local-only UMG panel and switches to game+UI input so the
+ * player can type amounts and click buttons. Gameplay verbs remain on the character.
+ */
+UCLASS()
+class LFGAMEPLAY_API ALFPlayerController : public APlayerController
+{
+	GENERATED_BODY()
+
+public:
+	ALFPlayerController();
+
+	virtual void SetupInputComponent() override;
+
+	/** Trade action handler: opens the panel, or closes it when already open. */
+	void ToggleTrade();
+
+	void OpenTrade();
+	void CloseTrade();
+
+private:
+	UPROPERTY()
+	TObjectPtr<ULFTradeWidget> TradeWidget;
+};

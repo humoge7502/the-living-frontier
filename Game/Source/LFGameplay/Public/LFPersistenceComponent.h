@@ -56,6 +56,44 @@ public:
 	/** Applies a loaded document to the owning character. Server-only. */
 	void ApplyDocumentToOwner(const struct FLFNakamaCharacterDoc& Doc);
 
+	/**
+	 * Server-only. Submits lf_trade_offer as this character's authenticated account (the offerer):
+	 * giveCredits leaves the offerer's balance immediately into the trade escrow. OnDone runs on
+	 * the game thread with whether the backend accepted the offer and a short message.
+	 */
+	void TradeOffer(const FString& TradeId, const FString& PartnerUserId, const FString& PartnerCharacterId,
+		int32 GiveCredits, int32 RequestCredits, TFunction<void(bool, const FString&)> OnDone);
+
+	/** Server-only. Accepts a pending trade as this character (the counterparty). */
+	void TradeAccept(const FString& TradeId, const FString& OwnerUserId, TFunction<void(bool, const FString&)> OnDone);
+
+	/** Server-only. Cancels a pending trade as this character's account (either party may). */
+	void TradeCancel(const FString& TradeId, const FString& OwnerUserId, TFunction<void(bool, const FString&)> OnDone);
+
+	/** The authenticated backend account id for this character, empty when offline. */
+	FString GetAccountUserId() const;
+
+	/**
+	 * Server-only. Re-reads this character's stored document after a trade changed it on the
+	 * backend, so the next save cannot overwrite the traded credits with stale local state.
+	 * Deliberately does not restore the stored position: the player stays where they are.
+	 */
+	void ReloadAfterTrade();
+
+	/**
+	 * Client -> server trade requests. The client never names a counterparty or a trade id: the
+	 * server picks the partner, generates the id, and each side's own signed-in persistence
+	 * client calls the backend, so the RPC's authenticated account is the acting player's.
+	 */
+	UFUNCTION(Server, Reliable, WithValidation)
+	void ServerRequestTrade(int32 InGiveCredits, int32 InRequestCredits);
+
+	UFUNCTION(Server, Reliable, WithValidation)
+	void ServerAcceptTrade();
+
+	UFUNCTION(Server, Reliable, WithValidation)
+	void ServerCancelTrade();
+
 	/** Stable per-player character id derived from the owning controller. */
 	static FString MakeCharacterId(const FString& RawPlayerIdentity);
 	static FString MakeAccountEmail(const FString& RawPlayerIdentity, const FString& Domain);

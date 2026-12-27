@@ -3,6 +3,8 @@
 #include "Engine/World.h"
 #include "LFAutoTestReporter.h"
 #include "LFLandingHUD.h"
+#include "LFPlayerController.h"
+#include "LFTradeSession.h"
 #include "LFVisualCapture.h"
 #include "LivingFrontierCharacter.h"
 #include "Misc/CommandLine.h"
@@ -12,6 +14,7 @@ ALivingFrontierGameMode::ALivingFrontierGameMode()
 {
 	DefaultPawnClass = ALivingFrontierCharacter::StaticClass();
 	HUDClass = ALFLandingHUD::StaticClass();
+	PlayerControllerClass = ALFPlayerController::StaticClass();
 }
 
 void ALivingFrontierGameMode::BeginPlay()
@@ -24,6 +27,15 @@ void ALivingFrontierGameMode::BeginPlay()
 	if (!World || World->GetNetMode() == NM_Client)
 	{
 		return;
+	}
+
+	// The trade broker exists in every server session, not only test runs: it is the glue
+	// between the in-game trade panel and the backend escrow RPCs. Clients only look it up.
+	{
+		FActorSpawnParameters TradeParams;
+		TradeParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		World->SpawnActor<ALFTradeSession>(ALFTradeSession::StaticClass(),
+			FVector::ZeroVector, FRotator::ZeroRotator, TradeParams);
 	}
 	if (!FParse::Param(FCommandLine::Get(), TEXT("lfautotest")))
 	{

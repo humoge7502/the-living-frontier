@@ -1,0 +1,284 @@
+﻿#include "LFTradeSession.h"
+
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/PlayerState.h"
+#include "LFPersistenceComponent.h"
+#include "LivingFrontierCharacter.h"
+#include "Misc/Guid.h"
+#include "Net/UnrealNetwork.h"
+
+namespace
+{
+	FString CharacterNameOf(const ALivingFrontierCharacter* Character)
+	{
+		if (!Character)
+		{
+			return FString();
+		}
+		const APlayerState* State = Character->GetPlayerState();
+		return State ? State->GetPlayerName() : Character->GetName();
+	}
+}
+
+ALFTradeSession::ALFTradeSession()
+{
+	PrimaryActorTick.bCanEverTick = false;
+	bReplicates = true;
+	bAlwaysRelevant = true;
+	SetReplicateMovement(false);
+}
+
+void ALFTradeSession::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+
+	DOREPLIFETIME(ALFTradeSession, bTradePending);
+	DOREPLIFETIME(ALFTradeSession, bHasTrade);
+	DOREPLIFETIME(ALFTradeSession, OffererName);
+	DOREPLIFETIME(ALFTradeSession, PartnerName);
+	DOREPLIFETIME(ALFTradeSession, GiveCredits);
+	DOREPLIFETIME(ALFTradeSession, RequestCredits);
+	DOREPLIFETIME(ALFTradeSession, TradeStatus);
+	DOREPLIFETIME(ALFTradeSession, TradeMessage);
+}
+
+ALFTradeSession* ALFTradeSession::Get(const UWorld* World)
+{
+	if (!World)
+	{
+		return nullptr;
+	}
+	for (TActorIterator<ALFTradeSession> It(const_cast<UWorld*>(World)); It; ++It)
+	{
+		return *It;
+	}
+	return nullptr;
+}
+
+ALivingFrontierCharacter* ALFTradeSession::FindNearbyCounterparty(const UWorld* World,
+	const ALivingFrontierCharacter* Offerer, float MaxRangeCm)
+{
+	if (!World || !Offerer)
+	{
+		return nullptr;
+	}
+
+	ALivingFrontierCharacter* Best = nullptr;
+	float BestDist = MaxRangeCm;
+	for (TActorIterator<ALivingFrontierCharacter> It(const_cast<UWorld*>(World)); It; ++It)
+	{
+		ALivingFrontierCharacter* Candidate = *It;
+		if (!Candidate || Candidate == Offerer || Candidate->GetActorLocation().Z <= -1000.f)
+		{
+			continue;
+		}
+		// Only a player whose backend session is ready can actually settle a trade; offering to
+		// a disconnected or still-loading pawn would only fail later with a confusing error.
+		ULFPersistenceComponent* Persistence = Candidate->GetPersistence();
+		if (!Persistence || Persistence->GetState() != ELFPersistenceState::Ready || Persistence->GetAccountUserId().IsEmpty())
+		{
+			continue;
+		}
+		const float Dist = FVector::Dist(Candidate->GetActorLocation(), Offerer->GetActorLocation());
+		if (Dist < BestDist)
+		{
+			BestDist = Dist;
+			Best = Candidate;
+		}
+	}
+	return Best;
+}
+
+void ALFTradeSession::SetMessage(const FString& Message)
+{
+	TradeMessage = Message;
+	UE_LOG(LogTemp, Log, TEXT("LF Trade: %s"), *Message);
+}
+
+void ALFTradeSession::HandleOfferRequest(ULFPersistenceComponent* Requester, int32 InGiveCredits, int32 InRequestCredits)
+{
+	if (!HasAuthority() || !Requester || !GetWorld())
+	{
+		return;
+	}
+
+	if (bTradePending || bRequestInFlight)
+	{
+		SetMessage(TEXT("A trade is already in progress."));
+		return;
+	}
+	if (InGiveCredits < 0 || InRequestCredits < 0 || (InGiveCredits == 0 && InRequestCredits == 0))
+	{
+		SetMessage(TEXT("Enter at least one non-zero amount."));
+		return;
+	}
+	if (InGiveCredits > 1000000000 || InRequestCredits > 1000000000)
+	{
+		SetMessage(TEXT("That amount is too large."));
+		return;
+	}
+
+	ALivingFrontierCharacter* Offerer = Cast<ALivingFrontierCharacter>(Requester->GetOwner());
+	if (!Offerer)
+	{
+		return;
+	}
+	if (Requester->GetState() != ELFPersistenceState::Ready || Requester->GetAccountUserId().IsEmpty())
+	{
+		SetMessage(TEXT("You are not connected to the backend, so trading is unavailable."));
+		return;
+	}
+
+	ALivingFrontierCharacter* Partner = FindNearbyCounterparty(GetWorld(), Offerer, 2500.f);
+	if (!Partner || !Partner->GetPersistence())
+	{
+		SetMessage(TEXT("No other connected player is close enough to trade with."));
+		return;
+	}
+	ULFPersistenceComponent* PartnerComp = Partner->GetPersistence();
+
+	const FString LocalOffererName = CharacterNameOf(Offerer);
+	const FString LocalPartnerName = CharacterNameOf(Partner);
+	const FString NewTradeId = FString::Printf(TEXT("trade_%s"),
+		*FGuid::NewGuid().ToString(EGuidFormats::Digits).Left(24));
+
+	TradeId = NewTradeId;
+	OffererUserId = Requester->GetAccountUserId();
+	OffererComponent = Requester;
+	PartnerComponent = PartnerComp;
+
+	this->OffererName = LocalOffererName;
+	this->PartnerName = LocalPartnerName;
+	this->GiveCredits = InGiveCredits;
+	this->RequestCredits = InRequestCredits;
+	TradeStatus = FString();
+	bRequestInFlight = true;
+	SetMessage(TEXT("Sending offer..."));
+
+	TWeakObjectPtr<ALFTradeSession> WeakThis(this);
+	Requester->TradeOffer(NewTradeId, PartnerComp->GetAccountUserId(),
+		ULFPersistenceComponent::MakeCharacterId(LocalPartnerName), InGiveCredits, InRequestCredits,
+		[WeakThis](bool bOk, const FString& Message)
+		{
+			ALFTradeSession* Self = WeakThis.Get();
+			if (!Self)
+			{
+				return;
+			}
+			Self->bRequestInFlight = false;
+			if (bOk)
+			{
+				Self->bTradePending = true;
+				Self->bHasTrade = true;
+				Self->TradeStatus = TEXT("pending");
+				Self->SetMessage(FString::Printf(TEXT("Offer sent to %s.%s"),
+					*Self->PartnerName,
+					Self->GiveCredits > 0 || Self->RequestCredits > 0
+						? *FString::Printf(TEXT(" Give %d, request %d."), Self->GiveCredits, Self->RequestCredits)
+						: TEXT("")));
+			}
+			else
+			{
+				Self->SetMessage(FString::Printf(TEXT("Offer failed: %s"), *Message));
+			}
+		});
+}
+
+void ALFTradeSession::HandleAcceptRequest(ULFPersistenceComponent* Requester)
+{
+	if (!HasAuthority() || !Requester)
+	{
+		return;
+	}
+	if (!bTradePending)
+	{
+		SetMessage(TEXT("There is no pending offer to accept."));
+		return;
+	}
+	if (!PartnerComponent.IsValid() || Requester != PartnerComponent.Get())
+	{
+		SetMessage(TEXT("Only the named trading partner can accept this offer."));
+		return;
+	}
+
+	TWeakObjectPtr<ALFTradeSession> WeakThis(this);
+	Requester->TradeAccept(TradeId, OffererUserId,
+		[WeakThis](bool bOk, const FString& Message)
+		{
+			ALFTradeSession* Self = WeakThis.Get();
+			if (!Self)
+			{
+				return;
+			}
+			if (!bOk)
+			{
+				// Pending stays true: the counterparty may still acquire the credits and accept,
+				// or either side may cancel.
+				Self->SetMessage(FString::Printf(TEXT("Accept failed: %s"), *Message));
+				return;
+			}
+			Self->bTradePending = false;
+			Self->TradeStatus = TEXT("accepted");
+			Self->SetMessage(FString::Printf(TEXT("Trade accepted: %s gave %d, received %d."),
+				*Self->OffererName, Self->GiveCredits, Self->RequestCredits));
+
+			// The backend has changed both stored characters. Replace both local copies so a
+			// later save cannot push pre-trade credits back over the traded values.
+			if (ULFPersistenceComponent* A = Self->OffererComponent.Get())
+			{
+				A->ReloadAfterTrade();
+			}
+			if (ULFPersistenceComponent* B = Self->PartnerComponent.Get())
+			{
+				B->ReloadAfterTrade();
+			}
+		});
+}
+
+void ALFTradeSession::HandleCancelRequest(ULFPersistenceComponent* Requester)
+{
+	if (!HasAuthority() || !Requester)
+	{
+		return;
+	}
+	if (!bTradePending)
+	{
+		SetMessage(TEXT("There is no pending offer to cancel."));
+		return;
+	}
+	if (Requester != OffererComponent.Get() && Requester != PartnerComponent.Get())
+	{
+		SetMessage(TEXT("Only a party to this trade can cancel it."));
+		return;
+	}
+
+	TWeakObjectPtr<ALFTradeSession> WeakThis(this);
+	Requester->TradeCancel(TradeId, OffererUserId,
+		[WeakThis](bool bOk, const FString& Message)
+		{
+			ALFTradeSession* Self = WeakThis.Get();
+			if (!Self)
+			{
+				return;
+			}
+			if (!bOk)
+			{
+				Self->SetMessage(FString::Printf(TEXT("Cancel failed: %s"), *Message));
+				return;
+			}
+			Self->bTradePending = false;
+			Self->TradeStatus = TEXT("cancelled");
+			Self->SetMessage(TEXT("Offer cancelled; the escrow was returned to its owner."));
+
+			// Escrow returned: re-read both characters so the local balances match the backend.
+			if (ULFPersistenceComponent* A = Self->OffererComponent.Get())
+			{
+				A->ReloadAfterTrade();
+			}
+			if (ULFPersistenceComponent* B = Self->PartnerComponent.Get())
+			{
+				B->ReloadAfterTrade();
+			}
+		});
+}
