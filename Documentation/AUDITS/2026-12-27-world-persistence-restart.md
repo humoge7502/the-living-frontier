@@ -45,21 +45,37 @@ RunUAT BuildCookRun -cook -nocompile ...     BUILD SUCCESSFUL
 == RUN 1: build a structure, let it save ==
    structure built: True
    waiting for the debounced world save...
-   save: LF World: saved 1 structure(s).
+   save: LF World: saved 6 structure(s).
 == RUN 2: fresh server must restore it ==
-   LF World: restored 2 structure(s) from the world document (seq 1103).
+   LF World: restored 6 structure(s) from the world document (seq 1107).
 
 == RESULT ==
-  [PASS] Structures survived a server restart: 2 restored.
+  [PASS] Structures survived a server restart: 6 restored.
 ```
 
-Run 1 built one structure through the production build transaction (authority check 7) and it was
-written. Run 1's process was then killed, and a **separate** process read the document and rebuilt
-the contents — which is the actual restart claim.
+Run 1 added a structure through the production build transaction (authority check 7) and the whole
+live set was written. Run 1's process was then killed, and a **separate** process read the document
+and rebuilt every stored structure — which is the actual restart claim.
 
-The restore counts 2 because a structure from an earlier test run was still in the document. That
-is correct accumulation, not duplication: each save rewrites the full live set, so the count is
-"everything currently built", not "everything ever built".
+Saved and restored agree at 6, which is the point: each save rewrites the full live set, so the
+count is "everything currently built", not "everything ever built". Structures accumulated across
+earlier test runs are still there and are still restored.
+
+## A first run of this test reported a wrong number
+
+The first version of this test quoted `saved 1 structure(s)` and `restored 2`. Both figures were
+misleading, and the reason matters:
+
+`SaveWorld` logged `RestoredStructureCount` — how many structures had been rebuilt **at load** —
+rather than how many entries it had just serialised. So a run that added a building still printed
+the pre-existing count, and the single line an operator would read as proof of persistence was
+wrong by exactly the thing being tested. That counter also drifts in the opposite direction on a
+cold start, where nothing was restored and a successful first save would have reported zero.
+
+Fixed to log `Entries.Num()` (the count actually written), and the backend's own acceptance is
+logged separately as `save accepted by backend (seq N)`. The numbers above come from the corrected
+build. The earlier figures are recorded here rather than quietly replaced, because a test that
+reports the wrong number is a finding in its own right.
 
 ## Defects fixed to reach this point
 
