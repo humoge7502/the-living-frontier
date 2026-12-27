@@ -4,6 +4,10 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/DamageEvents.h"
 #include "Engine/StaticMesh.h"
+#include "EngineUtils.h"
+#include "GameFramework/PlayerController.h"
+#include "LFGrazer.h"
+#include "TimerManager.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "LFAI.h"
 #include "Materials/MaterialInterface.h"
@@ -33,6 +37,12 @@ ALFCreature::ALFCreature()
 	Movement->bOrientRotationToMovement = true;
 	Movement->RotationRate = FRotator(0.f, 360.f, 0.f);
 	Movement->MaxWalkSpeed = WanderSpeed;
+	// Creatures are spawned without a controller, and CharacterMovement aborts simulation when
+	// there is no controller unless this flag is set (PerformMovement returns early at
+	// CharacterMovementComponent.cpp:5563/5587). Without it every wander/flee/chase decision
+	// above was computed but the creature never moved at all - observed 2026-12-27: the
+	// predator entered Chase and stayed there for the whole run without closing on its target.
+	Movement->bRunPhysicsWithNoController = true;
 }
 
 void ALFCreature::BeginPlay()
@@ -78,18 +88,19 @@ void ALFCreature::Tick(float DeltaSeconds)
 
 void ALFCreature::DecideState(float DeltaSeconds)
 {
+	if (bPredated)
+	{
+		return;
+	}
+
 	StateTimer += DeltaSeconds;
 	DecisionTimer -= DeltaSeconds;
 	LungeCooldown = FMath::Max(0.f, LungeCooldown - DeltaSeconds);
 
-	APawn* PlayerPawn = nullptr; // null-safe: headless runs may have no player/session
-	if (GetWorld())
-	{
-		if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
-		{
-			PlayerPawn = PC->GetPawn();
-		}
-	}
+	// Creatures used to react only to GetFirstPlayerController()'s pawn, which on a listen server
+	// is always the host: remote clients were invisible to the wildlife. Target the nearest player.
+	float DistToPlayer = TNumericLimits<float>::Max();
+	APawn* PlayerPawn = FindNearestPlayerPawn(DistToPlayer);
 
 	if (DecisionTimer > 0.f)
 	{
@@ -101,8 +112,7 @@ void ALFCreature::DecideState(float DeltaSeconds)
 		return;
 	}
 	DecisionTimer = 0.4f;
-
-	const float DistToPlayer = PlayerPawn ? FVector::Dist(GetActorLocation(), PlayerPawn->GetActorLocation()) : TNumericLimits<float>::Max();
+	const ECreatureState Before = State;
 
 	if (bIsPredator)
 	{
@@ -128,9 +138,23 @@ void ALFCreature::DecideState(float DeltaSeconds)
 				}
 			}
 		}
-		else if (DistToPlayer > SenseRadiusCm * 2.2f || !PlayerPawn)
+		else
 		{
-			if (State == ECreatureState::Chase || StateTimer > 6.f)
+			// No player in reach: hunt the nearest grazer. A predator with nothing to hunt is
+			// not an ecosystem; this also gives the grazer flee behaviour a second trigger.
+			ALFGrazer* Prey = FindNearestPrey(PreySenseRadiusCm);
+			if (Prey)
+			{
+				const float DistToPrey = FVector::Dist(GetActorLocation(), Prey->GetActorLocation());
+				State = ECreatureState::Chase;
+				MoveTarget = Prey->GetActorLocation();
+				if (DistToPrey < 170.f && LungeCooldown <= 0.f)
+				{
+					LungeCooldown = 4.f;
+					Prey->HandlePredated();
+				}
+			}
+			else if (State == ECreatureState::Chase || StateTimer > 6.f)
 			{
 				State = ECreatureState::Wander;
 				StateTimer = 0.f;
@@ -140,7 +164,16 @@ void ALFCreature::DecideState(float DeltaSeconds)
 	}
 	else
 	{
-		if (PlayerPawn && DistToPlayer < SenseRadiusCm)
+		// Grazers flee a nearby predator first (the nearer danger), then a player.
+		ALFCreature* Predator = FindNearestPredator(PreyFleeRadiusCm);
+		if (Predator)
+		{
+			State = ECreatureState::Flee;
+			FVector Away = GetActorLocation() - Predator->GetActorLocation();
+			Away.Normalize();
+			MoveTarget = GetActorLocation() + Away * 1500.f;
+		}
+		else if (PlayerPawn && DistToPlayer < SenseRadiusCm)
 		{
 			State = ECreatureState::Flee;
 			FVector Away = GetActorLocation() - PlayerPawn->GetActorLocation();
@@ -156,6 +189,145 @@ void ALFCreature::DecideState(float DeltaSeconds)
 				StateTimer = 0.f;
 			}
 		}
+	}
+
+	if (State != Before)
+	{
+		// Transition log: the only way to see ecology behaviour in a headless harness run.
+		UE_LOG(LogLFAI, Log, TEXT("LF Ecology: %s %s -> %s (nearest player %s)"),
+			*GetName(), StateName(Before), StateName(State),
+			PlayerPawn ? *PlayerPawn->GetName() : TEXT("none"));
+	}
+}
+
+APawn* ALFCreature::FindNearestPlayerPawn(float& OutDistance) const
+{
+	APawn* Best = nullptr;
+	float BestSq = TNumericLimits<float>::Max();
+	if (UWorld* World = GetWorld())
+	{
+		const FVector Here = GetActorLocation();
+		for (FConstPlayerControllerIterator It = World->GetPlayerControllerIterator(); It; ++It)
+		{
+			const APlayerController* PC = It->Get();
+			APawn* Candidate = PC ? PC->GetPawn() : nullptr;
+			if (!Candidate)
+			{
+				continue;
+			}
+			const float Sq = FVector::DistSquared(Here, Candidate->GetActorLocation());
+			if (Sq < BestSq)
+			{
+				BestSq = Sq;
+				Best = Candidate;
+			}
+		}
+	}
+	OutDistance = Best ? FMath::Sqrt(BestSq) : TNumericLimits<float>::Max();
+	return Best;
+}
+
+ALFCreature* ALFCreature::FindNearestPredator(float MaxDist) const
+{
+	ALFCreature* Best = nullptr;
+	float BestSq = MaxDist * MaxDist;
+	if (UWorld* World = GetWorld())
+	{
+		for (TActorIterator<ALFCreature> It(World); It; ++It)
+		{
+			ALFCreature* Other = *It;
+			if (!Other || Other == this || !Other->bIsPredator || Other->bPredated)
+			{
+				continue;
+			}
+			const float Sq = FVector::DistSquared(GetActorLocation(), Other->GetActorLocation());
+			if (Sq < BestSq)
+			{
+				BestSq = Sq;
+				Best = Other;
+			}
+		}
+	}
+	return Best;
+}
+
+ALFGrazer* ALFCreature::FindNearestPrey(float MaxDist) const
+{
+	ALFGrazer* Best = nullptr;
+	float BestSq = MaxDist * MaxDist;
+	if (UWorld* World = GetWorld())
+	{
+		for (TActorIterator<ALFGrazer> It(World); It; ++It)
+		{
+			ALFGrazer* Other = *It;
+			if (!Other || Other->IsPredated())
+			{
+				continue;
+			}
+			const float Sq = FVector::DistSquared(GetActorLocation(), Other->GetActorLocation());
+			if (Sq < BestSq)
+			{
+				BestSq = Sq;
+				Best = Other;
+			}
+		}
+	}
+	return Best;
+}
+
+void ALFCreature::HandlePredated()
+{
+	if (!HasAuthority() || bPredated || bIsPredator)
+	{
+		return;
+	}
+	bPredated = true;
+	State = ECreatureState::Idle;
+	StateTimer = 0.f;
+	DecisionTimer = 0.f;
+	SetActorHiddenInGame(true);
+	SetActorEnableCollision(false);
+	if (UCharacterMovementComponent* Movement = GetCharacterMovement())
+	{
+		Movement->StopMovementImmediately();
+		Movement->DisableMovement();
+	}
+	UE_LOG(LogLFAI, Log, TEXT("LF Ecology: %s was caught by a predator at %s; respawning in %.0fs."),
+		*GetName(), *GetActorLocation().ToCompactString(), PredationRespawnSeconds);
+	GetWorldTimerManager().SetTimer(PredationRespawnTimer, this, &ALFCreature::RespawnAfterPredation,
+		PredationRespawnSeconds, false);
+}
+
+void ALFCreature::RespawnAfterPredation()
+{
+	if (!HasAuthority() || !bPredated)
+	{
+		return;
+	}
+	bPredated = false;
+	SetActorHiddenInGame(false);
+	SetActorEnableCollision(true);
+	SetActorLocation(HomeLocation, false, nullptr, ETeleportType::TeleportPhysics);
+	if (UCharacterMovementComponent* Movement = GetCharacterMovement())
+	{
+		Movement->SetMovementMode(MOVE_Walking);
+	}
+	State = ECreatureState::Idle;
+	StateTimer = 0.f;
+	MoveTarget = HomeLocation;
+	UE_LOG(LogLFAI, Log, TEXT("LF Ecology: %s respawned at %s after predation."),
+		*GetName(), *HomeLocation.ToCompactString());
+}
+
+const TCHAR* ALFCreature::StateName(ECreatureState InState)
+{
+	switch (InState)
+	{
+	case ECreatureState::Idle: return TEXT("Idle");
+	case ECreatureState::Wander: return TEXT("Wander");
+	case ECreatureState::Flee: return TEXT("Flee");
+	case ECreatureState::Chase: return TEXT("Chase");
+	default: return TEXT("?");
 	}
 }
 

@@ -5,6 +5,7 @@
 #include "LFCreature.generated.h"
 
 class UStaticMeshComponent;
+class ALFGrazer;
 
 /**
  * Phase 1 creature base: tick-driven simple behaviours (wander / flee / chase)
@@ -62,6 +63,36 @@ private:
 
 	void DecideState(float DeltaSeconds);
 	void SteerToward(const FVector& Target, float Speed);
+
+	/** Nearest player pawn — any controller, host or remote client (multiplayer-aware). */
+	APawn* FindNearestPlayerPawn(float& OutDistance) const;
+	/** Nearest living predator / grazer within MaxDist; never returns this. */
+	ALFCreature* FindNearestPredator(float MaxDist) const;
+	ALFGrazer* FindNearestPrey(float MaxDist) const;
+
+	/** A predator caught a grazer: hide it, stop its movement, respawn at HomeLocation later. */
+	void HandlePredated();
+	void RespawnAfterPredation();
+	bool IsPredated() const { return bPredated; }
+
+	static const TCHAR* StateName(ECreatureState InState);
+
+	/**
+	 * Predator: how far it looks for a grazer. Grazer: how far it senses a predator.
+	 * Default 6000 cm: the predator spawns at radius 7500-9000 and the nearest grazer is
+	 * ~3500 cm away, so a shorter radius meant it could never find prey (measured 2026-12-27).
+	 */
+	UPROPERTY(EditDefaultsOnly, Category = "LF|Creature")
+	float PreySenseRadiusCm = 6000.f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "LF|Creature")
+	float PreyFleeRadiusCm = 900.f;
+
+	/** How long a caught grazer stays hidden before it respawns at its home point. */
+	static constexpr float PredationRespawnSeconds = 45.f;
+
+	bool bPredated = false;
+	FTimerHandle PredationRespawnTimer;
 
 	ECreatureState State = ECreatureState::Idle;
 	FVector HomeLocation = FVector::ZeroVector;

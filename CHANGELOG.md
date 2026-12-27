@@ -140,3 +140,19 @@ akama_world_smoke.mjs 17/17.
 - Evidence: 2-client harness 70 s 13/13 PASS (`2026-12-27-settlement-persist-final.md`),
   `world_restart_test.ps1` run 1 now saves (seq 1284/1285) and run 2 restores 4 structures + 3 settlements.
   Full write-up: `Documentation/AUDITS/2026-12-27-settlement-persistence.md`.
+
+
+## 2026-12-27 late - creature ecology pass (creatures now move, hunt and respawn)
+- Defect found: `ALFCreature` is spawned without a controller and never set
+  `bRunPhysicsWithNoController`, so CharacterMovement aborted simulation - creature wander/flee/chase
+  states computed targets that were never executed (predator stayed in Chase forever). Fixed in the
+  constructor.
+- Defect found: AI targeted `GetFirstPlayerController()` only (the host) - remote clients were
+  invisible to wildlife. Now picks the nearest pawn of all players (host and clients).
+- Added: predator hunts the nearest grazer (PreySenseRadiusCm 6000, measured nearest grazer ~3481 cm
+  away), grazer flees a predator first, predation hides the grazer and respawns it at home after 45 s,
+  state-transition log line `LF Ecology: ...` for headless evidence.
+- Evidence: `Documentation/AUDITS/2026-12-27-creature-ecology7.md` (2-client harness 70 s, all checks
+  passed; log shows chase -> flee -> "caught by a predator ... respawning in 45s" -> "respawned ...
+  after predation", and nearest player switching to a client pawn). Write-up:
+  `Documentation/AUDITS/2026-12-27-creature-ecology-pass.md`.
