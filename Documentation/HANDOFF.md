@@ -5,7 +5,7 @@ Snapshot written 2026-12-27 (session with limited remaining context).
 ## Repository state
 
 - Branch: `feat/phase0-foundation`. Remote `origin` = github.com/humoge7502/the-living-frontier.
-- HEAD: `3462d1f` feat: HUD damage flash when health drops
+- HEAD (at handoff): `3462d1f` (then `2d62bb2` spawn clamp; later commits by both agents - check `git log`)
 - Working tree: clean except untracked audit reports left by a concurrent agent
   (`Documentation/AUDITS/2026-12-27-buildcheck-diag-2client*.md`, `...trade-e2e-2client.md`,
   `...trade-ui-regression-2client.md`). Do not delete them.
@@ -73,3 +73,23 @@ Snapshot written 2026-12-27 (session with limited remaining context).
 - Cook: `UnrealEditor-Cmd.exe <uproject> -run=Cook -TargetPlatform=Windows -unattended -nullrhi` (86 s; output
   `Game/Saved/Cooked/Windows/LivingFrontier/Content/...`).
 - DB: `docker compose exec -T postgres psql -U livingfrontier -d nakama -c "..."`.
+
+## Late 2026-12-27 update (after the snapshot above)
+
+- KI-024 **root cause found and fixed**: the imported art meshes (SM_AlienTree/SM_Rock/...) had
+  100x oversized auto-generated convex collision (FBX unit factor). Every tree/rock was an invisible
+  giant collider; joining clients' spawn capsule was "encroached" at (0,0,250) and the engine's
+  FindTeleportSpot pushed the pawn to Z~96,921. Fixed by rebuilding collision as simple boxes at
+  true render bounds (`Art/Source/fix_collision.py`, also run by `import_assets.py`), assets recooked.
+  Evidence: `Documentation/AUDITS/2026-12-27-ki-024-collision-root-cause.md`.
+- Follow-ons fixed in the same change: world document dedupe by structure id (the self-check probe
+  structure had accumulated 59 duplicate copies at the spawn); ChoosePlayerStart fallback to a
+  transient TargetPoint at the nearest free spot when the engine returns no start; persisted
+  position guard (bounds+finite) on load/save; new characters save immediately after load (fixes
+  trade `character_not_found` for freshly joined clients).
+- Verified after these fixes: 2-client harness 70 s **13/13 PASS twice**
+  (`2026-12-27-spawn-fallback2-70s.md`, `2026-12-27-spawn-fallback3-70s.md`); Editor + Game build green.
+- Note: the other agent is active in the same tree (uncommitted edits to LFAutoTestReporter.*,
+  multiplayer_harness.ps1 at the time of writing; commits ef60c4b/b517886 about sprint replication KI-029).
+- Still open: KI-007 dedicated server (external), KI-011 art quality, T-032 audio unverified by ear,
+  no GPU/Insights measurement, no human input/visual pass.

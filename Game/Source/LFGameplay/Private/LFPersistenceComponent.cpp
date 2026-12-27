@@ -257,6 +257,15 @@ void ULFPersistenceComponent::HandleLoadedDocument(bool bTransportOk, const FStr
 	State = ELFPersistenceState::Ready;
 	bLoadCompleted = true;
 	UE_LOG(LogLFGameplay, Log, TEXT("Persistence ready for %s (%s)"), *CharacterId, *StatusText);
+
+	if (!Result.bFound)
+	{
+		// A brand-new character has no backend row until its first save. Trade and social RPCs
+		// require both characters to exist, so a fresh player could not trade ("character_not_found:
+		// both characters must exist") until they happened to change something. Persist the
+		// initial document now, through the normal debounced dirty path.
+		MarkDirty();
+	}
 }
 
 void ULFPersistenceComponent::ApplyDocumentToOwner(const FLFNakamaCharacterDoc& Doc)
@@ -277,7 +286,19 @@ void ULFPersistenceComponent::ApplyDocumentToOwner(const FLFNakamaCharacterDoc& 
 
 	if (!Doc.Position.IsNearlyZero())
 	{
-		Character->SetActorLocation(Doc.Position, false, nullptr, ETeleportType::TeleportPhysics);
+		if (ALivingFrontierCharacter::IsPositionInPlayableWorld(Doc.Position))
+		{
+			Character->SetActorLocation(Doc.Position, false, nullptr, ETeleportType::TeleportPhysics);
+		}
+		else
+		{
+			// KI-024: a stored position above the world (Z ~98,650 was observed) would put the
+			// pawn straight back into free fall on every login, no matter where PlayerStart is.
+			// Keep the spawn point the game mode chose instead of replaying the bad position.
+			UE_LOG(LogLFGameplay, Warning,
+				TEXT("Restored %s: stored position %s is outside the playable world; pawn stays at spawn."),
+				*Doc.CharacterId, *Doc.Position.ToCompactString());
+		}
 	}
 	UE_LOG(LogLFGameplay, Log, TEXT("Restored %s: %d stack(s), scanner=%s, credits=%d, level=%d xp=%d, seq %d"),
 		*Doc.CharacterId, Doc.Inventory.Num(), Doc.bHasScanner ? TEXT("yes") : TEXT("no"),
@@ -303,7 +324,12 @@ void ULFPersistenceComponent::BuildDocument(FLFNakamaCharacterDoc& OutDoc) const
 	OutDoc.Xp = Character->GetXp();
 	OutDoc.Credits = Character->GetCredits();
 	OutDoc.bHasScanner = Character->HasScanner();
-	OutDoc.Position = Character->GetActorLocation();
+	// Never write an out-of-world position: a save captured mid-fall would otherwise be
+	// restored on the next login and put the player above the basin again (KI-024).
+	const FVector CurrentPosition = Character->GetActorLocation();
+	OutDoc.Position = ALivingFrontierCharacter::IsPositionInPlayableWorld(CurrentPosition)
+		? CurrentPosition
+		: FVector(0.f, 0.f, 150.f);
 
 	for (const FLFNakamaItemStack& Stack : Character->ExportInventoryForPersistence())
 	{

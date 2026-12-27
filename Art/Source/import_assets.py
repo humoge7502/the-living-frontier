@@ -105,6 +105,23 @@ def main():
         path = import_one(name)
         (ok if path else failed).append(name)
 
+    # KI-024: the FBX auto-generated convex collision for these meshes comes out 100x too
+    # large (render mesh correct, collision hull scaled by the FBX unit factor). A tree's
+    # hull spanned ~+-10,000 cm, so trees/rocks became giant invisible blockers and the
+    # engine's collision-adjust spawn sent joining clients to Z~96,900. Rebuild simple
+    # collision as a box at the mesh's true render bounds. Keep in sync with
+    # Art/Source/fix_collision.py.
+    lib = unreal.EditorStaticMeshLibrary
+    for name in ok:
+        full = f"{DEST_PATH}/{name}.{name}"
+        mesh = unreal.EditorAssetLibrary.load_asset(full)
+        if mesh is None:
+            log(f"WARN collision rebuild skipped, asset did not load: {full}")
+            continue
+        lib.remove_collisions(mesh)
+        lib.add_simple_collisions(mesh, unreal.ScriptingCollisionShapeType.BOX)
+        log(f"collision rebuilt as BOX for {name} (simple={lib.get_simple_collision_count(mesh)})")
+
     # Persist so the assets survive the headless session.
     unreal.EditorAssetLibrary.save_directory(DEST_PATH, only_if_is_dirty=False, recursive=True)
 

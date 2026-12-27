@@ -105,6 +105,9 @@ void ALivingFrontierCharacter::BeginPlay()
 {
 	Super::BeginPlay();
 
+	UE_LOG(LogLFGameplay, Log, TEXT("LF pawn spawn: '%s' at %s (authority=%d, local=%d)"),
+		*GetName(), *GetActorLocation().ToCompactString(), HasAuthority() ? 1 : 0, IsLocallyControlled() ? 1 : 0);
+
 	// Report which body mesh this pawn actually ended up with.
 	//
 	// The constructor chooses between the authored explorer mesh and a primitive cube fallback, and
@@ -1055,10 +1058,20 @@ void ALivingFrontierCharacter::Tick(float DeltaSeconds)
 	}
 }
 
+bool ALivingFrontierCharacter::IsPositionInPlayableWorld(const FVector& Position)
+{
+	// NaN/inf compares false everywhere, so guard finiteness explicitly rather than relying on
+	// the range test (a non-finite stored position would otherwise slip through one branch).
+	if (!FMath::IsFinite(Position.X) || !FMath::IsFinite(Position.Y) || !FMath::IsFinite(Position.Z))
+	{
+		return false;
+	}
+	return Position.Z >= KillZ && Position.Z <= MaxWorldZ;
+}
+
 bool ALivingFrontierCharacter::IsOutOfWorld() const
 {
-	const float Z = GetActorLocation().Z;
-	return Z < KillZ || Z > MaxWorldZ;
+	return !IsPositionInPlayableWorld(GetActorLocation());
 }
 
 void ALivingFrontierCharacter::RecoverFromOutOfWorld()

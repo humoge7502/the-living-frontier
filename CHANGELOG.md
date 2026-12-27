@@ -102,3 +102,17 @@ akama_world_smoke.mjs 17/17.
 ## Audio pipeline (2026-12-27)
 - Added `Art/Source/generate_audio.py` (stdlib synthesis) and `import_audio.py`: six original SoundWaves in /Game/Audio (scan ping, discovery chime, denied tick, harvest tick, build thud, 12s ambience).
 - Playback hooks: scan/denied in Scan(), discovery chime on journal growth, looping ambience in HUD. Cook verified to include /Game/Audio; 2-client harness 7/7 PASS. Audible playback not yet verified (-nosound).
+
+
+## 2026-12-27 late — KI-024 root cause: 100x collision hulls on imported art
+- Imported meshes carried auto-generated convex collision 100x the render mesh (FBX unit factor):
+  every tree/rock was an invisible giant collider; joining clients spawned at Z~96,921 via the
+  engine's encroachment adjustment. `Art/Source/fix_collision.py` rebuilds simple box collision at
+  true render bounds for all 7 SM_* assets; `Art/Source/import_assets.py` runs the same after import;
+  assets recooked.
+- World document dedupes structure ids on load and save (self-check probe had piled 59 duplicate
+  records on the spawn); `ChoosePlayerStart_Implementation` falls back to a transient TargetPoint at
+  the nearest free spot when the engine returns no start; persisted positions outside the playable
+  volume refused on load/save (`IsPositionInPlayableWorld`, self-check PASS); new characters save
+  immediately after load.
+- Evidence: 2-client harness 70 s 13/13 PASS twice; `Documentation/AUDITS/2026-12-27-ki-024-collision-root-cause.md`.

@@ -280,6 +280,15 @@ void ALFSettlementRegistry::HandleWorldLoaded(bool bTransportOk, const FString& 
 		// immediately write it back - and a partial or failed load would persist a truncated
 		// world over a good one.
 		bRestoringWorld = true;
+		// Duplicate ids in the document are corruption from an earlier session: the developer
+		// self-check builds a probe structure at a fixed site on every harness run and that
+		// record was appended again and again (59 copies of struct_82_57_300 by 2026-12-27).
+		// Rebuilding every copy piled overlapping structures around the PlayerStart until it
+		// was fully encroached and ChoosePlayerStart returned null - no client could spawn.
+		// Ids are the identity of a structure, so restore each id at most once; the next save
+		// then writes the deduplicated set. Counted so the self-heal is visible in the log.
+		TSet<FString> SeenRecordIds;
+		int32 SkippedDuplicateRecords = 0;
 		for (const TSharedPtr<FJsonValue>& Entry : *Structures)
 		{
 			const TSharedPtr<FJsonObject>* Object = nullptr;
@@ -309,7 +318,19 @@ void ALFSettlementRegistry::HandleWorldLoaded(bool bTransportOk, const FString& 
 			{
 				continue;
 			}
+			if (SeenRecordIds.Contains(Record.Id))
+			{
+				++SkippedDuplicateRecords;
+				continue;
+			}
+			SeenRecordIds.Add(Record.Id);
 			RestoreStructure(Record);
+		}
+		if (SkippedDuplicateRecords > 0)
+		{
+			UE_LOG(LogTemp, Warning,
+				TEXT("LF World: skipped %d duplicate structure record(s) by id while restoring; the next save writes the deduplicated set."),
+				SkippedDuplicateRecords);
 		}
 		// Cleared even if the loop skipped every record: leaving it set would permanently
 		// suppress saving, so the world would silently stop persisting after the first load.
@@ -376,6 +397,7 @@ void ALFSettlementRegistry::SaveWorld()
 	// Serialise the live structure set, not the registry's own records: the actors are the
 	// authority on what exists, so a destroyed building cannot linger in the document.
 	TArray<TSharedPtr<FJsonValue>> Entries;
+	TSet<FString> WrittenIds;
 	for (TActorIterator<ALFStructure> It(World); It; ++It)
 	{
 		ALFStructure* Structure = *It;
@@ -383,6 +405,13 @@ void ALFSettlementRegistry::SaveWorld()
 		{
 			continue;
 		}
+		// One record per structure id: duplicates can never enter a new document even if a
+		// restore or a probe left two actors sharing an id.
+		if (WrittenIds.Contains(Structure->GetStructureId()))
+		{
+			continue;
+		}
+		WrittenIds.Add(Structure->GetStructureId());
 
 		const FVector Location = Structure->GetActorLocation();
 		TSharedPtr<FJsonObject> Entry = MakeShared<FJsonObject>();

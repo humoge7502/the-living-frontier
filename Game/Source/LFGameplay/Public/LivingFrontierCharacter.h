@@ -178,6 +178,13 @@ public:
 	TArray<FLFNakamaItemStack> ExportInventoryForPersistence() const;
 	void RestorePersistedState(bool bInHasScanner, const TArray<FLFNakamaItemStack>& Stacks, const FVector& Position);
 
+	/**
+	 * True when Position is inside the playable world volume (same bounds as the KI-024
+	 * out-of-world recovery). Shared with persistence so a stored position outside that volume
+	 * is never restored and never written.
+	 */
+	static bool IsPositionInPlayableWorld(const FVector& Position);
+
 	/** Server-only. Applies a loaded credit balance, clamped to the backend's ceiling. */
 	void RestoreCredits(int32 InCredits);
 

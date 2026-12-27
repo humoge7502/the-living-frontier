@@ -1,0 +1,24 @@
+﻿# Multiplayer harness run - 2026-12-27 20:50:46
+
+- Clients launched: **2**
+- Session duration: **60s**
+- Server log: `C:\Users\shubh\game\Game\Saved\Cooked\Windows\LivingFrontier\Saved\Logs\LivingFrontier.log`
+- Client logs: `C:\Users\shubh\game\Game\Saved\Cooked\Windows\LivingFrontier\Saved\Logs\client1.log``, ``C:\Users\shubh\game\Game\Saved\Cooked\Windows\LivingFrontier\Saved\Logs\client2.log`
+
+| Check | Result | Evidence |
+|---|---|---|
+| Clients connected | PASS | 2 'Join succeeded' event(s) on the server for 2 client(s) |
+| Server net driver bound | PASS | IpNetDriver listening on port 7777 |
+| Server->client replication | PASS | client 1=tick 79, client 2=tick 79 |
+| Server authority checks | PASS | 7 passed, 0 failed |
+| Client inventory writes refused | PASS | 2 of 2 client(s) reported a refused write |
+| Client->server RPC (KI-008) | PASS | RPC probe PASS - client-originated ServerInteract produced an authoritative harvest |
+| Client->server demolish RPC | PASS | demolish probe PASS - client-originated ServerDemolish destroyed the probe structure |
+| In-game trade (offer/accept/reload) | PASS | trade check PASS - offer accepted; credits moved and were reloaded into both characters |
+| Client->server trade RPC | PASS | trade wire probe PASS - client-originated ServerRequestTrade produced a pending offer |
+| Client->server trade accept RPC | PASS | accept wire probe PASS - client-originated ServerAcceptTrade settled the offer |
+| Client->server trade cancel RPC | PASS | cancel wire probe PASS - client-originated ServerCancelTrade closed the offer |
+| Client->server chat RPC | PASS | chat wire probe PASS - client-originated ServerSay published the marker under the client name |
+| Chat validation refusals | PASS | refusal self-check PASS - empty, whitespace-only and oversized refused; newline collapsed |
+
+**Verdict: all checks passed.**
