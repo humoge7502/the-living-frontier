@@ -84,6 +84,22 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "LF|Settlement")
 	void RegisterStructure(ALFStructure* Structure, const FString& BuilderOwnerId, const FString& BuilderDisplayName);
 
+	/**
+	 * Server-only. Removes a structure from the settlement that contained Site and schedules a
+	 * world save.
+	 *
+	 * Takes the site rather than the actor because ALFStructure::Demolish calls this immediately
+	 * before Destroy(). The inverse of RegisterStructure, and needed for the same reason: without
+	 * it, StructureCount was only ever incremented (on build and again on every restore), so the
+	 * recorded size of a settlement grew monotonically even as buildings were removed.
+	 *
+	 * A settlement that loses its last structure is left in place rather than deleted: its anchor
+	 * still marks claimed ground, and dropping it would silently let another player build over the
+	 * founder's territory the moment the first building came down.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "LF|Settlement")
+	void UnregisterStructure(const FVector& Site);
+
 	UFUNCTION(BlueprintCallable, Category = "LF|Settlement")
 	int32 GetSettlementCount() const { return Settlements.Num(); }
 

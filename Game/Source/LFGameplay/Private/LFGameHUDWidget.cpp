@@ -1,6 +1,7 @@
 #include "LFGameHUDWidget.h"
 
 #include "Blueprint/WidgetTree.h"
+#include "Components/Border.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
 #include "Components/TextBlock.h"
@@ -87,6 +88,117 @@ void ULFGameHUDWidget::NativeConstruct()
 		PromptSlot->SetAlignment(FVector2D(0.5f, 1.f));
 		PromptSlot->SetOffsets(FMargin(-250.f, -110.f, 250.f, -70.f));
 		PromptSlot->SetAutoSize(false);
+	}
+
+	// --- Survey archive -------------------------------------------------------
+	// Every discovery site already carries a title and a paragraph of lore, but until now the HUD
+	// showed only "Sites charted: 2 / 4", so the environmental storytelling was authored and then
+	// never displayed. This panel is its reader.
+	ArchivePanel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("ArchivePanel"));
+	ArchivePanel->SetBrushColor(FLinearColor(0.02f, 0.05f, 0.07f, 0.92f));
+	ArchivePanel->SetPadding(FMargin(24.f, 18.f));
+	ArchivePanel->SetVisibility(ESlateVisibility::Collapsed);
+	if (UCanvasPanelSlot* ArchiveSlot = Cast<UCanvasPanelSlot>(Root->AddChild(ArchivePanel)))
+	{
+		ArchiveSlot->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
+		ArchiveSlot->SetAlignment(FVector2D(0.5f, 0.5f));
+		ArchiveSlot->SetOffsets(FMargin(-380.f, -260.f, 760.f, 520.f));
+		ArchiveSlot->SetAutoSize(false);
+	}
+
+	ArchiveEntries = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("ArchiveEntries"));
+	ArchivePanel->SetContent(ArchiveEntries);
+
+	ArchiveHeader = MakeLabel(WidgetTree, ArchiveEntries, TEXT("SURVEY ARCHIVE"));
+	{
+		FSlateFontInfo HeaderFont = ArchiveHeader->GetFont();
+		HeaderFont.Size = 28;
+		ArchiveHeader->SetFont(HeaderFont);
+	}
+	ArchiveHeader->SetColorAndOpacity(FSlateColor(FLinearColor(0.55f, 0.95f, 0.85f)));
+}
+
+void ULFGameHUDWidget::ToggleArchive()
+{
+	if (!ArchivePanel)
+	{
+		return;
+	}
+
+	bArchiveOpen = !bArchiveOpen;
+	ArchivePanel->SetVisibility(bArchiveOpen ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+
+	// Force a rebuild next tick: reopening a panel whose cache is still valid after a discovery
+	// would show the journal as it was when the panel was last drawn.
+	ArchiveCachedCount = -1;
+}
+
+void ULFGameHUDWidget::RefreshArchive(ALivingFrontierCharacter* Character)
+{
+	if (!ArchiveEntries || !ArchiveHeader || !Character)
+	{
+		return;
+	}
+
+	// Drop everything except the header, then rebuild one block per charted site. Done only on
+	// open or on a journal change, so this cost is never paid per frame.
+	for (UWidget* Child : ArchiveEntries->GetAllChildren())
+	{
+		if (Child && Child != ArchiveHeader)
+		{
+			ArchiveEntries->RemoveChild(Child);
+		}
+	}
+
+	const TArray<FString>& Charted = Character->GetDiscoveries();
+	ArchiveHeader->SetText(FText::FromString(Charted.Num() > 0
+		? FString::Printf(TEXT("SURVEY ARCHIVE  -  %d site(s) charted    [J] close"), Charted.Num())
+		: TEXT("SURVEY ARCHIVE    [J] close")));
+
+	if (Charted.Num() == 0)
+	{
+		UTextBlock* Empty = MakeLabel(WidgetTree, ArchiveEntries,
+			TEXT("Nothing charted yet. Craft the Survey Scanner, then press F while looking at a beacon."));
+		Empty->SetColorAndOpacity(FSlateColor(FLinearColor(0.7f, 0.75f, 0.8f)));
+		return;
+	}
+
+	// The journal stores ids, not text: display strings belong to the world and can be revised
+	// without rewriting every player's saved journal, so resolve them here.
+	TMap<FName, const ALFDiscoverySite*> SitesById;
+	if (UWorld* World = GetWorld())
+	{
+		for (TActorIterator<ALFDiscoverySite> It(World); It; ++It)
+		{
+			SitesById.Add(It->SiteId, *It);
+		}
+	}
+
+	for (const FString& SiteId : Charted)
+	{
+		const ALFDiscoverySite* const* Found = SitesById.Find(FName(*SiteId));
+
+		UTextBlock* Title = MakeLabel(WidgetTree, ArchiveEntries,
+			Found ? (*Found)->DisplayName.ToString() : SiteId);
+		{
+			FSlateFontInfo TitleFont = Title->GetFont();
+			TitleFont.Size = 24;
+			Title->SetFont(TitleFont);
+		}
+		Title->SetColorAndOpacity(FSlateColor(FLinearColor(0.85f, 0.92f, 0.7f)));
+
+		// A journal entry whose site no longer exists in the level is a content change, not a bug,
+		// so say that rather than rendering an empty paragraph.
+		UTextBlock* Lore = MakeLabel(WidgetTree, ArchiveEntries, Found
+			? (*Found)->Lore.ToString()
+			: TEXT("(this site is no longer present in the basin)"));
+		{
+			FSlateFontInfo LoreFont = Lore->GetFont();
+			LoreFont.Size = 18;
+			Lore->SetFont(LoreFont);
+		}
+		Lore->SetColorAndOpacity(FSlateColor(FLinearColor(0.78f, 0.83f, 0.88f)));
+		Lore->SetAutoWrapText(true);
 	}
 }
 
@@ -184,6 +296,15 @@ void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 	if (!Prompt.IsEmpty())
 	{
 		PromptText->SetText(FText::FromString(Prompt));
+	}
+
+	// Rebuild the archive only while it is open, and only when the journal size changed under it.
+	// RefreshArchive removes and re-creates a text block per entry, so running it unconditionally
+	// every frame would churn the widget tree for a panel nobody is reading.
+	if (bArchiveOpen && ArchiveCachedCount != Character->GetDiscoveryCount())
+	{
+		ArchiveCachedCount = Character->GetDiscoveryCount();
+		RefreshArchive(Character);
 	}
 
 	// -lfautotest: display the server-authored counters. A client shows values it cannot write.

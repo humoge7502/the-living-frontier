@@ -16,7 +16,34 @@ public:
 	virtual void NativeConstruct() override;
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
 
+	/** True while the discovery archive is open. Toggled by the Journal input action. */
+	void ToggleArchive();
+
 private:
+	/**
+	 * Rebuilds the archive body from the character's persisted journal.
+	 *
+	 * Only called when the archive is open or the journal changed: the entries involve a text
+	 * rebuild per site, and doing that every frame for a panel nobody is reading would be a
+	 * per-frame cost with no visible benefit.
+	 */
+	void RefreshArchive(class ALivingFrontierCharacter* Character);
+
+	UPROPERTY()
+	TObjectPtr<class UBorder> ArchivePanel;
+
+	/** One line per charted site: title, then its lore. Rebuilt by RefreshArchive. */
+	UPROPERTY()
+	TObjectPtr<class UVerticalBox> ArchiveEntries;
+
+	UPROPERTY()
+	TObjectPtr<UTextBlock> ArchiveHeader;
+
+	bool bArchiveOpen = false;
+
+	/** Journal size at the last rebuild, so a new discovery refreshes an open panel. */
+	int32 ArchiveCachedCount = -1;
+
 	UPROPERTY()
 	TObjectPtr<UTextBlock> FerriteText;
 

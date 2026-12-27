@@ -10,7 +10,9 @@
 #include "Kismet/GameplayStatics.h"
 #include "LFAutoTestReporter.h"
 #include "LFDiscoverySite.h"
+#include "LFGameHUDWidget.h"
 #include "LFGameplay.h"
+#include "LFLandingHUD.h"
 #include "LFPersistenceComponent.h"
 #include "LFResourceNode.h"
 #include "LFStructure.h"
@@ -111,6 +113,31 @@ void ALivingFrontierCharacter::SetupPlayerInputComponent(UInputComponent* Player
 	PlayerInputComponent->BindAction(TEXT("Interact"), IE_Pressed, this, &ALivingFrontierCharacter::Interact);
 	PlayerInputComponent->BindAction(TEXT("Build"), IE_Pressed, this, &ALivingFrontierCharacter::BuildStructure);
 	PlayerInputComponent->BindAction(TEXT("Scan"), IE_Pressed, this, &ALivingFrontierCharacter::Scan);
+	PlayerInputComponent->BindAction(TEXT("Journal"), IE_Pressed, this, &ALivingFrontierCharacter::ToggleJournal);
+}
+
+void ALivingFrontierCharacter::ToggleJournal()
+{
+	// Local-only UI: no RPC, because the journal it displays is already replicated to this client.
+	// Guarding on locally controlled keeps a listen server from opening a second player's panel.
+	if (!IsLocallyControlled())
+	{
+		return;
+	}
+
+	APlayerController* PC = Cast<APlayerController>(GetController());
+	if (!PC)
+	{
+		return;
+	}
+
+	if (ALFLandingHUD* HUD = Cast<ALFLandingHUD>(PC->GetHUD()))
+	{
+		if (ULFGameHUDWidget* Widget = HUD->GetHUDWidget())
+		{
+			Widget->ToggleArchive();
+		}
+	}
 }
 
 void ALivingFrontierCharacter::MoveForward(float Value)

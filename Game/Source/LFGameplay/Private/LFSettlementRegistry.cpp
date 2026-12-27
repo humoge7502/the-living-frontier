@@ -125,6 +125,34 @@ void ALFSettlementRegistry::RegisterStructure(ALFStructure* Structure, const FSt
 	RequestWorldSave();
 }
 
+void ALFSettlementRegistry::UnregisterStructure(const FVector& Site)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	const int32 Index = FindSettlementAt(Site);
+	if (Index == INDEX_NONE)
+	{
+		// Nothing recorded here, which is the normal case for a structure built outside any
+		// settlement. Still request a save: the actor is gone either way, so the world document
+		// must be rewritten or the next load resurrects it.
+		RequestWorldSave();
+		return;
+	}
+
+	// Floor at zero rather than going negative: a restore that failed to re-register (or a
+	// mismatch between this and an older world document) must not leave a settlement claiming
+	// it contains minus one building.
+	Settlements[Index].StructureCount = FMath::Max(0, Settlements[Index].StructureCount - 1);
+
+	UE_LOG(LogTemp, Log, TEXT("LF Settlement: '%s' now holds %d structure(s)."),
+		*Settlements[Index].SettlementId, Settlements[Index].StructureCount);
+
+	RequestWorldSave();
+}
+
 void ALFSettlementRegistry::RequestWorldSave()
 {
 	// A save per placement would mean one storage write per keystroke of gameplay. Debouncing

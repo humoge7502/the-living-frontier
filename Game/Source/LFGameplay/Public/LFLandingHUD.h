@@ -15,6 +15,15 @@ class LFGAMEPLAY_API ALFLandingHUD : public AHUD
 public:
 	virtual void BeginPlay() override;
 
+	/**
+	 * The live HUD widget, or null before BeginPlay has run.
+	 *
+	 * Exposed so input handlers on the character can drive HUD-only panels (the survey archive)
+	 * without the widget having to poll for a key it cannot see.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "LF|HUD")
+	ULFGameHUDWidget* GetHUDWidget() const { return HUDWidget; }
+
 private:
 	UPROPERTY()
 	TObjectPtr<ULFGameHUDWidget> HUDWidget;

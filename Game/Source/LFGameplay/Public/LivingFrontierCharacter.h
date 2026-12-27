@@ -129,6 +129,13 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "LF|Build")
 	void BuildStructure();
 
+	/**
+	 * Opens or closes the survey archive. Client-side presentation only: it reads the replicated
+	 * journal and never mutates it, so a client cannot use this to invent a discovery.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "LF|Discovery")
+	void ToggleJournal();
+
 	/** Server-side placement point, derived from the pawn rather than trusted from the client. */
 	UFUNCTION(BlueprintCallable, Category = "LF|Build")
 	FVector FindBuildSite() const;

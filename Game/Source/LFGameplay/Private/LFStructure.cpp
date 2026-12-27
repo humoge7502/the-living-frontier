@@ -168,3 +168,44 @@ void ALFStructure::OnRep_ConstructionComplete()
 		Mesh->SetVisibility(true);
 	}
 }
+
+bool ALFStructure::CanBeDemolishedBy(const FString& DemolisherOwnerId) const
+{
+	// Owner-only. Deliberately NOT settlement-founder removal: this server has no record of who
+	// owns an abandoned building's territory beyond its owner id, so letting a founder clear a
+	// griefer's building would also let them clear an ally's. Founder/admin removal is a policy
+	// decision with its own audit trail, and is not invented here (ponytail: no removal queue
+	// until a report/moderation path exists).
+	if (DemolisherOwnerId.IsEmpty() || OwnerId.IsEmpty())
+	{
+		return false;
+	}
+	// A restored structure without a completed flag was never paid for; refuse rather than let a
+	// half-built record be deleted by someone who happens to match.
+	return bConstructionComplete && OwnerId == DemolisherOwnerId;
+}
+
+bool ALFStructure::Demolish(const FString& DemolisherOwnerId)
+{
+	// Server-only: this is the transaction (it rewrites the persistent world), not a request.
+	if (!HasAuthority() || !CanBeDemolishedBy(DemolisherOwnerId))
+	{
+		return false;
+	}
+
+	// Settle the territory before the actor goes away: once destroyed there is no longer an
+	// actor to ask which settlement it belonged to, and the registry's StructureCount would
+	// drift upwards forever (it was incremented on build and on restore, and decremented
+	// nowhere, so the count described "ever built" rather than "currently standing").
+	if (ALFSettlementRegistry* Registry = ALFSettlementRegistry::GetOrCreate(GetWorld()))
+	{
+		Registry->UnregisterStructure(GetActorLocation());
+	}
+
+	UE_LOG(LogTemp, Log, TEXT("LF World: structure '%s' demolished by '%s'."),
+		*StructureId, *DemolisherOwnerId);
+
+	// Destroying the actor is what the save loop reads, so the next write drops the record.
+	Destroy();
+	return true;
+}
