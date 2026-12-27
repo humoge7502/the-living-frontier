@@ -126,6 +126,29 @@ public:
 	UPROPERTY(Replicated)
 	int32 TradeWireProbeFailed = 0;
 
+	/**
+	 * Which trade verb the remote client should fire for the next wire step:
+	 * 0 = idle, 1 = ServerRequestTrade, 2 = ServerAcceptTrade, 3 = ServerCancelTrade.
+	 *
+	 * A single replicated step counter rather than one flag per verb: the client must act on
+	 * exactly one verb at a time, and a step it has already fired must not re-fire when a later
+	 * step arrives.
+	 */
+	UPROPERTY(Replicated)
+	int32 TradeWireStep = 0;
+
+	UPROPERTY(Replicated)
+	int32 TradeAcceptWireProbePassed = 0;
+
+	UPROPERTY(Replicated)
+	int32 TradeAcceptWireProbeFailed = 0;
+
+	UPROPERTY(Replicated)
+	int32 TradeCancelWireProbePassed = 0;
+
+	UPROPERTY(Replicated)
+	int32 TradeCancelWireProbeFailed = 0;
+
 	/** Number of structures rebuilt from the world document at server start. */
 	UPROPERTY(Replicated)
 	int32 WorldStructuresRestored = 0;
@@ -218,6 +241,18 @@ private:
 	/** Server-only. Waits for the client-originated ServerRequestTrade to produce a pending offer. */
 	void PollTradeWireProbe();
 
+	/** Server-only. Raises a fresh offer for the remote client to accept over the wire. */
+	void ArmTradeAcceptWireProbe();
+
+	/** Server-only. Waits for the client-originated ServerAcceptTrade to settle the offer. */
+	void PollTradeAcceptWireProbe();
+
+	/** Server-only. Raises a fresh offer for the remote client to cancel over the wire. */
+	void ArmTradeCancelWireProbe();
+
+	/** Server-only. Waits for the client-originated ServerCancelTrade to close the offer. */
+	void PollTradeCancelWireProbe();
+
 	float TickAccumulator = 0.f;
 
 	/**
@@ -272,6 +307,19 @@ private:
 	bool bTradeWireProbeFired = false;
 	float TradeWireProbeFireTimer = 0.f;
 	int32 TradeWireProbeShots = 0;
+	/** Accept/cancel wire steps: the offerer raised server-side, and the polls waited. */
+	TWeakObjectPtr<class ULFPersistenceComponent> TradeWireOffererComponent;
+	int32 TradeAcceptWirePolls = 0;
+	int32 TradeCancelWirePolls = 0;
+	/** The last step the client has already fired, so a repeated replicate cannot re-fire it. */
+	int32 TradeWireStepFired = 0;
+	/** Client-side bookkeeping for the step-driven fire (accept / cancel steps). */
+	int32 TradeWireStepSeen = 0;
+	float TradeWireStepTimer = 0.f;
+	int32 TradeWireStepShots = 0;
+	/** Server-side: 0 = waiting for the offer to go pending, 1 = waiting for the verdict. */
+	int32 TradeAcceptWirePhase = 0;
+	int32 TradeCancelWirePhase = 0;
 	FTimerHandle SelfCheckTimer;
 	FTimerHandle DiscoveryCheckTimer;
 	FTimerHandle BuildCheckTimer;

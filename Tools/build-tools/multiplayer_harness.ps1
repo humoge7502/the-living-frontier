@@ -288,6 +288,24 @@ $results['Client->server trade RPC'] = [pscustomobject]@{
              else { 'trade wire probe never armed (chained after the end-to-end trade check)' }
 }
 
+$acceptWirePass = Select-String -InputObject $serverText -Pattern 'trade accept wire probe PASS' -Quiet
+$acceptWireFail = Select-String -InputObject $serverText -Pattern 'TRADE ACCEPT WIRE PROBE FAILED' -Quiet
+$results['Client->server trade accept RPC'] = [pscustomobject]@{
+    Pass = ($acceptWirePass -and -not $acceptWireFail)
+    Detail = if ($acceptWirePass) { 'accept wire probe PASS - client-originated ServerAcceptTrade settled the offer' }
+             elseif ($acceptWireFail) { 'TRADE ACCEPT WIRE PROBE FAILED - see server log' }
+             else { 'accept wire probe never ran (chained after the offer RPC probe)' }
+}
+
+$cancelWirePass = Select-String -InputObject $serverText -Pattern 'trade cancel wire probe PASS' -Quiet
+$cancelWireFail = Select-String -InputObject $serverText -Pattern 'TRADE CANCEL WIRE PROBE FAILED' -Quiet
+$results['Client->server trade cancel RPC'] = [pscustomobject]@{
+    Pass = ($cancelWirePass -and -not $cancelWireFail)
+    Detail = if ($cancelWirePass) { 'cancel wire probe PASS - client-originated ServerCancelTrade closed the offer' }
+             elseif ($cancelWireFail) { 'TRADE CANCEL WIRE PROBE FAILED - see server log' }
+             else { 'cancel wire probe never ran (chained after the accept RPC probe)' }
+}
+
 # --- Report ---
 Write-Host ""
 Write-Host "== RESULTS ==" -ForegroundColor Cyan

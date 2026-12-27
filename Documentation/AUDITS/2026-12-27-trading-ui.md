@@ -113,8 +113,35 @@ LFAutoTest CLIENT: trade wire probe firing ServerRequestTrade(1, 0) shot 1 (net 
 The probe offer is then cancelled as its offerer and the escrow returned (`Offer cancelled; the
 escrow was returned to its owner.`), so the check leaves no open trade.
 
-Still not verified: `ServerAcceptTrade` and `ServerCancelTrade` have not been driven over the
-wire from a remote client either - only the offer RPC was probed client-side.
+## Accept and cancel over the wire too
+
+The offer was only the first verb. A replicated step counter (`TradeWireStep`: 1 = request,
+2 = accept, 3 = cancel) now drives the remote client through all three, one at a time, and the
+server judges each step from broker state. For accept and cancel the server raises the offer from
+a *different* funded player and stands the client next to them, so the client really is the named
+counterparty. Harness (-ClientCount 2 -RunSeconds 100), report
+`Documentation/AUDITS/2026-12-27-trade-accept-cancel-wire-2client.md`:
+
+```
+[PASS] Client->server trade RPC: trade wire probe PASS - client-originated ServerRequestTrade produced a pending offer
+[PASS] Client->server trade accept RPC: accept wire probe PASS - client-originated ServerAcceptTrade settled the offer
+[PASS] Client->server trade cancel RPC: cancel wire probe PASS - client-originated ServerCancelTrade closed the offer
+```
+
+Server log, in order:
+
+```
+trade wire probe armed for client pawn '...' - waiting for its ServerRequestTrade RPC.
+trade wire probe PASS - a client-originated ServerRequestTrade produced a pending offer.
+trade accept wire probe armed - offering 1 credit from 'Krishna-81EB8CE19089' so client 'Krishna-FDC6FBFE4157' can accept it.
+trade accept wire probe - offer is pending to 'Krishna-FDC6FBFE4157'; the client now fires ServerAcceptTrade.
+trade accept wire probe PASS - a client-originated ServerAcceptTrade settled the offer.
+trade cancel wire probe armed - offering 1 credit from 'Krishna-81EB8CE19089' so client 'Krishna-FDC6FBFE4157' can cancel it.
+trade cancel wire probe PASS - a client-originated ServerCancelTrade closed the offer.
+```
+
+All three trade Server RPCs are therefore exercised from a real remote client against the live
+backend, not only called server-side.
 
 ## Deliberate limits
 
