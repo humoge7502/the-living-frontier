@@ -78,3 +78,23 @@
 - Fixed a client-check race: `bClientWriteChecked` was latched before its pawn lookup, so a client
   whose first tick preceded pawn replication skipped the check forever ("1 of 2 clients reported").
 - Verified two-client harness: 6/6 gates pass, authority checks 4/0.
+
+## World persistence proven, discovery UX, demolition (2026-12-27)
+- **Structure persistence verified across a real restart.** world_restart_test.ps1: baseline lf_world 1110|9,
+  run 1 LF World: saved 10 structure(s), process killed, fresh process LF World: restored 10 structure(s)
+  from the world document (seq 1111) - PASS. Backend suite 
+akama_world_smoke.mjs 17/17.
+- **Fixed a misleading save log**: SaveWorld logged the boot-time RestoredStructureCount rather than the
+  number actually written; it now reports the true count and the backend-accepted sequence.
+- **Harness parser fixes**: joins/authority/probe gates fall back to the replicated client heartbeat counters
+  when the server log is missing (a sibling world_restart_test.ps1 deletes the shared LivingFrontier.log).
+  2-client harness 6/6 PASS, 10-client 10/10 joined (functional gates only; no perf numbers).
+- **Discovery archive (J) + surveyed toast + scan feedback.** The archive lists each charted site's authored
+  title and lore; a toast shows title, lore and reward when the journal grows; Scan reports 'nothing
+  chartable in range' / 'already charted'. Editor + Game targets build green.
+- **Owner-only structure demolition (X).** CanBeDemolishedBy/Demolish + validated ServerDemolish RPC;
+  self-check 2 passed / 0 failed (non-owner refused, owner removed).
+- **Self-checks in the server log**: build self-check 4 passed / 0 failed, demolish 2 passed / 0 failed,
+  authority 7 / 0.
+- **Still open**: dedicated-server target (KI-007), no save-on-shutdown, structures lack repair/upgrade,
+  no trading UI (KI-025), audio absent, blockout art (KI-011).
