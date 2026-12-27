@@ -18,6 +18,21 @@ ALivingFrontierGameMode::ALivingFrontierGameMode()
 	PlayerControllerClass = ALFPlayerController::StaticClass();
 }
 
+AActor* ALivingFrontierGameMode::ChoosePlayerStart_Implementation(AController* Player)
+{
+	AActor* Start = Super::ChoosePlayerStart_Implementation(Player);
+	if (Start && Start->GetActorLocation().Z > 20000.f)
+	{
+		// KI-024 root-cause guard: the map's PlayerStart sits far above the playable world, so a
+		// fresh pawn spawned in free fall and only the server's recovery caught it. Clamp to the
+		// basin floor instead of relying on the safety net.
+		const float WasZ = Start->GetActorLocation().Z;
+		Start->SetActorLocation(FVector(0.f, 0.f, 150.f));
+		UE_LOG(LogTemp, Warning, TEXT("LF spawn: PlayerStart was above the playable world (Z=%.0f); clamped to basin spawn."), WasZ);
+	}
+	return Start;
+}
+
 void ALivingFrontierGameMode::BeginPlay()
 {
 	Super::BeginPlay();

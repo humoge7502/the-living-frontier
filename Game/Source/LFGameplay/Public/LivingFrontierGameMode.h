@@ -18,4 +18,14 @@ public:
 	ALivingFrontierGameMode();
 
 	virtual void BeginPlay() override;
+
+	/**
+	 * Picks the player start and clamps an implausible one.
+	 *
+	 * KI-024: players were observed spawning far above the basin (Z around 98,650 cm) and falling.
+	 * The server's out-of-world recovery caught them, but the root cause is a PlayerStart placed
+	 * above the playable world. Any start above the world ceiling is moved to the basin floor here
+	 * so a fresh spawn never begins in free fall.
+	 */
+	virtual AActor* ChoosePlayerStart_Implementation(AController* Player) override;
 };
