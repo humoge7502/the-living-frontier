@@ -5,6 +5,7 @@
 #include "LFDiscoverySite.h"
 #include "LFResourceNode.h"
 #include "LFWorkbench.h"
+#include "LFVendorTerminal.h"
 #include "LFGrazer.h"
 #include "LFPredator.h"
 #include "LFWorld.h"
@@ -113,6 +114,18 @@ void ALFBlockoutGenerator::BeginPlay()
 		FActorSpawnParameters Params;
 		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 		const FTransform BenchT = FTransform(FRotator(0.f, 180.f, 0.f), FVector(420.f, 0.f, 55.f), FVector::OneVector);
+	// Frontier Supply Terminal beside the workbench: the basin's first currency sink. One Field
+	// Medkit costs 30 credits (the price lives on the actor; the server charges it). Placed clear
+	// of the bench (y +180) so the aim trace picks the one the player is looking at.
+	{
+		FActorSpawnParameters VendorParams;
+		VendorParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		const FTransform VendorT = FTransform(FRotator(0.f, 180.f, 0.f), FVector(420.f, 180.f, 55.f), FVector::OneVector);
+		if (ALFVendorTerminal* Vendor = World->SpawnActor<ALFVendorTerminal>(ALFVendorTerminal::StaticClass(), VendorT, VendorParams))
+		{
+			SetSpawnedLabel(Vendor, TEXT("LF_Vendor"));
+		}
+	}
 		if (ALFWorkbench* Bench = World->SpawnActor<ALFWorkbench>(ALFWorkbench::StaticClass(), BenchT, Params))
 		{
 			SetSpawnedLabel(Bench, TEXT("LF_Workbench"));

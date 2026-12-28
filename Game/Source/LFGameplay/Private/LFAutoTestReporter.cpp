@@ -21,6 +21,7 @@
 #include "LFResourceNode.h"
 #include "LFSettlementRegistry.h"
 #include "LFStructure.h"
+#include "LFVendorTerminal.h"
 #include "LFTradeSession.h"
 #include "LivingFrontierCharacter.h"
 #include "Net/UnrealNetwork.h"
@@ -1333,6 +1334,91 @@ void ALFAutoTestReporter::RunAuthoritySelfCheck()
 		{
 			++AuthorityChecksFailed;
 			UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: AUTHORITY CHECK 15 FAILED - restored structure type inference is wrong."));
+		}
+	}
+
+	// Check 16: Frontier Supply Terminal - the currency sink. Interacting with the terminal
+	// spends MedkitPrice credits and adds one Field Medkit. The pawn is teleported beside the
+	// terminal for the interaction and every change is undone afterwards (wallet, medkit, position).
+	{
+		ALFVendorTerminal* Vendor = nullptr;
+		for (TActorIterator<ALFVendorTerminal> It(GetWorld()); It; ++It)
+		{
+			Vendor = *It;
+			break;
+		}
+
+		bool bVendorBought = false;
+		bool bVendorCharged = false;
+		bool bVendorAdded = false;
+		int32 PaidFrom = 0;
+		int32 CreditsAfter = 0;
+		int32 MedkitsBefore = 0;
+		int32 MedkitsAfter = 0;
+		int32 Price = 0;
+		if (Vendor)
+		{
+			const FVector SavedLocation = Pawn->GetActorLocation();
+			Pawn->SetActorLocation(Vendor->GetActorLocation() + FVector(0.f, -200.f, 100.f), false, nullptr, ETeleportType::TeleportPhysics);
+			Price = Vendor->MedkitPrice;
+			const int32 CreditsBefore = Pawn->GetCredits();
+			MedkitsBefore = Pawn->GetResourceCount(TEXT("Medkit"));
+
+			// At the carried cap the purchase must be refused; the check proves the purchase itself,
+			// so make one slot of room first and put the carried count back afterwards.
+			const bool bStrippedOne = MedkitsBefore >= Vendor->MaxMedkits;
+			if (bStrippedOne)
+			{
+				Pawn->RemoveResource(TEXT("Medkit"), 1);
+			}
+			MedkitsBefore = Pawn->GetResourceCount(TEXT("Medkit"));
+			if (CreditsBefore < Price)
+			{
+				Pawn->AddCredits(Price - CreditsBefore);
+			}
+			PaidFrom = Pawn->GetCredits();
+
+			// Production path: the interact gate re-checks range and authority, then the terminal
+			// spends the price (SpendCredits refuses with no mutation when short).
+			const bool bBought = Pawn->TryInteractWith(Vendor);
+			CreditsAfter = Pawn->GetCredits();
+			MedkitsAfter = Pawn->GetResourceCount(TEXT("Medkit"));
+			bVendorBought = bBought;
+			bVendorAdded = MedkitsAfter == MedkitsBefore + 1;
+			bVendorCharged = CreditsAfter == PaidFrom - Price;
+
+			// Undo: remove the bought medkit, restore the wallet exactly, put the pawn back.
+			if (bBought)
+			{
+				Pawn->RemoveResource(TEXT("Medkit"), 1);
+			}
+			if (bStrippedOne)
+			{
+				Pawn->AddResource(TEXT("Medkit"), 1);
+			}
+			const int32 CreditsNow = Pawn->GetCredits();
+			if (CreditsNow > CreditsBefore)
+			{
+				Pawn->SpendCredits(CreditsNow - CreditsBefore);
+			}
+			else if (CreditsNow < CreditsBefore)
+			{
+				Pawn->AddCredits(CreditsBefore - CreditsNow);
+			}
+			Pawn->SetActorLocation(SavedLocation, false, nullptr, ETeleportType::TeleportPhysics);
+		}
+		if (bVendorBought && bVendorCharged && bVendorAdded)
+		{
+			++AuthorityChecksPassed;
+			UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: authority check 16 pass - supply terminal sold a Field Medkit for %d credits (credits %d -> %d, medkits %d -> %d)."),
+				Price, PaidFrom, CreditsAfter, MedkitsBefore, MedkitsAfter);
+		}
+		else
+		{
+			++AuthorityChecksFailed;
+			UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: AUTHORITY CHECK 16 FAILED - vendor=%d bought=%d charged=%d added=%d (credits %d -> %d, medkits %d -> %d, price %d)."),
+				Vendor ? 1 : 0, bVendorBought ? 1 : 0, bVendorCharged ? 1 : 0, bVendorAdded ? 1 : 0,
+				PaidFrom, CreditsAfter, MedkitsBefore, MedkitsAfter, Price);
 		}
 	}
 

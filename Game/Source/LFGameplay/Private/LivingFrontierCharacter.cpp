@@ -21,6 +21,7 @@
 #include "LFResourceNode.h"
 #include "LFStructure.h"
 #include "LFWorkbench.h"
+#include "LFVendorTerminal.h"
 #include "Net/UnrealNetwork.h"
 #include "Sound/SoundBase.h"
 #include "UObject/ConstructorHelpers.h"
@@ -353,6 +354,10 @@ bool ALivingFrontierCharacter::TryInteractWith(AActor* Target)
 	if (ALFWorkbench* Bench = Cast<ALFWorkbench>(Target))
 	{
 		return Bench->TryCraftScanner(this);
+	}
+	if (ALFVendorTerminal* Vendor = Cast<ALFVendorTerminal>(Target))
+	{
+		return Vendor->TryBuyMedkit(this);
 	}
 	return false;
 }
@@ -925,11 +930,16 @@ bool ALivingFrontierCharacter::TryDemolishTarget(AActor* Target)
 
 	// Server-side range re-validation, same slack as the interact path: a modified client can
 	// neither pick a building across the basin nor demolish one it is not standing next to.
+	// The build gate (TryBuildAtType) measures horizontal (2D) distance, so the demolish gate
+	// must as well: a structure seated on raised ground/roof (FindBuildSite traces down from
+	// above and can land several metres above the pawn) was buildable but not demolishable from
+	// the ground - a fresh character without the Survey Scanner could build a beacon and then
+	// be refused demolition at 566 cm 3D / 400 cm 2D (packaged self-check, 2026-12-29).
 	const float MaxRange = InteractRangeCm + 150.f;
-	if (FVector::Dist(Structure->GetActorLocation(), GetActorLocation()) > MaxRange)
+	if (FVector::Dist2D(Structure->GetActorLocation(), GetActorLocation()) > MaxRange)
 	{
 		UE_LOG(LogLFGameplay, Warning, TEXT("LF Demolish: refused pawn '%s' - structure '%s' is %.0f cm away (max %.0f)."),
-			*GetName(), *Structure->GetStructureId(), FVector::Dist(Structure->GetActorLocation(), GetActorLocation()), MaxRange);
+			*GetName(), *Structure->GetStructureId(), FVector::Dist2D(Structure->GetActorLocation(), GetActorLocation()), MaxRange);
 		return false;
 	}
 

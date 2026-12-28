@@ -15,6 +15,7 @@
 #include "LFPersistenceComponent.h"
 #include "LFResourceNode.h"
 #include "LFWorkbench.h"
+#include "LFVendorTerminal.h"
 #include "LFWorldEventDirector.h"
 #include "LivingFrontierCharacter.h"
 #include "Sound/SoundBase.h"
@@ -550,6 +551,11 @@ void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 	else if (Cast<ALFWorkbench>(Target))
 	{
 		Prompt = Character->HasScanner() ? TEXT("Survey Scanner already crafted") : TEXT("[E] Craft Survey Scanner (3x Ferrite)");
+	}
+	else if (const ALFVendorTerminal* Vendor = Cast<ALFVendorTerminal>(Target))
+	{
+		Prompt = FString::Printf(TEXT("[E] Buy Field Medkit (%d credits, %d/%d carried)"),
+			Vendor->MedkitPrice, Character->GetResourceCount(FName(TEXT("Medkit"))), Vendor->MaxMedkits);
 	}
 
 	// Survey prompt takes precedence over the hand-interact prompt: if the player is looking at

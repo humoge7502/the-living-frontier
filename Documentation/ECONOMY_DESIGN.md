@@ -54,6 +54,15 @@ bob, an interloper), including item escrow (FerriteShard 10 → 6 on offer, both
 accept, cancel refunds), `insufficient_items` for both offer and accept, and restart survival
 (`before alice=300 bob=100 → docker restart → accept → 350/250`).
 
+## Currency sinks (verified 2026-12-29)
+
+- **Frontier Supply Terminal** - a kiosk beside the basin workbench (world position 420, 180, 55); Interact (E)
+  buys one **Field Medkit for 30 credits**, capped at 5 carried. The transaction is server-authoritative
+  (`ALFVendorTerminal::TryBuyMedkit`): `SpendCredits` refuses with no mutation when short, the cap is checked
+  first, and the client only sends the existing ServerInteract request - there is no client-authored price,
+  quantity or target. HUD prompt: `[E] Buy Field Medkit (30 credits, N/5 carried)`.
+- This is the credits -> item direction of the economy. Before it, every transaction paid credits to the
+  player; the terminal is the first sink.
 ## Progression
 
 - **XP curve**: `TotalXpForLevel(N) = 100 * (N-1)^2` (level 2 = 100, level 5 = 1,600,
