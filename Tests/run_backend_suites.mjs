@@ -20,6 +20,8 @@
 // --world also adds Integration/nakama_world_event_smoke.mjs (the world-event scheduler snapshot
 // contract); it rewrites the world document too, so it runs only on a fresh/disposable stack and
 // after the world smoke.
+// --world also adds Integration/nakama_chat_smoke.mjs (the persistent chat archive contract),
+// which writes the bounded chat archive; kept out of the default dev-stack run for the same reason.
 //
 // Any remaining arguments are passed through to every suite: [base_url] [server_key].
 // Exit code 0 only if every suite exits 0.
@@ -44,6 +46,7 @@ const suites = [
 if (includeWorld) {
   suites.push(['integration', 'Integration/nakama_world_smoke.mjs']);
   suites.push(['integration', 'Integration/nakama_world_event_smoke.mjs']);
+  suites.push(['integration', 'Integration/nakama_chat_smoke.mjs']);
 }
 suites.push(['security', 'Security/nakama_authorization_probe.mjs']);
 

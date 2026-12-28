@@ -20,6 +20,12 @@
 var COLLECTION = 'lf_character';
 var LEDGER_COLLECTION = 'lf_transfer';
 var TRADE_COLLECTION = 'lf_trade';
+/** Chat archive: appended by the game server relay, one bounded record under the system user. */
+var CHAT_COLLECTION = 'lf_chat';
+var CHAT_KEY = 'chat_main';
+var MAX_CHAT_MESSAGES = 200;
+var MAX_CHAT_SPEAKER = 40;
+var MAX_CHAT_TEXT = 160;
 /**
  * Player-built world state (structures). A shared persistent world is not owned by any one
  * player, so it is stored under Nakama's nil user id — the documented way to keep a
@@ -779,11 +785,116 @@ var health = function (ctx, logger, nk, payload) {
     return JSON.stringify({
         ok: true,
         module: 'livingfrontier-persistence',
-        version: 4,
+        version: 5,
         collection: COLLECTION,
         ledger: LEDGER_COLLECTION,
-        trades: TRADE_COLLECTION
+        trades: TRADE_COLLECTION,
+        chat: CHAT_COLLECTION
     });
+};
+
+function readChatArchive(nk) {
+    var records = nk.storageRead([{
+        collection: CHAT_COLLECTION,
+        key: CHAT_KEY,
+        userId: SYSTEM_USER_ID
+    }]);
+    return records.length > 0 ? records[0] : null;
+}
+
+/**
+ * lf_chat_load
+ * Body: { limit?: 1..200 }. Returns { ok, found, seq, messages: [{seq, speaker, text, at}] }.
+ * Only the game server's account may read the archive; the relay replicates the recent lines to
+ * clients exactly as it does for live chat.
+ */
+var chatLoad = function (ctx, logger, nk, payload) {
+    if (!isWorldServerAccount(ctx, nk)) {
+        return JSON.stringify(fail('forbidden', 'only the world server may read the chat archive'));
+    }
+    var limit = MAX_CHAT_MESSAGES;
+    if (payload) {
+        var parsed = null;
+        try { parsed = JSON.parse(payload); } catch (e) { parsed = null; }
+        if (parsed && typeof parsed === 'object' && parsed.limit !== undefined) {
+            if (!isIntegerInRange(parsed.limit, 1, MAX_CHAT_MESSAGES)) {
+                return JSON.stringify(fail('invalid_limit', 'limit must be an integer in [1, ' + MAX_CHAT_MESSAGES + ']'));
+            }
+            limit = parsed.limit;
+        }
+    }
+    var record = readChatArchive(nk);
+    if (!record) {
+        return JSON.stringify({ ok: true, found: false, seq: 0, messages: [] });
+    }
+    var value = record.value || {};
+    var messages = Array.isArray(value.messages) ? value.messages : [];
+    if (messages.length > limit) {
+        messages = messages.slice(messages.length - limit);
+    }
+    return JSON.stringify({
+        ok: true,
+        found: true,
+        seq: typeof value.seq === 'number' ? value.seq : 0,
+        messages: messages
+    });
+};
+
+/**
+ * lf_chat_append
+ * Body: { speaker, text }. Appends one line to the bounded archive (FIFO, max 200) and returns
+ * { ok, seq, count }. The text is the relay's already-validated message; the backend re-checks
+ * shape and length so a buggy/malicious caller cannot store control characters or unbounded text.
+ */
+var chatAppend = function (ctx, logger, nk, payload) {
+    if (!isWorldServerAccount(ctx, nk)) {
+        return JSON.stringify(fail('forbidden', 'only the world server may append to the chat archive'));
+    }
+    var parsed;
+    try { parsed = JSON.parse(payload); } catch (e) {
+        return JSON.stringify(fail('invalid_json', 'payload is not valid JSON'));
+    }
+    if (!parsed || typeof parsed !== 'object') {
+        return JSON.stringify(fail('invalid_payload', 'payload must be a JSON object'));
+    }
+    if (typeof parsed.speaker !== 'string' || parsed.speaker.trim().length < 1 || parsed.speaker.length > MAX_CHAT_SPEAKER) {
+        return JSON.stringify(fail('invalid_chat_speaker', 'speaker must be 1-' + MAX_CHAT_SPEAKER + ' characters'));
+    }
+    if (typeof parsed.text !== 'string' || parsed.text.trim().length < 1 || parsed.text.length > MAX_CHAT_TEXT) {
+        return JSON.stringify(fail('invalid_chat_text', 'text must be 1-' + MAX_CHAT_TEXT + ' characters'));
+    }
+    if (/[\u0000-\u001f\u007f]/.test(parsed.text) || /[\u0000-\u001f\u007f]/.test(parsed.speaker)) {
+        return JSON.stringify(fail('invalid_chat_control', 'speaker and text must not contain control characters'));
+    }
+
+    var existing = readChatArchive(nk);
+    var value = existing && existing.value ? existing.value : {};
+    var messages = Array.isArray(value.messages) ? value.messages.slice() : [];
+    var seq = (typeof value.seq === 'number' ? value.seq : 0) + 1;
+    messages.push({
+        seq: seq,
+        speaker: parsed.speaker,
+        text: parsed.text,
+        at: Math.floor(Date.now() / 1000)
+    });
+    if (messages.length > MAX_CHAT_MESSAGES) {
+        messages = messages.slice(messages.length - MAX_CHAT_MESSAGES);
+    }
+    try {
+        nk.storageWrite([{
+            collection: CHAT_COLLECTION,
+            key: CHAT_KEY,
+            userId: SYSTEM_USER_ID,
+            value: { seq: seq, messages: messages },
+            permissionRead: 1,
+            permissionWrite: 0,
+            version: existing ? existing.version : '*'
+        }]);
+    } catch (e) {
+        logger.warn('lf_chat_append conflict: %s', e);
+        return JSON.stringify(fail('conflict', 'concurrent chat archive write; retry'));
+    }
+    return JSON.stringify({ ok: true, seq: seq, count: messages.length });
 };
 
 /**
@@ -1329,5 +1440,7 @@ function InitModule(ctx, logger, nk, initializer) {
     initializer.registerRpc('lf_trade_cancel', tradeCancel);
     initializer.registerRpc('lf_save_world', saveWorld);
     initializer.registerRpc('lf_load_world', loadWorld);
+    initializer.registerRpc('lf_chat_load', chatLoad);
+    initializer.registerRpc('lf_chat_append', chatAppend);
     logger.info('THE LIVING FRONTIER persistence module loaded (v4: +world structures).');
 }

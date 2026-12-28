@@ -5,6 +5,7 @@
 #include "LFChatRelay.generated.h"
 
 class ALivingFrontierCharacter;
+class ULFNakamaClient;
 
 /** One published chat line. Newest is last in the relay's array. */
 USTRUCT()
@@ -47,6 +48,7 @@ class LFGAMEPLAY_API ALFChatRelay : public AActor
 public:
 	ALFChatRelay();
 
+	virtual void BeginPlay() override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 	/** Finds the server's relay, or null when none exists (clients only look it up). */
@@ -106,4 +108,16 @@ private:
 
 	/** Last accepted submission time per speaker, for the rate limit. */
 	TMap<TWeakObjectPtr<ALivingFrontierCharacter>, double> LastSubmitSeconds;
+
+	/**
+	 * Server-only archive client (world account): loads the last lines on BeginPlay and appends
+	 * each accepted line to the Nakama chat archive (lf_chat_append). Chat keeps working in memory
+	 * when the backend is not reachable.
+	 */
+	UPROPERTY()
+	TObjectPtr<ULFNakamaClient> ChatClient;
+
+	void HandleChatAuth(bool bSuccess, const FString& Error);
+	void HandleChatHistory(bool bTransportOk, const FString& JsonPayload);
+	void HandleChatAppend(bool bTransportOk, const FString& JsonPayload);
 };

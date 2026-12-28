@@ -1,11 +1,18 @@
 #include "LFChatRelay.h"
 
+#include "Dom/JsonObject.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerState.h"
+#include "LFBackendConfig.h"
 #include "LFGameplay.h"
+#include "LFNakamaClient.h"
+#include "LFPersistenceComponent.h"
 #include "LivingFrontierCharacter.h"
 #include "Net/UnrealNetwork.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
+#include "Serialization/JsonWriter.h"
 
 ALFChatRelay::ALFChatRelay()
 {
@@ -13,6 +20,118 @@ ALFChatRelay::ALFChatRelay()
 	bReplicates = true;
 	bAlwaysRelevant = true;
 	SetReplicateMovement(false);
+}
+
+void ALFChatRelay::BeginPlay()
+{
+	Super::BeginPlay();
+	if (!HasAuthority())
+	{
+		return;
+	}
+	const ULFBackendConfig* Config = GetDefault<ULFBackendConfig>();
+	if (!Config || !Config->bEnablePersistence)
+	{
+		return;
+	}
+	const FString BaseUrl = Config->BuildBaseUrl();
+	if (BaseUrl.IsEmpty())
+	{
+		return;
+	}
+	ChatClient = NewObject<ULFNakamaClient>(this);
+	ChatClient->Configure(BaseUrl, Config->NakamaServerKey);
+	const FString WorldEmail = ULFPersistenceComponent::MakeAccountEmail(TEXT("world_main"), Config->DevEmailDomain);
+	ChatClient->AuthenticateAndConnect(WorldEmail, Config->DevPassword,
+		FLFNakamaAuthDone::CreateUObject(this, &ALFChatRelay::HandleChatAuth));
+}
+
+void ALFChatRelay::HandleChatAuth(bool bSuccess, const FString& Error)
+{
+	if (!bSuccess)
+	{
+		UE_LOG(LogLFGameplay, Warning, TEXT("LF Chat: archive offline (%s); chat still works in memory."), *Error);
+		return;
+	}
+	ChatClient->CallRpc(TEXT("lf_chat_load"), TEXT("{}"),
+		FLFNakamaRpcDone::CreateUObject(this, &ALFChatRelay::HandleChatHistory));
+}
+
+void ALFChatRelay::HandleChatHistory(bool bTransportOk, const FString& JsonPayload)
+{
+	TSharedPtr<FJsonObject> Root;
+	const TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(JsonPayload);
+	if (!bTransportOk || !FJsonSerializer::Deserialize(Reader, Root) || !Root.IsValid())
+	{
+		UE_LOG(LogLFGameplay, Warning, TEXT("LF Chat: could not read the chat archive response; starting with a live-only transcript."));
+		return;
+	}
+	bool bOk = false;
+	Root->TryGetBoolField(TEXT("ok"), bOk);
+	if (!bOk)
+	{
+		FString Error;
+		Root->TryGetStringField(TEXT("error"), Error);
+		UE_LOG(LogLFGameplay, Warning, TEXT("LF Chat: archive load refused (%s); chat still works in memory."), *Error);
+		return;
+	}
+	int32 ArchiveSeq = 0;
+	Root->TryGetNumberField(TEXT("seq"), ArchiveSeq);
+
+	TArray<FLFChatLine> Restored;
+	const TArray<TSharedPtr<FJsonValue>>* Messages = nullptr;
+	if (Root->TryGetArrayField(TEXT("messages"), Messages) && Messages)
+	{
+		for (const TSharedPtr<FJsonValue>& Value : *Messages)
+		{
+			const TSharedPtr<FJsonObject>* Entry = nullptr;
+			if (!Value.IsValid() || !Value->TryGetObject(Entry) || !Entry || !Entry->IsValid())
+			{
+				continue;
+			}
+			FLFChatLine Line;
+			(*Entry)->TryGetStringField(TEXT("speaker"), Line.Speaker);
+			(*Entry)->TryGetStringField(TEXT("text"), Line.Text);
+			(*Entry)->TryGetNumberField(TEXT("seq"), Line.Seq);
+			if (!Line.Speaker.IsEmpty() && !Line.Text.IsEmpty())
+			{
+				Restored.Add(Line);
+			}
+		}
+	}
+	if (Restored.Num() > 0)
+	{
+		while (Restored.Num() > MaxRetainedLines)
+		{
+			Restored.RemoveAt(0);
+		}
+		Lines = Restored;
+		++Revision;
+	}
+	AcceptedCount = FMath::Max(AcceptedCount, ArchiveSeq);
+	UE_LOG(LogLFGameplay, Log, TEXT("LF Chat: restored %d archived line(s) from the chat archive (seq %d)."),
+		Restored.Num(), ArchiveSeq);
+}
+
+void ALFChatRelay::HandleChatAppend(bool bTransportOk, const FString& JsonPayload)
+{
+	TSharedPtr<FJsonObject> Root;
+	const TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(JsonPayload);
+	bool bOk = false;
+	if (bTransportOk && FJsonSerializer::Deserialize(Reader, Root) && Root.IsValid())
+	{
+		Root->TryGetBoolField(TEXT("ok"), bOk);
+	}
+	if (!bOk)
+	{
+		FString Error;
+		if (Root.IsValid())
+		{
+			Root->TryGetStringField(TEXT("error"), Error);
+		}
+		UE_LOG(LogLFGameplay, Warning, TEXT("LF Chat: archive append failed (%s); the line was still replicated live."),
+			Error.IsEmpty() ? TEXT("transport") : *Error);
+	}
 }
 
 void ALFChatRelay::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -127,6 +246,20 @@ bool ALFChatRelay::Submit(ALivingFrontierCharacter* Speaker, const FString& RawT
 
 	++AcceptedCount;
 	++Revision;
+
+	// Archive the accepted line (best effort; live chat never blocks on the backend). The backend
+	// re-validates shape/length and keeps the newest 200 lines under the game server account.
+	if (ChatClient && ChatClient->IsAuthenticated())
+	{
+		TSharedRef<FJsonObject> Request = MakeShared<FJsonObject>();
+		Request->SetStringField(TEXT("speaker"), SpeakerName);
+		Request->SetStringField(TEXT("text"), Normalized);
+		FString Payload;
+		const TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&Payload);
+		FJsonSerializer::Serialize(Request, Writer);
+		ChatClient->CallRpc(TEXT("lf_chat_append"), Payload,
+			FLFNakamaRpcDone::CreateUObject(this, &ALFChatRelay::HandleChatAppend));
+	}
 
 	UE_LOG(LogLFGameplay, Log, TEXT("LF Chat: [%s] %s"), *SpeakerName, *Normalized);
 	return true;
