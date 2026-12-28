@@ -10,6 +10,7 @@
 #include "LFGameplay.h"
 #include "LFMapWidget.h"
 #include "LFMainMenuWidget.h"
+#include "LFMissionWidget.h"
 #include "LFPersistenceComponent.h"
 #include "LFSettingsWidget.h"
 #include "LFSettlementWidget.h"
@@ -353,7 +354,8 @@ void ALFPlayerController::SetupInputComponent()
 		InputComponent->BindKey(EKeys::C, IE_Pressed, this, &ALFPlayerController::ToggleCrafting);
 		InputComponent->BindKey(EKeys::O, IE_Pressed, this, &ALFPlayerController::ToggleSocial);
 		InputComponent->BindKey(EKeys::K, IE_Pressed, this, &ALFPlayerController::ToggleCharacterSheet);
-		InputComponent->BindKey(EKeys::N, IE_Pressed, this, &ALFPlayerController::ToggleSettlement);
+	InputComponent->BindKey(EKeys::N, IE_Pressed, this, &ALFPlayerController::ToggleSettlement);
+	InputComponent->BindKey(EKeys::L, IE_Pressed, this, &ALFPlayerController::ToggleMission);
 	}
 }
 
@@ -377,6 +379,11 @@ void ALFPlayerController::OpenTrade()
 	if (!IsLocalController())
 	{
 		return;
+	}
+
+	if (MissionWidget && MissionWidget->IsPanelOpen())
+	{
+		CloseMission();
 	}
 
 	if (!TradeWidget)
@@ -473,6 +480,11 @@ void ALFPlayerController::OpenChat()
 		return;
 	}
 
+	if (MissionWidget && MissionWidget->IsPanelOpen())
+	{
+		CloseMission();
+	}
+
 	if (!ChatWidget)
 	{
 		ChatWidget = CreateWidget<ULFChatWidget>(this, ULFChatWidget::StaticClass());
@@ -563,6 +575,11 @@ void ALFPlayerController::HandleEscape()
 		CloseSettlement();
 		return;
 	}
+	if (MissionWidget && MissionWidget->IsPanelOpen())
+	{
+		CloseMission();
+		return;
+	}
 	OpenSettings();
 }
 
@@ -571,6 +588,11 @@ void ALFPlayerController::OpenSettings()
 	if (!IsLocalController())
 	{
 		return;
+	}
+
+	if (MissionWidget && MissionWidget->IsPanelOpen())
+	{
+		CloseMission();
 	}
 
 	if (!SettingsWidget)
@@ -720,6 +742,11 @@ void ALFPlayerController::OpenInventory()
 		return;
 	}
 
+	if (MissionWidget && MissionWidget->IsPanelOpen())
+	{
+		CloseMission();
+	}
+
 	if (!InventoryWidget)
 	{
 		InventoryWidget = CreateWidget<ULFInventoryWidget>(this, ULFInventoryWidget::StaticClass());
@@ -813,6 +840,11 @@ void ALFPlayerController::OpenMap()
 	if (!IsLocalController())
 	{
 		return;
+	}
+
+	if (MissionWidget && MissionWidget->IsPanelOpen())
+	{
+		CloseMission();
 	}
 
 	if (!MapWidget)
@@ -910,6 +942,11 @@ void ALFPlayerController::OpenCrafting()
 		return;
 	}
 
+	if (MissionWidget && MissionWidget->IsPanelOpen())
+	{
+		CloseMission();
+	}
+
 	if (!CraftingWidget)
 	{
 		CraftingWidget = CreateWidget<ULFCraftingWidget>(this, ULFCraftingWidget::StaticClass());
@@ -1005,6 +1042,11 @@ void ALFPlayerController::OpenSocial()
 		return;
 	}
 
+	if (MissionWidget && MissionWidget->IsPanelOpen())
+	{
+		CloseMission();
+	}
+
 	if (!SocialWidget)
 	{
 		SocialWidget = CreateWidget<ULFSocialWidget>(this, ULFSocialWidget::StaticClass());
@@ -1094,6 +1136,11 @@ void ALFPlayerController::OpenCharacterSheet()
 	if (!IsLocalController())
 	{
 		return;
+	}
+
+	if (MissionWidget && MissionWidget->IsPanelOpen())
+	{
+		CloseMission();
 	}
 
 	if (!CharacterSheetWidget)
@@ -1191,6 +1238,11 @@ void ALFPlayerController::OpenSettlement()
 		return;
 	}
 
+	if (MissionWidget && MissionWidget->IsPanelOpen())
+	{
+		CloseMission();
+	}
+
 	if (!SettlementWidget)
 	{
 		SettlementWidget = CreateWidget<ULFSettlementWidget>(this, ULFSettlementWidget::StaticClass());
@@ -1230,4 +1282,103 @@ void ALFPlayerController::CloseSettlement()
 bool ALFPlayerController::IsSettlementPanelOpen() const
 {
 	return SettlementWidget && SettlementWidget->IsPanelOpen();
+}
+
+void ALFPlayerController::ToggleMission()
+{
+	if (!IsLocalController())
+	{
+		return;
+	}
+
+	if (MissionWidget && MissionWidget->IsPanelOpen())
+	{
+		CloseMission();
+		return;
+	}
+	if (ChatWidget && ChatWidget->IsChatOpen())
+	{
+		CloseChat();
+	}
+	if (TradeWidget && TradeWidget->IsPanelOpen())
+	{
+		CloseTrade();
+	}
+	if (SettingsWidget && SettingsWidget->IsPanelOpen())
+	{
+		CloseSettings();
+	}
+	if (InventoryWidget && InventoryWidget->IsPanelOpen())
+	{
+		CloseInventory();
+	}
+	if (MapWidget && MapWidget->IsPanelOpen())
+	{
+		CloseMap();
+	}
+	if (CraftingWidget && CraftingWidget->IsPanelOpen())
+	{
+		CloseCrafting();
+	}
+	if (SocialWidget && SocialWidget->IsPanelOpen())
+	{
+		CloseSocial();
+	}
+	if (CharacterSheetWidget && CharacterSheetWidget->IsPanelOpen())
+	{
+		CloseCharacterSheet();
+	}
+	if (SettlementWidget && SettlementWidget->IsPanelOpen())
+	{
+		CloseSettlement();
+	}
+	OpenMission();
+}
+
+void ALFPlayerController::OpenMission()
+{
+	if (!IsLocalController())
+	{
+		return;
+	}
+
+	if (!MissionWidget)
+	{
+		MissionWidget = CreateWidget<ULFMissionWidget>(this, ULFMissionWidget::StaticClass());
+		if (MissionWidget)
+		{
+			MissionWidget->AddToViewport(24);
+		}
+	}
+	if (!MissionWidget)
+	{
+		return;
+	}
+
+	MissionWidget->SetPanelOpen(true);
+	bShowMouseCursor = true;
+
+	FInputModeGameAndUI Mode;
+	Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+	Mode.SetHideCursorDuringCapture(false);
+	Mode.SetWidgetToFocus(MissionWidget->TakeWidget());
+	SetInputMode(Mode);
+}
+
+void ALFPlayerController::CloseMission()
+{
+	if (MissionWidget)
+	{
+		MissionWidget->SetPanelOpen(false);
+	}
+	if (IsLocalController())
+	{
+		bShowMouseCursor = false;
+		SetInputMode(FInputModeGameOnly());
+	}
+}
+
+bool ALFPlayerController::IsMissionPanelOpen() const
+{
+	return MissionWidget && MissionWidget->IsPanelOpen();
 }

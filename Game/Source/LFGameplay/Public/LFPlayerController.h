@@ -15,6 +15,7 @@ class ULFCraftingWidget;
 class ULFSocialWidget;
 class ULFCharacterSheetWidget;
 class ULFSettlementWidget;
+class ULFMissionWidget;
 
 /**
  * Project player controller. Its only addition over APlayerController is the trading panel:
@@ -97,6 +98,12 @@ public:
 	void CloseSettlement();
 	bool IsSettlementPanelOpen() const;
 
+	/** Frontier contracts / mission log panel (L): opens or closes the local mission panel. */
+	void ToggleMission();
+	void OpenMission();
+	void CloseMission();
+	bool IsMissionPanelOpen() const;
+
 	/**
 	 * Account session handed from the signed-in front-end to the game server. The local
 	 * controller reads ULFAccountSubsystem and provides the Nakama session token, the account id
@@ -163,6 +170,9 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<ULFSettlementWidget> SettlementWidget;
+
+	UPROPERTY()
+	TObjectPtr<ULFMissionWidget> MissionWidget;
 
 	bool bHasAccountSession = false;
 	FString AccountSessionToken;

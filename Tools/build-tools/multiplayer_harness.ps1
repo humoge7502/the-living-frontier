@@ -422,6 +422,15 @@ $results['HUD scale accessibility'] = [pscustomobject]@{
              elseif ($hudScaleFail) { 'HUD SCALE PROBE FAILED - see client logs' }
              else { 'hud scale probe did not report' }
 }
+$missionOpenPass = Select-String -InputObject $clientAll -Pattern 'mission probe PASS - mission panel opened' -Quiet
+$missionClosePass = Select-String -InputObject $clientAll -Pattern 'mission probe PASS - mission panel closed' -Quiet
+$missionFail = Select-String -InputObject $clientAll -Pattern 'MISSION PROBE FAILED' -Quiet
+$results['Mission panel open/close'] = [pscustomobject]@{
+    Pass = ($missionOpenPass -and $missionClosePass -and -not $missionFail)
+    Detail = if ($missionOpenPass -and $missionClosePass) { 'mission probe PASS - opened and closed on both clients' }
+             elseif ($missionFail) { 'MISSION PROBE FAILED - see client logs' }
+             else { 'mission probe did not report' }
+}
 $results['Crafting panel open/close'] = [pscustomobject]@{
     Pass = ($craftOpenPass -and $craftClosePass -and -not $craftFail)
     Detail = if ($craftOpenPass -and $craftClosePass) { 'crafting probe PASS - opened and closed on both clients' }

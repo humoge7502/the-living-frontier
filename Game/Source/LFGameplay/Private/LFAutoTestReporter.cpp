@@ -770,6 +770,53 @@ void ALFAutoTestReporter::Tick(float DeltaSeconds)
 				}
 			}
 		}
+		// Mission-log panel probe: simulated L key tap through the real input path
+		// (InputKey -> BindKey(EKeys::L) -> ToggleMission), checked on the next input tick.
+		if (MissionProbeStage < 3)
+		{
+			MissionProbeElapsed += DeltaSeconds;
+			if (MissionProbeStage == 0 && MissionProbeElapsed >= 31.f)
+			{
+				MissionProbeStage = 1;
+				if (ALFPlayerController* PC = Cast<ALFPlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
+				{
+					PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::L, IE_Pressed, 1.f));
+					PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::L, IE_Released, 0.f));
+				}
+			}
+			else if (MissionProbeStage == 1 && MissionProbeElapsed >= 32.f)
+			{
+				MissionProbeStage = 2;
+				if (ALFPlayerController* PC = Cast<ALFPlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
+				{
+					if (PC->IsMissionPanelOpen())
+					{
+						UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest CLIENT: mission probe PASS - mission panel opened."));
+					}
+					else
+					{
+						UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest CLIENT: MISSION PROBE FAILED - mission panel did not open."));
+					}
+					PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::L, IE_Pressed, 1.f));
+					PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::L, IE_Released, 0.f));
+				}
+			}
+			else if (MissionProbeStage == 2 && MissionProbeElapsed >= 33.f)
+			{
+				MissionProbeStage = 3;
+				if (ALFPlayerController* PC = Cast<ALFPlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
+				{
+					if (!PC->IsMissionPanelOpen())
+					{
+						UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest CLIENT: mission probe PASS - mission panel closed."));
+					}
+					else
+					{
+						UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest CLIENT: MISSION PROBE FAILED - mission panel did not close."));
+					}
+				}
+			}
+		}
 		TickAccumulator += DeltaSeconds;
 		if (TickAccumulator >= 1.f)
 		{
