@@ -1422,6 +1422,82 @@ void ALFAutoTestReporter::RunAuthoritySelfCheck()
 		}
 	}
 
+	// Check 17: supply terminal carried cap - at 5 Field Medkits the terminal refuses the
+	// purchase with nothing spent. Check 16 proves the purchase; this proves the cap gate.
+	{
+		ALFVendorTerminal* CapVendor = nullptr;
+		for (TActorIterator<ALFVendorTerminal> It(GetWorld()); It; ++It)
+		{
+			CapVendor = *It;
+			break;
+		}
+		bool bCapRefused = false;
+		bool bCapNoCharge = false;
+		bool bCapNoMedkit = false;
+		int32 CapCreditsBefore = 0;
+		int32 CapMedkitsBefore = 0;
+		if (CapVendor)
+		{
+			const FVector SavedLocation = Pawn->GetActorLocation();
+			Pawn->SetActorLocation(CapVendor->GetActorLocation() + FVector(0.f, -200.f, 100.f), false, nullptr, ETeleportType::TeleportPhysics);
+			const int32 CreditsStart = Pawn->GetCredits();
+			const int32 MedkitsStart = Pawn->GetResourceCount(TEXT("Medkit"));
+
+			// Fill to the carried cap (the inventory has no natural clamp, the cap lives in the
+			// terminal/workbench) and make sure there are credits to lose if the gate is missing.
+			if (MedkitsStart < CapVendor->MaxMedkits)
+			{
+				Pawn->AddResource(TEXT("Medkit"), CapVendor->MaxMedkits - MedkitsStart);
+			}
+			if (Pawn->GetCredits() < CapVendor->MedkitPrice)
+			{
+				Pawn->AddCredits(CapVendor->MedkitPrice - Pawn->GetCredits());
+			}
+			CapCreditsBefore = Pawn->GetCredits();
+			CapMedkitsBefore = Pawn->GetResourceCount(TEXT("Medkit"));
+
+			const bool bBoughtAtCap = Pawn->TryInteractWith(CapVendor);
+			bCapRefused = !bBoughtAtCap;
+			bCapNoCharge = Pawn->GetCredits() == CapCreditsBefore;
+			bCapNoMedkit = Pawn->GetResourceCount(TEXT("Medkit")) == CapMedkitsBefore;
+
+			// Undo the setup exactly: carried medkits back to what they were, wallet back to
+			// CreditsStart, pawn back where it stood.
+			const int32 MedkitsNow = Pawn->GetResourceCount(TEXT("Medkit"));
+			if (MedkitsNow > MedkitsStart)
+			{
+				Pawn->RemoveResource(TEXT("Medkit"), MedkitsNow - MedkitsStart);
+			}
+			else if (MedkitsNow < MedkitsStart)
+			{
+				Pawn->AddResource(TEXT("Medkit"), MedkitsStart - MedkitsNow);
+			}
+			const int32 CreditsNow = Pawn->GetCredits();
+			if (CreditsNow > CreditsStart)
+			{
+				Pawn->SpendCredits(CreditsNow - CreditsStart);
+			}
+			else if (CreditsNow < CreditsStart)
+			{
+				Pawn->AddCredits(CreditsStart - CreditsNow);
+			}
+			Pawn->SetActorLocation(SavedLocation, false, nullptr, ETeleportType::TeleportPhysics);
+		}
+		if (bCapRefused && bCapNoCharge && bCapNoMedkit)
+		{
+			++AuthorityChecksPassed;
+			UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: authority check 17 pass - supply terminal refused the purchase at the carried cap with nothing spent (credits %d, medkits %d)."),
+				CapCreditsBefore, CapMedkitsBefore);
+		}
+		else
+		{
+			++AuthorityChecksFailed;
+			UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: AUTHORITY CHECK 17 FAILED - vendor=%d refused=%d noCharge=%d noMedkit=%d (credits %d, medkits %d)."),
+				CapVendor ? 1 : 0, bCapRefused ? 1 : 0, bCapNoCharge ? 1 : 0, bCapNoMedkit ? 1 : 0,
+				CapCreditsBefore, CapMedkitsBefore);
+		}
+	}
+
 	// Check 10 (deferred): damage the pawn now, verify out-of-combat regeneration later.
 	if (Pawn->GetHealth() > 0)
 	{
