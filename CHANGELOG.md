@@ -457,3 +457,8 @@ akama_world_smoke.mjs 17/17.
 - Verified: Win64 build; 2-client harness 100 s -> 24/24 gates PASS (existing gates unaffected).
   Evidence: `Documentation/AUDITS/2026-12-28-hud-milestone-objectives.md`.
 - Not asserted: the rendered HUD text (no screenshot or text probe).
+
+## 2026-12-28 - server-authoritative mission chain (T-066)
+- ULFMissionComponent on every character: First Light (survey 1 site) -> Foothold (build 1 structure) -> Cartographer's Ledger (survey 3) -> Frontier Steward (build 3 + level 2); each mission has ordered prerequisites and a one-time credit+XP reward, evaluated every 0.5 s against server-owned state.
+- Completed mission ids replicate (CompletedMissions, max 64) and persist in the character document; backend validatePayload accepts optional missions (safe ids, no duplicates, max 64; legacy saves -> []). New nakama_missions_smoke.mjs 11/11 PASS; backend runner now 6 suites / 123 checks.
+- Headless evidence: First Light + Foothold completed with rewards logged; Postgres char_Pilot-9A740E53 missions [mission_first_light, mission_foothold] credits 110 level 3; a second login restored 2 completed missions without re-awarding. Audit: Documentation/AUDITS/2026-12-28-mission-chain.md.
