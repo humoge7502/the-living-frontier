@@ -72,6 +72,16 @@ void ALFWorldEventDirector::BeginPlay()
 		bNextEventIsSalvage = true;
 		bTestOverride = true;
 	}
+	// Verification runs must be deterministic regardless of the persisted event snapshot: a
+	// countdown stored by an earlier run can postpone the first event beyond the harness window
+	// (the world-event chat announcement gate then sees no announcement - observed on 2026-12-28:
+	// a restored schedule "next event in 148s" passed the 100 s run without an event). -lfautotest
+	// therefore uses the default first-event schedule and ignores a stored snapshot, like the
+	// explicit -lfevent* overrides. Normal sessions still restore the persisted schedule.
+	if (FParse::Param(FCommandLine::Get(), TEXT("lfautotest")))
+	{
+		bTestOverride = true;
+	}
 	NextBloomInSeconds = FirstBloomDelaySeconds;
 }
 
