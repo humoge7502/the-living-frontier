@@ -1126,6 +1126,23 @@ void ALFAutoTestReporter::RunAuthoritySelfCheck()
 		}
 	}
 
+	// Check 11: build range gate - a site far from the pawn is refused before any cost is spent.
+	{
+		const int32 BuiltBeforeFar = Pawn->GetStructuresBuilt();
+		const int32 FerriteBeforeFar = Pawn->GetResourceCount(TEXT("FerriteShard"));
+		AActor* FarBuilt = Pawn->TryBuildAt(Pawn->GetActorLocation() + FVector(6000.f, 0.f, 0.f));
+		if (FarBuilt == nullptr && Pawn->GetStructuresBuilt() == BuiltBeforeFar && Pawn->GetResourceCount(TEXT("FerriteShard")) == FerriteBeforeFar)
+		{
+			++AuthorityChecksPassed;
+			UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: authority check 11 pass - out-of-range build refused, nothing spent (built %d, ferrite %d)."), Pawn->GetStructuresBuilt(), Pawn->GetResourceCount(TEXT("FerriteShard")));
+		}
+		else
+		{
+			++AuthorityChecksFailed;
+			UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: AUTHORITY CHECK 11 FAILED - out-of-range build was not refused (built %d, ferrite %d)."), Pawn->GetStructuresBuilt(), Pawn->GetResourceCount(TEXT("FerriteShard")));
+		}
+	}
+
 	// Check 10 (deferred): damage the pawn now, verify out-of-combat regeneration later.
 	if (Pawn->GetHealth() > 0)
 	{

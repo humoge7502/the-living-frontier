@@ -511,3 +511,12 @@ akama_world_smoke.mjs 17/17.
 - multiplayer_harness.ps1 -ClientCount 5 -RunSeconds 100 on the 15:21:25 exe: 5/5 clients joined; 25/25 gates PASS (replication ticks 119-120 on all five, authority checks 9/0, 5/5 inventory-write refusals, harvest/demolish/trade/chat/sprint probes, all panel probes including the mission panel probe on each client).
 - Per-client logs: one mission probe open + close PASS per client, zero PROBE FAILED lines. Host restored 3 persisted completed missions. Server PERF windows (simulation only, -nullrhi) avg 1.18/1.59/1.30 ms, p95 2.15/2.71/1.91 ms, one 74.6 ms max outlier.
 - Limits: functional run only, no CPU/RAM/latency/packet-loss/soak metrics; server + 5 clients on one laptop; 10+ clients not rerun on this gate set. Audit: Documentation/AUDITS/2026-12-28-harness-5client.md.
+
+## 2026-12-28 - authority self-check 11: out-of-range build refused (T-072)
+- `RunAuthoritySelfCheck` now calls `TryBuildAt` at a site 6000 cm away (beyond BuildRangeCm + 150)
+  and asserts it returns null and neither StructuresBuilt nor the FerriteShard count changes:
+  `authority check 11 pass - out-of-range build refused, nothing spent (built 1, ferrite 0)`.
+- Verified: 2-client harness 100 s -> 25/25 gates PASS, authority checks 10 passed / 0 failed
+  (`Documentation/AUDITS/2026-12-28-build-range-authority-check-r2.md`). The first run passed
+  check 11 but failed the trade check on a reload race (offerer `Reloaded ... credits=1125` while
+  the partner gained 1); an immediate rerun passed - recorded as KI-034 (intermittent, harness).

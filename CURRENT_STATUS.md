@@ -406,3 +406,9 @@ Supersedes the snapshots above.
   for other players, plus counts in the summary line. 25/25 harness gates PASS (includes the
   other agent's mission panel gate). Evidence:
   `Documentation/AUDITS/2026-12-28-map-structure-player-markers.md`.
+## 2026-12-28 - authority check 11 (out-of-range build refused) (T-072)
+
+- Self-check 11: TryBuildAt 6000 cm away returns null and spends nothing. Authority checks now
+  10 passed / 0 failed; 25/25 harness gates PASS. A trade-check reload race seen in r1 is logged
+  as KI-034 (intermittent, harness only; rerun passed). Evidence:
+  `Documentation/AUDITS/2026-12-28-build-range-authority-check-r2.md`.
