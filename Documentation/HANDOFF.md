@@ -1,4 +1,4 @@
-# HANDOFF — THE LIVING FRONTIER
+﻿# HANDOFF â€” THE LIVING FRONTIER
 
 Snapshot written 2026-12-27 (session with limited remaining context).
 
@@ -15,42 +15,42 @@ Snapshot written 2026-12-27 (session with limited remaining context).
 
 ## Build / test baseline (all re-verified this session)
 
-- `LivingFrontierEditor Win64 Development` → Result: Succeeded.
-- `LivingFrontier Win64 Development` → Result: Succeeded.
+- `LivingFrontierEditor Win64 Development` â†’ Result: Succeeded.
+- `LivingFrontier Win64 Development` â†’ Result: Succeeded.
 - Multiplayer harness (2 clients, 70 s): **13/13 gates PASS**, verdict "all checks passed"
   (`Documentation/AUDITS/2026-12-27-damage-flash.md`). Gates now cover join, net driver, replication,
   authority, write refusals, Interact RPC probe, Demolish RPC probe, in-game trade, trade request/
   accept/cancel wire probes, chat wire probe, chat validation refusals.
 - `Tools/build-tools/world_restart_test.ps1` PASS: structures persist across a server restart
-  (last: saved 29 → restored 29, seq 1135).
+  (last: saved 29 â†’ restored 29, seq 1135).
 - Backend suites: persistence 21/21, economy 18/18, trade 43/43, nakama_world_smoke 17/17
   (WORLD_RESTART_SURVIVAL PASS).
-- Known flaky: demolish wire probe failed twice then passed on the same binaries — `KI-027`.
+- Known flaky: demolish wire probe failed twice then passed on the same binaries â€” `KI-027`.
 
 ## Verified working (evidence-backed this session)
 
-- **Structure persistence** — `ALFSettlementRegistry::LoadWorld/SaveWorld/RequestWorldSave`; save-log
+- **Structure persistence** â€” `ALFSettlementRegistry::LoadWorld/SaveWorld/RequestWorldSave`; save-log
   now reports the true written count; a save requested while one is in flight is re-armed instead of
   dropped. Owner-only demolition (X) with self-check 2/0; demolished structure stays gone after restart.
-- **Discovery loop** — scan (F), site state amber→cyan, archive (J) with title+lore, toast + chime on
+- **Discovery loop** â€” scan (F), site state amberâ†’cyan, archive (J) with title+lore, toast + chime on
   journal growth, scan miss / already-charted messages, beacon breathing + 1.6 s charted pulse,
   HUD compass (heading, nearest charted, unnamed nearest uncharted signal), 7 authored sites.
-- **Onboarding / HUD** — OBJECTIVES checklist, full controls hint, stamina line + flash on damage,
+- **Onboarding / HUD** â€” OBJECTIVES checklist, full controls hint, stamina line + flash on damage,
   health flash on damage.
-- **Stamina** — replicated 0–100, drain 15/s while sprinting+moving, regen 10/s; server-authoritative.
-- **Audio** — `Art/Source/generate_audio.py` (stdlib synth) → `import_audio.py` → `/Game/Audio`
+- **Stamina** â€” replicated 0â€“100, drain 15/s while sprinting+moving, regen 10/s; server-authoritative.
+- **Audio** â€” `Art/Source/generate_audio.py` (stdlib synth) â†’ `import_audio.py` â†’ `/Game/Audio`
   (scan ping, discovery chime, denied, harvest tick, build thud, 12 s ambience), cooked via
   `DirectoriesToAlwaysCook`; hooks: scan ping, denied, chime, ambience, harvest tick. Not audible-verified
   (harness runs `-nosound`).
-- **Performance** — frame-time instrumentation in `ALFAutoTestReporter` (per-10 s window, over-33/16 ms
-  counters) recorded in `Documentation/PERFORMANCE.md`; server steady-state avg 3.0–5.2 ms, p95 5.5–10.6 ms,
+- **Performance** â€” frame-time instrumentation in `ALFAutoTestReporter` (per-10 s window, over-33/16 ms
+  counters) recorded in `Documentation/PERFORMANCE.md`; server steady-state avg 3.0â€“5.2 ms, p95 5.5â€“10.6 ms,
   zero frames >33 ms; hitches only in the startup/self-check windows. Simulation only (-nullrhi), no GPU numbers.
 
 ## Known issues worth knowing
 
-- `KI-007` dedicated-server target cannot be built (Launcher engine lacks Win64 Server) — external blocker.
+- `KI-007` dedicated-server target cannot be built (Launcher engine lacks Win64 Server) â€” external blocker.
 - `KI-011` blockout art quality (meshes now exist; quality/animations still early).
-- `KI-024` players were spawning far above the basin; server recovery exists; **root cause still open** —
+- `KI-024` players were spawning far above the basin; server recovery exists; **root cause still open** â€”
   no `PlayerStart` exists anywhere in source, so the map's start actor is the suspect. Investigation not started.
 - `KI-025` trading: backend + in-game panel + wire probes exist; no market/admin tooling.
 - `KI-027` demolish wire probe intermittent.
@@ -59,7 +59,7 @@ Snapshot written 2026-12-27 (session with limited remaining context).
 
 ## Next steps
 
-1. Investigate `KI-024` (high spawn) — look at the map's PlayerStart / `LandingBasin.umap`.
+1. Investigate `KI-024` (high spawn) â€” look at the map's PlayerStart / `LandingBasin.umap`.
 2. Real GPU/Insights frame-time measurement (currently only headless simulation numbers).
 3. Art pass: import/Blender-quality meshes, materials, animation.
 4. Demolish probe flake (`KI-027`): add logging to `ServerDemolish` receive/refusal path.
@@ -114,7 +114,7 @@ Snapshot written 2026-12-27 (session with limited remaining context).
   measurement, no main menu / character creation / character selection / account screen, KI-027
   intermittent demolish probe.
 
-## Addendum (2026-12-28 — main menu + probes)
+## Addendum (2026-12-28 â€” main menu + probes)
 
 - **Harness baseline is 17/17 gates** (2 clients, 100 s): the 16 above plus the main-menu open/close
   probe. Reports: 2026-12-27-main-menu-probe-2client.md.
@@ -127,24 +127,24 @@ Snapshot written 2026-12-27 (session with limited remaining context).
 - Still open: no character creation / character selection / account screen; production-quality art
   and animation; no GPU frame-time measurement; KI-007 dedicated server (launcher engine);
   KI-027 intermittent demolish probe; reconnection test script in progress by the other agent.
-## Session addendum (2026-12-28, continuation — HEAD `9fae8ea`)
+## Session addendum (2026-12-28, continuation â€” HEAD `9fae8ea`)
 
 Snapshot after a long autonomous session; earlier sections above are still valid background.
 
 ### Commits landed this session (oldest first)
 
-`7a16f78` creature ecology (movement fix, nearest-player, predator/prey, respawn) · `8da5856` KI-024 collision
-hull rebuild (revealed 100x collision) · `b2d8fb7` packaging script · `943ed69` main-menu docs (main menu itself
-by the other agent `024d210`) · `3b47382` stable local identity (KI-030) · `a715dfa` repackaged · `0ed9110`
-real-renderer perf · `65883b4` Aether Bloom world event (T-045) · `9c9f304` EndPlay world-save flush (T-046) ·
-`fd5d523` backend load probe (T-047) · `294117c` world RPC access control (KI-032, T-048) · `80299b6` harness
-verification of that guard · `9fae8ea` authorization probe (T-049).
+`7a16f78` creature ecology (movement fix, nearest-player, predator/prey, respawn) Â· `8da5856` KI-024 collision
+hull rebuild (revealed 100x collision) Â· `b2d8fb7` packaging script Â· `943ed69` main-menu docs (main menu itself
+by the other agent `024d210`) Â· `3b47382` stable local identity (KI-030) Â· `a715dfa` repackaged Â· `0ed9110`
+real-renderer perf Â· `65883b4` Aether Bloom world event (T-045) Â· `9c9f304` EndPlay world-save flush (T-046) Â·
+`fd5d523` backend load probe (T-047) Â· `294117c` world RPC access control (KI-032, T-048) Â· `80299b6` harness
+verification of that guard Â· `9fae8ea` authorization probe (T-049).
 
 ### What is now true (evidence in Documentation/AUDITS/)
 
 - **KI-024** (clients spawned at Z~96,900): root cause was 100x oversized auto-generated convex collision on the
   imported meshes; `Art/Source/fix_collision.py` rebuilds simple boxes, recooked. Clients spawn at Z=250.
-  `BuildTools/probe_playerstart.py` proves PlayerStart is (0,0,250) yaw 35. `2026-12-27-ki-024-collision-root-cause.md`.
+  `Tools/probe_playerstart.py` proves PlayerStart is (0,0,250) yaw 35. `2026-12-27-ki-024-collision-root-cause.md`.
 - **Stable identity (KI-030)**: `ULFLocalPlayer::GetNickname` returns a persisted `Pilot-<8 hex>` id from
   GameUserSettings; reconnect probe 8/8 (`2026-12-28-reconnect-after-identity-fix.md`). `-lfephemeralidentity`
   restores per-connection names for the multi-process harness.
