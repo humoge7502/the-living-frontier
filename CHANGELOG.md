@@ -537,3 +537,8 @@ akama_world_smoke.mjs 17/17.
 - Bloom/Salvage begin and end request a debounced world save; -lfevent* test overrides ignore the stored schedule so verification hooks stay deterministic.
 - Verified: fresh isolated stack world smoke 25/25 then world event smoke 15/15 (new suite, added to runner --world); editor + game builds Succeeded; in-game session with -lfeventdelay=2 stored {"kind":"bloom","remaining":42.9} at seq 1542 and a second session with no flags logged LF WorldEvent: restored Aether Bloom with 43s remaining.
 - Limits: remaining is a save-time snapshot (hard kill restores near the start of the window); only Bloom restore exercised in-game; event transitions bump world seq. Audit: Documentation/AUDITS/2026-12-28-world-event-persistence.md.
+
+## 2026-12-28 - packaged candidate refreshed with world-event persistence (T-075)
+- Repackaged Dist\Windows from the 16:59:50 Game exe (pak 17:02:39; RunUAT BUILD SUCCESSFUL). Previous package kept as Dist\Windows_2026-12-28_1537_prev.
+- Verified the package: -lfaccounttest PASS (fresh account -> create Pathfinder char_a4c050ff45c7 -> load seq 1 -> save seq 2); -lfautotest authority 10/0, world restored 1 structure / 3 settlements seq 1548, LF WorldEvent: restored schedule - next event in 148s (Salvage Rush), First Light and Foothold completed with rewards, build checks A-D pass (4/0; struct_3055_2139_448), demolish 3/0, world save seq 1550; -lfvisualqa 5 fresh 640x480 screenshots with RequestExit(0) (pixel stats non-degenerate; images not viewed).
+- Audit: Documentation/AUDITS/2026-12-28-packaged-refresh-worldevents.md.
