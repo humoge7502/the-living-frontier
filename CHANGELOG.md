@@ -506,3 +506,8 @@ akama_world_smoke.mjs 17/17.
   panel gate is now part of the run). Evidence:
   `Documentation/AUDITS/2026-12-28-map-structure-player-markers.md`.
 - Not asserted: the rendered map pixels / marker positions (no screenshot).
+
+## 2026-12-28 - 5-client regression on the 25-gate harness (T-071)
+- multiplayer_harness.ps1 -ClientCount 5 -RunSeconds 100 on the 15:21:25 exe: 5/5 clients joined; 25/25 gates PASS (replication ticks 119-120 on all five, authority checks 9/0, 5/5 inventory-write refusals, harvest/demolish/trade/chat/sprint probes, all panel probes including the mission panel probe on each client).
+- Per-client logs: one mission probe open + close PASS per client, zero PROBE FAILED lines. Host restored 3 persisted completed missions. Server PERF windows (simulation only, -nullrhi) avg 1.18/1.59/1.30 ms, p95 2.15/2.71/1.91 ms, one 74.6 ms max outlier.
+- Limits: functional run only, no CPU/RAM/latency/packet-loss/soak metrics; server + 5 clients on one laptop; 10+ clients not rerun on this gate set. Audit: Documentation/AUDITS/2026-12-28-harness-5client.md.
