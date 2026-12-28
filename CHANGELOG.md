@@ -173,3 +173,10 @@ akama_world_smoke.mjs 17/17.
   players on one machine are unchanged.
 - Verified: reconnect probe 8/8 PASS (same identity before/after reconnect, character loaded seq 7); 2-client harness 100 s 17/17 PASS.
   Evidence: 2026-12-28-identity-fix.md, 2026-12-28-reconnect-after-identity-fix.md, 2026-12-28-identity-harness-2client.md.
+
+## 2026-12-28 - packaged build refreshed (after main menu, settings, identity, ecology)
+- Re-ran `Tools/build-tools/package_windows.ps1` (RunUAT BuildCookRun) -> BUILD SUCCESSFUL; Dist/Windows paks refreshed 08:51
+  with the 3b47382 binary (main menu, settings panel, creature ecology, settlement persistence, collision fix).
+- Package headless -lfautotest: LF identity 'Pilot-B1661987' created (own Saved config), spawn Z=250, position guard PASS,
+  authority 7 passed, world restored 7 structures + 4 settlements, no menu (as expected). -lfvisualqa exit 0, 5 fresh PNGs,
+  pixel stats identical to the previous package. Evidence: Documentation/AUDITS/2026-12-28-packaged-refresh.md.
