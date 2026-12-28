@@ -28,6 +28,25 @@ var TRADE_COLLECTION = 'lf_trade';
 var WORLD_COLLECTION = 'lf_world';
 var WORLD_KEY = 'world_main';
 var SYSTEM_USER_ID = '00000000-0000-0000-0000-000000000000';
+/**
+ * The game server authenticates as its own dev account (see ULFBackendConfig::DevEmailDomain and
+ * the "world_main" identity in ALFSettlementRegistry). Only that account may read or rewrite the
+ * shared world document: every other RPC identity is a player, and a player must not be able to
+ * overwrite what other players have built (2026-12-28: any authenticated player could - the
+ * world RPCs had no caller check, and lf_load_world answered a random player's token).
+ */
+var WORLD_OWNER_EMAIL = 'world_main@livingfrontier.local';
+function isWorldServerAccount(ctx, nk) {
+    try {
+        var account = nk.accountGetId(ctx.userId);
+        if (account && typeof account.email === 'string' && account.email.toLowerCase() === WORLD_OWNER_EMAIL) {
+            return true;
+        }
+    } catch (e) {
+        // fall through to refuse
+    }
+    return false;
+}
 /** Bounded so one document stays inside a single storage record. */
 var MAX_STRUCTURES = 512;
 /** How long an open offer holds the offerer's escrowed credits before it can be refunded. */
@@ -345,6 +364,10 @@ function validateWorld(raw) {
  * just as damaging as a character one.
  */
 var saveWorld = function (ctx, logger, nk, payload) {
+    if (!isWorldServerAccount(ctx, nk)) {
+        logger.warn('lf_save_world refused for user %s: not the world server account', ctx.userId);
+        return JSON.stringify(fail('forbidden', 'only the world server may write the world document'));
+    }
     var parsed;
     try {
         parsed = JSON.parse(payload);
@@ -408,6 +431,10 @@ var saveWorld = function (ctx, logger, nk, payload) {
  * Body: {}. Returns { ok, found, structures: [...], seq }.
  */
 var loadWorld = function (ctx, logger, nk, payload) {
+    if (!isWorldServerAccount(ctx, nk)) {
+        logger.warn('lf_load_world refused for user %s: not the world server account', ctx.userId);
+        return JSON.stringify(fail('forbidden', 'only the world server may read the world document'));
+    }
     var records = nk.storageRead([{
         collection: WORLD_COLLECTION,
         key: WORLD_KEY,

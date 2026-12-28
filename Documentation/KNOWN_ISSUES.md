@@ -30,6 +30,8 @@ that closed them. Severity: Blocker = stops the phase Â· Major = degrades it �
 
 | KI-031 | **Intermittent crash at startup with the real renderer**: `EXCEPTION_ACCESS_VIOLATION` in `dxilconv.dll` on a `PSOPrecompilePool` thread (callstack via D3D12Core / FD3D12PipelineState::Create / FPSOPrecacheAsyncTask), at tick 1, seen once in `perf_real_render2.log` (2026-12-28) with an otherwise identical run succeeding immediately after. Real-renderer runs only; the `-nullrhi` harness is unaffected. Cause sits in the GPU driver's shader converter (adapter 0 NVIDIA RTX 5050; Intel Graphics adapter also present) - not investigated. Evidence: `Documentation/AUDITS/2026-12-28-real-renderer-perf.md`. | Major (intermittent, real renderer only) | Open |
 
+| KI-032 | **Any authenticated player could call the world-session RPCs.** `lf_save_world` / `lf_load_world` had payload validation only and read/wrote the shared world document (system user id); a fresh random player account read the world document (seq 1385, 8 structures, 6 settlements) and, by the same path, could have overwritten every player's structures/settlements. **Fixed 2026-12-28**: both RPCs now require the game server's own Nakama account (`world_main@livingfrontier.local` via `nk.accountGetId`), other callers get `forbidden`; world smoke suite signs in as that account (25/25). Evidence: `2026-12-28-world-rpc-access-control.md`. **Remaining:** the world account still uses the shared dev password from config (KI-018/real auth is the production fix); no rate limiting on forbidden attempts. | Major (security) | Fixed - dev-grade guard |
+
 ## Resolved
 
 | # | Issue | Closed by |

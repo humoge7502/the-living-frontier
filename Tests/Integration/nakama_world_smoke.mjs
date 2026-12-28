@@ -37,7 +37,10 @@ async function authenticate() {
       Authorization: 'Basic ' + Buffer.from(HOST_KEY + ':').toString('base64'),
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ email: `world-${hex(12)}@livingfrontier.local`, password: 'world-smoke-password' }),
+    // The world RPCs (lf_save_world / lf_load_world) only accept the game server's own Nakama
+    // account since 2026-12-28 (any authenticated player could otherwise read/overwrite the world
+    // document). This suite therefore signs in as that account, exactly as the game server does.
+    body: JSON.stringify({ email: 'world_main@livingfrontier.local', password: 'local-dev-password' }),
   });
   const body = await res.json();
   if (!body.token) throw new Error(`authentication failed: ${JSON.stringify(body)}`);

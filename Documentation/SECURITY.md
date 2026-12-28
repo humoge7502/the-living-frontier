@@ -14,3 +14,12 @@ internals/stack traces · no sensitive data in logs · credentials rotated if ev
 ## Incident rule
 Suspected exposure → stop, rotate the credential (history rewrite alone does not revoke), audit for repeats.
 Production deploys, paid services and credential decisions require explicit owner approval.
+
+
+## 2026-12-28 - world-session RPCs restricted (KI-032)
+
+`lf_save_world` / `lf_load_world` used to be callable by any authenticated player (payload validation only); a random player
+account could read the shared world document and overwrite every player's structures/settlements. Both RPCs now require the
+game server's own Nakama account (`world_main@livingfrontier.local`); other callers get `forbidden` and a warning log.
+Still dev-grade: the world account's password is the shared dev password from config (KI-018 is the production fix), and
+there is no rate limiting on repeated forbidden calls. Evidence: `Documentation/AUDITS/2026-12-28-world-rpc-access-control.md`.

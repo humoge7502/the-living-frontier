@@ -251,3 +251,11 @@ akama_world_smoke.mjs 17/17.
 - Results on the local Docker stack: lf_health 100 users x 10 calls = 1000/1000 ok, p50 9.76 ms, p95 71.19 ms, p99 140.22 ms, max 386.29 ms,
   949 RPC/s, auth mean 698 ms; lf_load_world 25 x 10 = 250/250 ok, p50 4.94 ms, p95 16.12 ms. Control plane only - not a game-server load test.
   Evidence: Documentation/AUDITS/2026-12-28-backend-load-probe.md.
+
+
+## 2026-12-28 - world RPC access control (KI-032 / T-048, security)
+- Found: lf_save_world / lf_load_world had no caller check; any authenticated player could read the shared world document
+  (verified: random account got ok true, seq 1385, 8 structures, 6 settlements) and could overwrite all players' structures/settlements.
+- Fixed: both RPCs require the game server's own Nakama account (world_main@livingfrontier.local via nk.accountGetId); others get forbidden.
+  World smoke suite now signs in as the world account (25/25); world doc backed up and restored (seq 1393, 8 structures, 6 settlements).
+  Evidence: Documentation/AUDITS/2026-12-28-world-rpc-access-control.md.
