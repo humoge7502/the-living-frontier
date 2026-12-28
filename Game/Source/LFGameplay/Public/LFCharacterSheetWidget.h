@@ -36,6 +36,7 @@ private:
 	UPROPERTY() TObjectPtr<UTextBlock> StatsText;
 	UPROPERTY() TObjectPtr<UTextBlock> EquipmentText;
 	UPROPERTY() TObjectPtr<UTextBlock> ConsumablesText;
+	UPROPERTY() TObjectPtr<UTextBlock> RespawnText;
 
 	bool bPanelOpen = false;
 };
