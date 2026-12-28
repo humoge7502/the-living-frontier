@@ -386,6 +386,15 @@ $results['Map panel open/close'] = [pscustomobject]@{
 $craftOpenPass = Select-String -InputObject $clientAll -Pattern 'crafting probe PASS - crafting panel opened' -Quiet
 $craftClosePass = Select-String -InputObject $clientAll -Pattern 'crafting probe PASS - crafting panel closed' -Quiet
 $craftFail = Select-String -InputObject $clientAll -Pattern 'CRAFTING PROBE FAILED' -Quiet
+$socialOpenPass = Select-String -InputObject $clientAll -Pattern 'social probe PASS - social panel opened' -Quiet
+$socialClosePass = Select-String -InputObject $clientAll -Pattern 'social probe PASS - social panel closed' -Quiet
+$socialFail = Select-String -InputObject $clientAll -Pattern 'SOCIAL PROBE FAILED' -Quiet
+$results['Social panel open/close'] = [pscustomobject]@{
+    Pass = ($socialOpenPass -and $socialClosePass -and -not $socialFail)
+    Detail = if ($socialOpenPass -and $socialClosePass) { 'social probe PASS - opened and closed on both clients' }
+             elseif ($socialFail) { 'SOCIAL PROBE FAILED - see client logs' }
+             else { 'social probe did not report' }
+}
 $results['Crafting panel open/close'] = [pscustomobject]@{
     Pass = ($craftOpenPass -and $craftClosePass -and -not $craftFail)
     Detail = if ($craftOpenPass -and $craftClosePass) { 'crafting probe PASS - opened and closed on both clients' }

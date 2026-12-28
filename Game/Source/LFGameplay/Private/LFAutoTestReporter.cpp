@@ -555,6 +555,53 @@ void ALFAutoTestReporter::Tick(float DeltaSeconds)
 			}
 		}
 
+		// Social panel probe: simulated O key tap through the real input path
+		// (InputKey -> BindKey(EKeys::O) -> ToggleSocial), checked on the next input tick.
+		if (SocialProbeStage < 3)
+		{
+			SocialProbeElapsed += DeltaSeconds;
+			if (SocialProbeStage == 0 && SocialProbeElapsed >= 19.f)
+			{
+				SocialProbeStage = 1;
+				if (ALFPlayerController* PC = Cast<ALFPlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
+				{
+					PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::O, IE_Pressed, 1.f));
+					PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::O, IE_Released, 0.f));
+				}
+			}
+			else if (SocialProbeStage == 1 && SocialProbeElapsed >= 20.f)
+			{
+				SocialProbeStage = 2;
+				if (ALFPlayerController* PC = Cast<ALFPlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
+				{
+					if (PC->IsSocialPanelOpen())
+					{
+						UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest CLIENT: social probe PASS - social panel opened."));
+					}
+					else
+					{
+						UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest CLIENT: SOCIAL PROBE FAILED - social panel did not open."));
+					}
+					PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::O, IE_Pressed, 1.f));
+					PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::O, IE_Released, 0.f));
+				}
+			}
+			else if (SocialProbeStage == 2 && SocialProbeElapsed >= 21.f)
+			{
+				SocialProbeStage = 3;
+				if (ALFPlayerController* PC = Cast<ALFPlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
+				{
+					if (!PC->IsSocialPanelOpen())
+					{
+						UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest CLIENT: social probe PASS - social panel closed."));
+					}
+					else
+					{
+						UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest CLIENT: SOCIAL PROBE FAILED - social panel did not close."));
+					}
+				}
+			}
+		}
 		TickAccumulator += DeltaSeconds;
 		if (TickAccumulator >= 1.f)
 		{

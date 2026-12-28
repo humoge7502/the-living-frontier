@@ -369,6 +369,13 @@ private:
 	float CraftProbeElapsed = 0.f;
 	int32 CraftProbeStage = 0;
 
+	/**
+	 * Client-side social-panel probe: dispatches a simulated O key tap, confirms the widget
+	 * reports open, taps again and confirms it closed. Stage 0 = not started, 3 = done.
+	 */
+	float SocialProbeElapsed = 0.f;
+	int32 SocialProbeStage = 0;
+
 	float TickAccumulator = 0.f;
 
 	/**

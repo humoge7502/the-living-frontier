@@ -11,6 +11,7 @@
 #include "LFMainMenuWidget.h"
 #include "LFPersistenceComponent.h"
 #include "LFSettingsWidget.h"
+#include "LFSocialWidget.h"
 #include "LFTradeWidget.h"
 #include "LivingFrontierCharacter.h"
 #include "Misc/CommandLine.h"
@@ -348,6 +349,7 @@ void ALFPlayerController::SetupInputComponent()
 		InputComponent->BindKey(EKeys::I, IE_Pressed, this, &ALFPlayerController::ToggleInventory);
 		InputComponent->BindKey(EKeys::M, IE_Pressed, this, &ALFPlayerController::ToggleMap);
 		InputComponent->BindKey(EKeys::C, IE_Pressed, this, &ALFPlayerController::ToggleCrafting);
+		InputComponent->BindKey(EKeys::O, IE_Pressed, this, &ALFPlayerController::ToggleSocial);
 	}
 }
 
@@ -445,6 +447,10 @@ void ALFPlayerController::ToggleChat()
 	{
 		CloseCrafting();
 	}
+	if (SocialWidget && SocialWidget->IsPanelOpen())
+	{
+		CloseSocial();
+	}
 	OpenChat();
 }
 
@@ -528,6 +534,11 @@ void ALFPlayerController::HandleEscape()
 	if (CraftingWidget && CraftingWidget->IsPanelOpen())
 	{
 		CloseCrafting();
+		return;
+	}
+	if (SocialWidget && SocialWidget->IsPanelOpen())
+	{
+		CloseSocial();
 		return;
 	}
 	OpenSettings();
@@ -665,6 +676,10 @@ void ALFPlayerController::ToggleInventory()
 	{
 		CloseCrafting();
 	}
+	if (SocialWidget && SocialWidget->IsPanelOpen())
+	{
+		CloseSocial();
+	}
 	OpenInventory();
 }
 
@@ -747,6 +762,10 @@ void ALFPlayerController::ToggleMap()
 	if (CraftingWidget && CraftingWidget->IsPanelOpen())
 	{
 		CloseCrafting();
+	}
+	if (SocialWidget && SocialWidget->IsPanelOpen())
+	{
+		CloseSocial();
 	}
 	OpenMap();
 }
@@ -831,6 +850,10 @@ void ALFPlayerController::ToggleCrafting()
 	{
 		CloseMap();
 	}
+	if (SocialWidget && SocialWidget->IsPanelOpen())
+	{
+		CloseSocial();
+	}
 	OpenCrafting();
 }
 
@@ -880,4 +903,91 @@ void ALFPlayerController::CloseCrafting()
 bool ALFPlayerController::IsCraftingPanelOpen() const
 {
 	return CraftingWidget && CraftingWidget->IsPanelOpen();
+}
+
+void ALFPlayerController::ToggleSocial()
+{
+	if (!IsLocalController())
+	{
+		return;
+	}
+
+	if (SocialWidget && SocialWidget->IsPanelOpen())
+	{
+		CloseSocial();
+		return;
+	}
+	if (ChatWidget && ChatWidget->IsChatOpen())
+	{
+		CloseChat();
+	}
+	if (TradeWidget && TradeWidget->IsPanelOpen())
+	{
+		CloseTrade();
+	}
+	if (SettingsWidget && SettingsWidget->IsPanelOpen())
+	{
+		CloseSettings();
+	}
+	if (InventoryWidget && InventoryWidget->IsPanelOpen())
+	{
+		CloseInventory();
+	}
+	if (MapWidget && MapWidget->IsPanelOpen())
+	{
+		CloseMap();
+	}
+	if (CraftingWidget && CraftingWidget->IsPanelOpen())
+	{
+		CloseCrafting();
+	}
+	OpenSocial();
+}
+
+void ALFPlayerController::OpenSocial()
+{
+	if (!IsLocalController())
+	{
+		return;
+	}
+
+	if (!SocialWidget)
+	{
+		SocialWidget = CreateWidget<ULFSocialWidget>(this, ULFSocialWidget::StaticClass());
+		if (SocialWidget)
+		{
+			SocialWidget->AddToViewport(21);
+		}
+	}
+	if (!SocialWidget)
+	{
+		return;
+	}
+
+	SocialWidget->SetPanelOpen(true);
+	bShowMouseCursor = true;
+
+	FInputModeGameAndUI Mode;
+	Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+	Mode.SetHideCursorDuringCapture(false);
+	Mode.SetWidgetToFocus(SocialWidget->TakeWidget());
+	SetInputMode(Mode);
+}
+
+void ALFPlayerController::CloseSocial()
+{
+	if (SocialWidget)
+	{
+		SocialWidget->SetPanelOpen(false);
+	}
+	if (IsLocalController())
+	{
+		bShowMouseCursor = false;
+		SetInputMode(FInputModeGameOnly());
+	}
+}
+
+bool ALFPlayerController::IsSocialPanelOpen() const
+{
+	return SocialWidget && SocialWidget->IsPanelOpen();
 }

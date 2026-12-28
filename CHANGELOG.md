@@ -347,3 +347,14 @@ akama_world_smoke.mjs 17/17.
 ## 2026-12-28 - harvest RPC probe aims from the eyes (T-054, KI-027 family)
 - ArmRpcProbe/KeepProbeAimed aimed from the pawn feet while the trace starts at the eye point (pawn + 64 cm BaseEyeHeight), so the ray could pass above the node at 170 cm and log ServerInteract resolved none. Both aim sites now use GetActorEyesViewPoint location.
 - Evidence: two-client harness with the fix all 20 gates PASS (authority 9/9, replication 117/117, harvest/trade/chat/sprint probes PASS); first run showed one first-shot miss then a hit on shot 2; a separate trade-cancel probe ordering flake failed once and passed on rerun. Audit: Documentation/AUDITS/2026-12-28-ki027-harvest-aim.md.
+
+## 2026-12-28 - social / players panel (O) (T-055)
+- New all-C++ UMG `ULFSocialWidget`: lists every player controller in the world from the replicated
+  player list - display name, level and distance from the local pawn (the local player is marked
+  "you"; total count shown). Opened/closed with O or Escape; it closes the other panels and the other
+  panels close it. Reader only - no server query. Friends/parties/guilds are still not implemented.
+- Probe: simulated O key tap through `APlayerController::InputKey -> BindKey(EKeys::O) -> ToggleSocial`,
+  checked on the next input tick. New harness gate "Social panel open/close".
+- Verified: 2-client harness 100 s -> 21/21 gates PASS
+  (`Documentation/AUDITS/2026-12-28-social-panel-2client.md`), authority checks 9 passed / 0 failed.
+- Not asserted: the rendered roster text, or any friend/party/guild behaviour (none exists yet).

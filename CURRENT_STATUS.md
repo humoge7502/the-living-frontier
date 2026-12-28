@@ -323,3 +323,11 @@ Supersedes the snapshots above.
   now 9 passed / 0 failed; all 20 harness gates PASS.
   Evidence: `Documentation/AUDITS/2026-12-28-health-regen.md`.
 - Not asserted: that no health is restored before the 8 s delay, or the client HUD value.
+## 2026-12-28 - social / players panel (T-055)
+
+- `ULFSocialWidget` (all-C++ UMG, key O): lists connected players from the replicated player list
+  with name, level and distance (local player marked "you"). Friends/parties/guilds remain unimplemented.
+- Harness baseline is now 21/21 gates (2 clients, 100 s): the 20 above plus "Social panel open/close"
+  via a simulated O key through InputKey -> BindKey. Evidence:
+  `Documentation/AUDITS/2026-12-28-social-panel-2client.md`.
+- Not asserted: the rendered roster text or screenshots.
