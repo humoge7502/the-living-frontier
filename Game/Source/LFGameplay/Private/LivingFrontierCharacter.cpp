@@ -1108,6 +1108,24 @@ void ALivingFrontierCharacter::Tick(float DeltaSeconds)
 		}
 	}
 
+	// Out-of-combat health regeneration: after 8 seconds without damage, recover 4 health/s.
+	// Server-authoritative; stops at the level-scaled maximum and never revives a dead pawn.
+	TimeSinceDamage += DeltaSeconds;
+	if (Health > 0 && Health < GetMaxHealth() && TimeSinceDamage >= HealthRegenDelaySeconds)
+	{
+		HealthRegenAccumulator += HealthRegenPerSecond * DeltaSeconds;
+		const int32 Whole = FMath::FloorToInt(HealthRegenAccumulator);
+		if (Whole > 0)
+		{
+			HealthRegenAccumulator -= static_cast<float>(Whole);
+			Health = FMath::Min(GetMaxHealth(), Health + Whole);
+		}
+	}
+	else if (TimeSinceDamage < HealthRegenDelaySeconds)
+	{
+		HealthRegenAccumulator = 0.f;
+	}
+
 	OutOfWorldCheckAccumulator += DeltaSeconds;
 	if (OutOfWorldCheckAccumulator < OutOfWorldCheckInterval)
 	{
@@ -1183,6 +1201,7 @@ float ALivingFrontierCharacter::TakeDamage(float DamageAmount, FDamageEvent cons
 
 	const int32 Applied = FMath::Max(1, FMath::RoundToInt(DamageAmount));
 	Health = FMath::Max(0, Health - Applied);
+	TimeSinceDamage = 0.f;
 
 	UE_LOG(LogLFGameplay, Log, TEXT("LF %s took %d damage from %s (health %d)"),
 		*GetName(), Applied, DamageCauser ? *DamageCauser->GetName() : TEXT("unknown"), Health);

@@ -161,6 +161,9 @@ private:
 	 */
 	void RunAuthoritySelfCheck();
 
+	/** Server-only. Deferred check 10: out-of-combat health regeneration after damage. */
+	void CheckHealthRegenResult();
+
 	/**
 	 * Server-only. Exercises the survey loop through the shipped TryScanTarget -> Discover path,
 	 * so the evidence is of the production code rather than a test-only shortcut. Proves an
@@ -416,6 +419,9 @@ private:
 	int32 TradeCheckPolls = 0;
 	/** ArmTradeSelfCheck retries while a newly joined character's first save is still pending. */
 	int32 TradeArmRetries = 0;
+	/** Check 10 (deferred): health when the regeneration check was scheduled. */
+	int32 HealthRegenBaselineHealth = 0;
+	TWeakObjectPtr<class ALivingFrontierCharacter> HealthRegenPawn;
 	/** Trade wire probe state (server + client-side fire bookkeeping). */
 	TWeakObjectPtr<class ULFPersistenceComponent> TradeWireClientComponent;
 	int32 TradeWireProbePolls = 0;
@@ -443,4 +449,5 @@ private:
 	FTimerHandle TradeCheckTimer;
 	FTimerHandle ChatCheckTimer;
 	FTimerHandle SprintCheckTimer;
+	FTimerHandle HealthRegenTimer;
 };

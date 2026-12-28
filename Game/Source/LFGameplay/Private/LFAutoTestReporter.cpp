@@ -861,9 +861,53 @@ void ALFAutoTestReporter::RunAuthoritySelfCheck()
 		}
 	}
 
+	// Check 10 (deferred): damage the pawn now, verify out-of-combat regeneration later.
+	if (Pawn->GetHealth() > 0)
+	{
+		Pawn->TakeDamage(20.f, FDamageEvent(), nullptr, Pawn);
+		HealthRegenBaselineHealth = Pawn->GetHealth();
+		HealthRegenPawn = Pawn;
+		GetWorldTimerManager().SetTimer(HealthRegenTimer, this, &ALFAutoTestReporter::CheckHealthRegenResult, 14.f, false);
+	}
+
 	UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: authority self-check complete - %d passed, %d failed."), AuthorityChecksPassed, AuthorityChecksFailed);
 }
 
+void ALFAutoTestReporter::CheckHealthRegenResult()
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	ALivingFrontierCharacter* Pawn = HealthRegenPawn.Get();
+	bool bPassed = false;
+	FString Detail;
+	if (Pawn)
+	{
+		const int32 HealthNow = Pawn->GetHealth();
+		bPassed = HealthNow > HealthRegenBaselineHealth && HealthNow <= Pawn->GetMaxHealth();
+		Detail = FString::Printf(TEXT("health %d -> %d (max %d)"), HealthRegenBaselineHealth, HealthNow, Pawn->GetMaxHealth());
+	}
+	else
+	{
+		Detail = TEXT("probe pawn disappeared");
+	}
+
+	if (bPassed)
+	{
+		++AuthorityChecksPassed;
+		UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: authority check 10 pass - out-of-combat health regen: %s."), *Detail);
+	}
+	else
+	{
+		++AuthorityChecksFailed;
+		UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: AUTHORITY CHECK 10 FAILED - out-of-combat health regen: %s."), *Detail);
+	}
+
+	// Re-print the summary: the harness reads the highest "complete" count from the server log.
+	UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: authority self-check complete - %d passed, %d failed."), AuthorityChecksPassed, AuthorityChecksFailed);
+}
 void ALFAutoTestReporter::RunDiscoverySelfCheck()
 {
 	if (!HasAuthority())

@@ -403,6 +403,12 @@ private:
 	UPROPERTY(Replicated)
 	float Stamina = 100.f;
 
+	/** Server-only: seconds since this pawn last took damage; gates out-of-combat regen. */
+	float TimeSinceDamage = 0.f;
+
+	/** Server-only: fractional health accumulated toward the next whole regeneration point. */
+	float HealthRegenAccumulator = 0.f;
+
 	/**
 	 * Discovery journal, server-owned. FString rather than FName because this is the exact wire
 	 * shape the backend stores and validates; converting on every save would be wasted work.
@@ -423,6 +429,9 @@ private:
 	/** Reserve spent per second of actual sprinting, and regained per second when not sprinting. */
 	static constexpr float StaminaDrainPerSecond = 15.f;
 	static constexpr float StaminaRegenPerSecond = 10.f;
+	/** Out-of-combat health regeneration: starts after this delay and heals this much per second. */
+	static constexpr float HealthRegenDelaySeconds = 8.f;
+	static constexpr float HealthRegenPerSecond = 4.f;
 
 	/** True while the sprint speed is applied (server-side state; not replicated). */
 	bool bSprinting = false;

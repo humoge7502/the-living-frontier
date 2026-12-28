@@ -332,3 +332,14 @@ akama_world_smoke.mjs 17/17.
 - Server: ServerProvideAccountSession hands the in-memory session token + selected character to the game server; persistence joins it (AuthenticateWithSession) and loads/saves the account character; sign-out reverts to guest; socket switch deferred a tick (no WebSockets-manager ensure).
 - Wildlife ignores players while the main menu is open (previously a predator wounded an idle player reading the menu).
 - Evidence: headless -lfaccounttest fresh login -> create -> load seq 1 -> save seq 2, same-account second process load seq 2 -> save seq 3, 0 ensures; 2-client harness all 21 gates PASS; 35 s menu-open smoke 0 damage. Audit: Documentation/AUDITS/2026-12-28-account-backend-identity.md.
+
+## 2026-12-28 - out-of-combat health regeneration (T-053)
+- New server-only survival rule: `TakeDamage` resets `TimeSinceDamage`; after 8 s without damage
+  the pawn recovers 4 health/s (fractional accumulator -> whole health points), up to the
+  level-scaled `GetMaxHealth()` and never while dead.
+- Deferred harness authority check 10 damages the pawn by 20 and re-reads it 14 s later:
+  `authority check 10 pass - out-of-combat health regen: health 290 -> 314 (max 320)`; the
+  server re-prints the self-check summary -> authority checks 9 passed, 0 failed.
+- Verified: 2-client harness 100 s -> all 20 gates PASS (`Documentation/AUDITS/2026-12-28-health-regen.md`).
+- Not asserted: the "no regeneration before the 8 s delay" half of the rule, or the client HUD
+  showing the regenerated value.

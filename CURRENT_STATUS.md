@@ -315,3 +315,11 @@ Supersedes the snapshots above.
   300 -> 310` (8 passed, 0 failed). All 20 gates PASS.
   Evidence: `Documentation/AUDITS/2026-12-28-level-health-reward.md`.
 - Not asserted: healing on level-up, or a screenshot of the HUD health line.
+## 2026-12-28 - out-of-combat health regeneration (T-053)
+
+- `TakeDamage` resets `TimeSinceDamage`; the server Tick regenerates 4 health/s after 8 s without
+  damage, capped at the level-scaled `GetMaxHealth()` and only while alive (server-authoritative).
+- Deferred authority check 10 passes: `health 290 -> 314 (max 320)` after 14 s; authority checks
+  now 9 passed / 0 failed; all 20 harness gates PASS.
+  Evidence: `Documentation/AUDITS/2026-12-28-health-regen.md`.
+- Not asserted: that no health is restored before the 8 s delay, or the client HUD value.
