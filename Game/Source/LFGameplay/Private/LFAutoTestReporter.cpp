@@ -1289,6 +1289,53 @@ void ALFAutoTestReporter::RunAuthoritySelfCheck()
 		}
 	}
 
+	// Check 15: persisted type inference - a structure restored from a saved id comes back as the
+	// right type. Two throwaway actors are spawned far above the basin and passed through the
+	// production RestoreOwnership path with the ids the world document stores (a beacon id carries
+	// the structb_ prefix, a habitat id struct_). Nothing is registered with the settlement
+	// registry and both actors are destroyed in the same frame, so no world state is left behind.
+	{
+		FActorSpawnParameters RestoreParams;
+		RestoreParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		const FVector RestoreSite = Pawn->GetActorLocation() + FVector(0.f, 0.f, 5000.f);
+		ALFStructure* RestoredBeacon = GetWorld()->SpawnActor<ALFStructure>(
+			ALFStructure::StaticClass(), RestoreSite, FRotator::ZeroRotator, RestoreParams);
+		ALFStructure* RestoredHabitat = GetWorld()->SpawnActor<ALFStructure>(
+			ALFStructure::StaticClass(), RestoreSite + FVector(300.f, 0.f, 0.f), FRotator::ZeroRotator, RestoreParams);
+		bool bRestoreTyped = false;
+		if (RestoredBeacon && RestoredHabitat)
+		{
+			RestoredBeacon->RestoreOwnership(TEXT("char_restore_probe"), TEXT("Restore Probe"), TEXT("structb_123_456_789"));
+			RestoredHabitat->RestoreOwnership(TEXT("char_restore_probe"), TEXT("Restore Probe"), TEXT("struct_123_456_789"));
+			bRestoreTyped = RestoredBeacon->IsConstructionComplete()
+				&& RestoredBeacon->GetStructureType() == ELFStructureType::Beacon
+				&& RestoredBeacon->CostAmount == ALFStructure::GetCostForType(ELFStructureType::Beacon)
+				&& RestoredBeacon->GetOwnerCharacterName() == TEXT("Restore Probe")
+				&& RestoredHabitat->IsConstructionComplete()
+				&& RestoredHabitat->GetStructureType() == ELFStructureType::Habitat
+				&& RestoredHabitat->CostAmount == ALFStructure::GetCostForType(ELFStructureType::Habitat);
+		}
+		if (RestoredBeacon)
+		{
+			RestoredBeacon->Destroy();
+		}
+		if (RestoredHabitat)
+		{
+			RestoredHabitat->Destroy();
+		}
+		if (bRestoreTyped)
+		{
+			++AuthorityChecksPassed;
+			UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: authority check 15 pass - restored ids infer the right structure type (structb_ -> Beacon, cost %d; struct_ -> Habitat, cost %d)."),
+				ALFStructure::GetCostForType(ELFStructureType::Beacon), ALFStructure::GetCostForType(ELFStructureType::Habitat));
+		}
+		else
+		{
+			++AuthorityChecksFailed;
+			UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: AUTHORITY CHECK 15 FAILED - restored structure type inference is wrong."));
+		}
+	}
+
 	// Check 10 (deferred): damage the pawn now, verify out-of-combat regeneration later.
 	if (Pawn->GetHealth() > 0)
 	{
