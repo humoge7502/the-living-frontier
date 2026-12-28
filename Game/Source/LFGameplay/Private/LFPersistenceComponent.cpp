@@ -332,6 +332,7 @@ void ULFPersistenceComponent::ApplyAccountSessionChange()
 	AccountCharacterName.Reset();
 	Sequence = 1;
 	LastStoredSequence = 0;
+	EconomyRevision = 0;
 	bDirty = false;
 	bSaveInFlight = false;
 	SaveRetriesLeft = 1;
@@ -367,6 +368,7 @@ void ULFPersistenceComponent::OnAccountSessionCleared()
 	AccountCharacterName.Reset();
 	Sequence = 1;
 	LastStoredSequence = 0;
+	EconomyRevision = 0;
 	bDirty = false;
 	bSaveInFlight = false;
 	SaveRetriesLeft = 1;
@@ -419,11 +421,13 @@ void ULFPersistenceComponent::HandleLoadedDocument(bool bTransportOk, const FStr
 	{
 		ApplyDocumentToOwner(Doc);
 		LastStoredSequence = Doc.Seq;
+		EconomyRevision = Doc.EconomyRevision;
 		StatusText = FString::Printf(TEXT("loaded seq %d"), Doc.Seq);
 	}
 	else
 	{
 		LastStoredSequence = 0;
+		EconomyRevision = 0;
 		StatusText = TEXT("new character");
 	}
 
@@ -497,6 +501,7 @@ void ULFPersistenceComponent::BuildDocument(FLFNakamaCharacterDoc& OutDoc) const
 	OutDoc.CharacterId = CharacterId;
 	OutDoc.IdempotencyKey = IdempotencyKey;
 	OutDoc.Seq = Sequence;
+	OutDoc.EconomyRevision = EconomyRevision;
 	// Backend MAX_NAME is 32; CharacterId can be "char_" + 32 = 37, so truncate to the contract.
 	// An account character saves under the display name chosen at creation, not its id.
 	const FString ChosenName = bUsingAccountSession && !AccountCharacterName.IsEmpty()
@@ -626,6 +631,19 @@ void ULFPersistenceComponent::OnSaveResult(const FLFNakamaRpcResult& Result)
 	// a fresh sequence so a genuine race (someone else wrote first) can still converge.
 	StatusText = FString::Printf(TEXT("save rejected: %s"), *Result.Error);
 	UE_LOG(LogLFGameplay, Warning, TEXT("Save rejected for %s: %s %s"), *CharacterId, *Result.Error, *Result.Message);
+
+	if (Result.Error == TEXT("economy_conflict"))
+	{
+		// A trade or transfer changed the stored credits/inventory while this save was being
+		// built. Retrying the same snapshot would overwrite the escrow/payout (the KI-034
+		// cause), so re-read the stored document first and let the debounced save follow with
+		// the backend's values and its new economy revision.
+		UE_LOG(LogLFGameplay, Warning, TEXT("Save for %s refused (economy_conflict) - reloading the stored character before saving again."), *CharacterId);
+		ReloadAfterTrade();
+		bDirty = true;
+		SecondsSinceDirty = 0.f;
+		return;
+	}
 
 	// Only transient races are worth a retry: a conflict or a stale sequence means someone else
 	// wrote first and a fresh sequence can converge. Validation rejections are real defects and
@@ -783,6 +801,7 @@ void ULFPersistenceComponent::ReloadAfterTrade()
 
 			Self->LastStoredSequence = FMath::Max(Self->LastStoredSequence, Doc.Seq);
 			Self->Sequence = FMath::Max(Self->Sequence, Self->LastStoredSequence + 1);
+			Self->EconomyRevision = Doc.EconomyRevision;
 			UE_LOG(LogLFGameplay, Log, TEXT("Reloaded %s after trade: credits=%d, seq %d"),
 				*Self->CharacterId, Doc.Credits, Doc.Seq);
 		});

@@ -133,6 +133,13 @@ function validatePayload(raw) {
     if (!isIntegerInRange(raw.seq, 1, 2147483647)) {
         return fail('invalid_seq', 'seq must be a positive integer');
     }
+    // Revision of the economy-owned fields (credits, inventory). Trade and transfer RPCs bump
+    // it server-side; a save built from an older balance is refused instead of overwriting the
+    // escrow (see saveCharacter's economy_conflict guard). Optional for older clients -> 0.
+    var economyRevision = raw.economyRevision === undefined ? 0 : raw.economyRevision;
+    if (!isIntegerInRange(economyRevision, 0, 2147483647)) {
+        return fail('invalid_economy_revision', 'economyRevision must be a non-negative integer');
+    }
     if (typeof raw.name !== 'string' || raw.name.length < MIN_NAME || raw.name.length > MAX_NAME) {
         return fail('invalid_name', 'name must be 1-32 characters');
     }
@@ -247,6 +254,7 @@ function validatePayload(raw) {
             characterId: raw.characterId,
             idempotencyKey: raw.idempotencyKey,
             seq: raw.seq,
+            economyRevision: economyRevision,
             name: raw.name,
             level: raw.level,
             xp: raw.xp,
@@ -559,12 +567,28 @@ var saveCharacter = function (ctx, logger, nk, payload) {
             logger.warn('lf_save_character stale seq for %s: got %d, stored %d', doc.characterId, doc.seq, prev.seq);
             return JSON.stringify(fail('stale_sequence', 'seq must increase (' + prev.seq + ' stored, ' + doc.seq + ' sent)'));
         }
+        // Economy guard: lf_trade_offer/accept/cancel and lf_transfer_credits mutate credits and
+        // inventory server-side WITHOUT advancing seq (they are not saves). A save built from
+        // the pre-trade balance would otherwise pass the seq check and silently write the
+        // escrowed credits back (observed 2026-12-28: an offer of 1 escrowed, the next autosave
+        // restored the pre-offer balance, and accept then credited the partner +1 -> a credit
+        // created from nothing). Saves must carry the economyRevision they were built from; a
+        // mismatch means the caller reloads and retries from the stored values.
+        var prevEconomyRevision = isIntegerInRange(prev.economyRevision, 0, 2147483647) ? prev.economyRevision : 0;
+        if (doc.economyRevision !== prevEconomyRevision) {
+            logger.warn('lf_save_character economy_conflict for %s: doc rev %d, stored rev %d',
+                doc.characterId, doc.economyRevision, prevEconomyRevision);
+            return JSON.stringify(fail('economy_conflict',
+                'balance or inventory changed since this save was built (stored revision ' + prevEconomyRevision +
+                ', save had ' + doc.economyRevision + '); reload and retry'));
+        }
     }
 
     var record = {
         characterId: doc.characterId,
         idempotencyKey: doc.idempotencyKey,
         seq: doc.seq,
+        economyRevision: doc.economyRevision,
         name: doc.name,
         level: doc.level,
         xp: doc.xp,
@@ -832,6 +856,8 @@ var transferCredits = function (ctx, logger, nk, payload) {
 
     fromValue.credits = fromBalance - parsed.amount;
     toValue.credits = toBalance + parsed.amount;
+    fromValue.economyRevision = nextEconomyRevision(fromValue);
+    toValue.economyRevision = nextEconomyRevision(toValue);
     fromValue.updatedAt = Math.floor(Date.now() / 1000);
     toValue.updatedAt = fromValue.updatedAt;
 
@@ -896,6 +922,15 @@ function readTrade(nk, ownerUserId, tradeId) {
         userId: ownerUserId
     }]);
     return records.length > 0 ? records[0] : null;
+}
+
+/**
+ * The economy fields (credits, inventory) are also changed by trade and transfer RPCs.
+ * Bumping this revision on every such change makes any save built from the old balance fail
+ * with economy_conflict (see saveCharacter) instead of overwriting the change.
+ */
+function nextEconomyRevision(value) {
+    return (isIntegerInRange(value.economyRevision, 0, 2147483646) ? value.economyRevision : 0) + 1;
 }
 
 function isValidUserId(value) {
@@ -1068,6 +1103,7 @@ var tradeOffer = function (ctx, logger, nk, payload) {
 
     var now = Math.floor(Date.now() / 1000);
     fromValue.credits = available - parsed.giveCredits;
+    fromValue.economyRevision = nextEconomyRevision(fromValue);
     fromValue.updatedAt = now;
 
     var trade = {
@@ -1174,6 +1210,8 @@ var tradeAccept = function (ctx, logger, nk, payload) {
 
     fromValue.credits = (typeof fromValue.credits === 'number' ? fromValue.credits : 0) + trade.requestCredits;
     toValue.credits = toAvailable - trade.requestCredits + trade.giveCredits;
+    fromValue.economyRevision = nextEconomyRevision(fromValue);
+    toValue.economyRevision = nextEconomyRevision(toValue);
     if (requestItems.length > 0) removeStacks(toValue.inventory, requestItems);
     if (giveItems.length > 0) addStacks(toValue.inventory, giveItems);
     if (requestItems.length > 0) addStacks(fromValue.inventory, requestItems);
@@ -1254,6 +1292,7 @@ var tradeCancel = function (ctx, logger, nk, payload) {
         return JSON.stringify(fail('inventory_full', 'the offerer cannot hold the refunded items'));
     }
     fromValue.credits = (typeof fromValue.credits === 'number' ? fromValue.credits : 0) + trade.giveCredits;
+    fromValue.economyRevision = nextEconomyRevision(fromValue);
     fromValue.updatedAt = now;
     trade.status = now > trade.expiresAt ? 'expired' : 'cancelled';
     trade.closedAt = now;

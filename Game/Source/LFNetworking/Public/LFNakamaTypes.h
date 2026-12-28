@@ -48,6 +48,15 @@ struct LFNETWORKING_API FLFNakamaCharacterDoc
 	UPROPERTY()
 	int32 Seq = 0;
 
+	/**
+	 * Revision of the economy-owned fields (credits, inventory) as stored on the backend.
+	 * Trade and transfer RPCs bump it server-side without advancing Seq; a save that carries an
+	 * older revision is refused with economy_conflict so it cannot overwrite an escrow or a
+	 * payout. Absent on old documents -> 0.
+	 */
+	UPROPERTY()
+	int32 EconomyRevision = 0;
+
 	UPROPERTY()
 	FString CharacterName;
 

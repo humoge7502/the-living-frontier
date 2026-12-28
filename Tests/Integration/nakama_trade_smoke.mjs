@@ -14,6 +14,8 @@
 //   9. the counterparty accepting with the wrong character is refused
 //  10. a counterparty that cannot pay the requested amount is refused and the escrow stays held
 //  11. the trade record and the balances survive a Nakama restart (checked by the caller)
+//  12. a save built before an offer/accept/cancel is refused with economy_conflict and cannot
+//      overwrite the escrow, payout or refund with the stale balance (money-creation guard)
 //
 // Usage: node Tests/Integration/nakama_trade_smoke.mjs [base_url] [server_key]
 // Exit 0 = all checks passed.
@@ -117,8 +119,8 @@ class RpcClient {
   }
 }
 
-function doc(characterId, seq, credits) {
-  return {
+function doc(characterId, seq, credits, economyRevision) {
+  const d = {
     characterId,
     idempotencyKey: 'key-' + hex(12),
     seq,
@@ -130,6 +132,8 @@ function doc(characterId, seq, credits) {
     position: { x: 0, y: 0, z: 100 },
     inventory: [{ id: 'FerriteShard', count: 1 }],
   };
+  if (economyRevision !== undefined) d.economyRevision = economyRevision;
+  return d;
 }
 
 async function balance(client, id) {
@@ -177,6 +181,24 @@ async function main() {
   check('offer applies and escrows', offer?.ok === true && offer?.applied === true, JSON.stringify(offer));
   check('offerer balance drops by the escrow', (await balance(ac, aId)) === 300);
 
+  // --- 1b. a stale save cannot undo the escrow (KI-034 money-creation regression) ----
+  // An autosave built before the offer still carries the pre-offer balance and revision 0.
+  // Without the guard it passed the seq check and wrote 500 back, so the accept below paid
+  // bob 200 out of an escrow that had already been refunded into alice's balance.
+  const staleAfterOffer = await ac.call('lf_save_character', doc(aId, 2, 500));
+  check('stale save after offer is refused',
+    staleAfterOffer?.ok === false && staleAfterOffer?.error === 'economy_conflict', JSON.stringify(staleAfterOffer));
+  check('escrow survives the refused stale save', (await balance(ac, aId)) === 300);
+  const storedA = (await ac.call('lf_load_character', { characterId: aId }))?.character;
+  check('stored economy revision was bumped by the offer', storedA?.economyRevision === 1,
+    'rev=' + storedA?.economyRevision);
+  const freshSave = await ac.call('lf_save_character', doc(aId, 2, 300, 1));
+  check('save carrying the current revision is accepted', freshSave?.ok === true, JSON.stringify(freshSave));
+  check('balance still 300 after the current-revision save', (await balance(ac, aId)) === 300);
+  const staleSeqSave = await ac.call('lf_save_character', doc(aId, 2, 300, 1));
+  check('reused sequence is still refused', staleSeqSave?.ok === false && staleSeqSave?.error === 'stale_sequence',
+    JSON.stringify(staleSeqSave));
+
   // --- 2. replaying the same offer does not escrow twice ------------------------------
   const replay = await ac.call('lf_trade_offer', {
     tradeId,
@@ -207,6 +229,16 @@ async function main() {
   check('alice balance after accept', (await balance(ac, aId)) === 350);
   check('bob balance after accept', (await balance(bc, bId)) === 250);
 
+  // --- 3b. a save built before the accept cannot undo the settled trade -----------------
+  const staleAfterAccept = await ac.call('lf_save_character', doc(aId, 3, 300, 1));
+  check('offerer stale save after accept refused',
+    staleAfterAccept?.ok === false && staleAfterAccept?.error === 'economy_conflict', JSON.stringify(staleAfterAccept));
+  check('offerer balance stays 350 after refused stale save', (await balance(ac, aId)) === 350);
+  const bobStaleAfterAccept = await bc.call('lf_save_character', doc(bId, 2, 100, 0));
+  check('counterparty stale save after accept refused',
+    bobStaleAfterAccept?.ok === false && bobStaleAfterAccept?.error === 'economy_conflict', JSON.stringify(bobStaleAfterAccept));
+  check('counterparty balance stays 250 after refused stale save', (await balance(bc, bId)) === 250);
+
   // --- 4. an accepted trade cannot be accepted or cancelled again ----------------------
   const acceptAgain = await bc.call('lf_trade_accept', { tradeId, ownerUserId: alice.userId, toCharacterId: bId });
   check('accepted trade cannot be accepted again', acceptAgain?.ok === false && acceptAgain?.error === 'trade_not_pending', JSON.stringify(acceptAgain));
@@ -228,6 +260,13 @@ async function main() {
   const cancel = await ac.call('lf_trade_cancel', { tradeId: trade2, ownerUserId: alice.userId });
   check('cancel refunds the escrow', cancel?.ok === true && cancel?.status === 'cancelled' && cancel?.refunded === 100, JSON.stringify(cancel));
   check('alice balance restored after cancel', (await balance(ac, aId)) === 350);
+  const staleAfterCancel = await ac.call('lf_save_character', doc(aId, 3, 250, 2));
+  check('stale save after cancel refused',
+    staleAfterCancel?.ok === false && staleAfterCancel?.error === 'economy_conflict', JSON.stringify(staleAfterCancel));
+  check('balance stays 350 after refused stale save post-cancel', (await balance(ac, aId)) === 350);
+  const badRev = await ac.call('lf_save_character', { ...doc(aId, 3, 350, 4), economyRevision: -1 });
+  check('negative economy revision rejected',
+    badRev?.ok === false && badRev?.error === 'invalid_economy_revision', JSON.stringify(badRev));
 
   // --- 6. an offer the offerer cannot cover is refused --------------------------------
   const broke = await ac.call('lf_trade_offer', {

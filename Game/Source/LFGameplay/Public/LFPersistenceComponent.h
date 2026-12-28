@@ -139,6 +139,8 @@ private:
 	FString IdempotencyKey;
 	int32 Sequence = 1;
 	int32 LastStoredSequence = 0;
+	/** Revision of the stored economy fields (credits/inventory) this local copy was built from. */
+	int32 EconomyRevision = 0;
 
 	bool bDirty = false;
 	float SecondsSinceDirty = 0.f;

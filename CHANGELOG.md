@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## 2026-12-28 - economy revision guard: stale saves after trade/transfer refused (T-074, fixes KI-034)
+- Root cause of KI-034: `lf_trade_offer`/`accept`/`cancel` and `lf_transfer_credits` changed stored
+  credits/inventory without advancing `seq`, so a debounced autosave carrying the pre-trade balance
+  was accepted and overwrote the escrow; a later accept then paid the partner out of restored
+  credits (observed 1125 -> 1125 / 5 -> 6: one credit created). Character documents now carry
+  `economyRevision`, bumped server-side by those RPCs; `lf_save_character` refuses a mismatched
+  save with `economy_conflict`. The game server sends the revision, reloads on `economy_conflict`,
+  and reloads the offerer right after a successful offer.
+- Verified: trade smoke 56/56 (13 new stale-save checks), backend suites 6/6 (136 checks), Win64
+  build, 2-client harness 25/25 gates PASS, authority 10/0. Evidence:
+  `Documentation/AUDITS/2026-12-28-trade-economy-revision-guard.md`. KI-034 moved to Resolved.
 ## Phase 0 — 2026-12-24
 - Audited dev machine + toolchain (see CURRENT_STATUS.md).
 - Initialised git repo (main) with Git LFS rules for UE/Blender binaries.

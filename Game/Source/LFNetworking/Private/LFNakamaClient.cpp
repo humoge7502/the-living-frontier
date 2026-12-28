@@ -493,6 +493,7 @@ FString ULFNakamaClient::SerializeCharacterDoc(const FLFNakamaCharacterDoc& Doc)
 	Root->SetStringField(TEXT("characterId"), Doc.CharacterId);
 	Root->SetStringField(TEXT("idempotencyKey"), Doc.IdempotencyKey);
 	Root->SetNumberField(TEXT("seq"), Doc.Seq);
+	Root->SetNumberField(TEXT("economyRevision"), Doc.EconomyRevision);
 	Root->SetStringField(TEXT("name"), Doc.CharacterName);
 	Root->SetNumberField(TEXT("level"), Doc.Level);
 	Root->SetNumberField(TEXT("xp"), Doc.Xp);
@@ -518,6 +519,8 @@ bool ULFNakamaClient::DeserializeCharacterDoc(const FString& Json, FLFNakamaChar
 	Root->TryGetStringField(TEXT("idempotencyKey"), Doc.IdempotencyKey);
 	Root->TryGetStringField(TEXT("name"), Doc.CharacterName);
 	Root->TryGetNumberField(TEXT("seq"), Doc.Seq);
+	// Old documents have no economyRevision field; a normal save means revision 0.
+	Root->TryGetNumberField(TEXT("economyRevision"), Doc.EconomyRevision);
 	Root->TryGetNumberField(TEXT("level"), Doc.Level);
 	Root->TryGetNumberField(TEXT("xp"), Doc.Xp);
 	Root->TryGetNumberField(TEXT("credits"), Doc.Credits);

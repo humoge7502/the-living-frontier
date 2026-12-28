@@ -412,3 +412,15 @@ Supersedes the snapshots above.
   10 passed / 0 failed; 25/25 harness gates PASS. A trade-check reload race seen in r1 is logged
   as KI-034 (intermittent, harness only; rerun passed). Evidence:
   `Documentation/AUDITS/2026-12-28-build-range-authority-check-r2.md`.
+## 2026-12-28 - economy revision guard (T-074, KI-034 resolved)
+- Diagnosed KI-034 as a real economic-integrity defect: trade/transfer RPCs mutated stored
+  credits/inventory without advancing `seq`, so an autosave built from the pre-trade balance could
+  overwrite the escrow (observed: offerer 1125 unchanged after paying 1, partner 5 -> 6).
+- Character documents now carry `economyRevision` (backend + `FLFNakamaCharacterDoc`). The trade
+  offer/accept/cancel RPCs and `lf_transfer_credits` bump it; `lf_save_character` refuses a save
+  whose revision differs from the stored one with `economy_conflict`. The server echoes the
+  revision in every save, reloads the stored document on `economy_conflict` before saving again,
+  and reloads the offerer immediately after a successful offer.
+- Verified: backend trade smoke 56/56 (13 new stale-save checks), full backend suite 6 suites /
+  136 checks PASS, Win64 build, 2-client 100 s harness 25/25 gates PASS, authority 10/0. Evidence:
+  `Documentation/AUDITS/2026-12-28-trade-economy-revision-guard.md`. KI-034 moved to Resolved.

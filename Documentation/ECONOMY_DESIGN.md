@@ -76,6 +76,12 @@ and `Restored ... level=2 xp=100` after a restart (`edf0e50`).
   credits, position, inventory: ≤64 entries, counts 0…1,000,000, no duplicate ids).
 - The trade helpers (`parseTradeStacks`, `hasStacks`, `canAddStacks`) enforce the same limits, so a
   trade cannot produce an inventory the next save would reject.
+- **Economy revision guard (2026-12-28, T-074):** character documents carry `economyRevision`,
+  bumped by `lf_trade_offer` / `lf_trade_accept` / `lf_trade_cancel` / `lf_transfer_credits`
+  on every stored record they change. `lf_save_character` refuses a save built from a different
+  revision with `economy_conflict`; the game server reloads and re-saves from the stored values
+  (and reloads the offerer right after a successful offer). This closes the KI-034 hole where a
+  debounced autosave carrying the pre-trade balance overwrote the escrow and created credits.
 - Every mutation writes an audit row to `lf_audit_log` (best effort; never fails a committed write).
 - Verified recovery: `docker restart livingfrontier-nakama-1` returns committed credits, XP, level,
   inventory and pending escrow unchanged.
@@ -84,7 +90,7 @@ and `Restored ... level=2 xp=100` after a restart (`edf0e50`).
 
 - No **currency sink**, vendor, market, price list or market-maker.
 - No item durability, equipment, storage containers, or item rarity/economy taxonomy.
-- No **trade UI**: the trade RPCs are backend-only; nothing in the Unreal client calls them.
+- Trade UI exists (the `Trade` input action opens the trade panel; it drives the escrow through server RPCs), but there is no trade history UI, market board or price discovery.
 - No expired-offer sweeper, no rate limit on trade RPCs, and no transaction-history UI (the audit
   table exists but is not surfaced).
 - No economy balancing data, telemetry, or analytics beyond the audit log.

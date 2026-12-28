@@ -193,6 +193,14 @@ void ALFTradeSession::HandleOfferRequest(ULFPersistenceComponent* Requester, int
 					Self->GiveCredits > 0 || Self->RequestCredits > 0
 						? *FString::Printf(TEXT(" Give %d, request %d."), Self->GiveCredits, Self->RequestCredits)
 						: TEXT("")));
+				// The backend escrowed the offered credits/items immediately. Re-read the
+				// offerer's stored document now so the local balance and inventory (and the
+				// economy revision) match the escrow; otherwise a debounced autosave from the
+				// pre-offer snapshot would be stale (it is now refused as economy_conflict).
+				if (ULFPersistenceComponent* OffererPersistence = Self->OffererComponent.Get())
+				{
+					OffererPersistence->ReloadAfterTrade();
+				}
 			}
 			else
 			{
