@@ -408,11 +408,15 @@ void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 		FString EventLine;
 		if (Director && Director->IsBloomActive())
 		{
-			EventLine = TEXT("WORLD EVENT: Aether Bloom - Ferrite yield x2");
+			EventLine = FString::Printf(TEXT("WORLD EVENT: Aether Bloom - Ferrite yield x2  (%.0f s left)"), Director->GetBloomRemaining());
 		}
 		else if (Director && Director->IsSalvageRushActive())
 		{
-			EventLine = TEXT("WORLD EVENT: Salvage Rush - Harvest credits x2");
+			EventLine = FString::Printf(TEXT("WORLD EVENT: Salvage Rush - Harvest credits x2  (%.0f s left)"), Director->GetSalvageRemaining());
+		}
+		else if (Director && Director->GetNextEventIn() > 0.f)
+		{
+			EventLine = FString::Printf(TEXT("NEXT WORLD EVENT in %.0f s"), Director->GetNextEventIn());
 		}
 		WorldEventText->SetText(FText::FromString(EventLine));
 	}

@@ -481,3 +481,8 @@ Supersedes the snapshots above.
   16-25 tick 0. All server-side checks passed (authority 11/0, wire probes, panels, event chat).
   Likely the 24 GB machine's memory limit (KI-004). 25-client scale NOT claimed. Evidence:
   `Documentation/AUDITS/2026-12-28-twentyfive-client-scaling.md`.
+## 2026-12-28 - HUD world-event countdown (T-092)
+- The world-event director now replicates its remaining-time clocks; the HUD event line shows
+  `(N s left)` while Aether Bloom / Salvage Rush runs and `NEXT WORLD EVENT in N s` between events.
+  Verified: Win64 build; 2-client 100 s harness 26/26 gates PASS, authority 11/0. Not asserted:
+  rendered HUD pixels. Evidence: `Documentation/AUDITS/2026-12-28-world-event-countdown-hud.md`.

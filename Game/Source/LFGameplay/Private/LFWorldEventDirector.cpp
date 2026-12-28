@@ -24,6 +24,11 @@ void ALFWorldEventDirector::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>
 
 	DOREPLIFETIME(ALFWorldEventDirector, bBloomActive);
 	DOREPLIFETIME(ALFWorldEventDirector, bSalvageRushActive);
+	// Remaining-time clocks so clients can show a countdown (HUD). They are small floats that
+	// change once per tick on the server and replicate as ordinary replicated properties.
+	DOREPLIFETIME(ALFWorldEventDirector, BloomRemaining);
+	DOREPLIFETIME(ALFWorldEventDirector, SalvageRemaining);
+	DOREPLIFETIME(ALFWorldEventDirector, NextBloomInSeconds);
 }
 
 ALFWorldEventDirector* ALFWorldEventDirector::Find(const UObject* WorldContextObject)

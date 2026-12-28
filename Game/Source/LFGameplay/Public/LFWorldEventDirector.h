@@ -7,13 +7,10 @@
 /**
  * Server-authoritative dynamic world-event scheduler for the Landing Basin.
  *
- * Today there is one event: the Aether Bloom. For a fixed window, every Ferrite harvest yields
- * double. The flag is replicated so clients see the HUD line (ULFGameHUDWidget reads
- * Find(this)->IsBloomActive()); the timers live on the server only.
- *
- * A single replicated actor with one bool is deliberately small: a server-authoritative event
- * that every client can observe, without a per-frame network write (the flag only changes twice
- * per cycle).
+ * Aether Bloom doubles Ferrite yield and Salvage Rush doubles harvest credits for a fixed window;
+ * they alternate. The active flags and the remaining-time clocks are replicated so clients can
+ * show the HUD countdown (ULFGameHUDWidget reads Find(this)->...). The schedule itself is still
+ * advanced on the server only.
  */
 UCLASS()
 class LFGAMEPLAY_API ALFWorldEventDirector : public AActor
@@ -33,8 +30,14 @@ public:
 	UFUNCTION(BlueprintPure, Category = "LF|WorldEvent")
 	bool IsSalvageRushActive() const { return bSalvageRushActive; }
 
-	/** Seconds left of the running event (server clock; clients only see the flag). */
+	/** Seconds left of the running Aether Bloom (replicated clock). */
 	float GetBloomRemaining() const { return bBloomActive ? BloomRemaining : 0.f; }
+
+	/** Seconds left of the running Salvage Rush (replicated clock). */
+	float GetSalvageRemaining() const { return bSalvageRushActive ? SalvageRemaining : 0.f; }
+
+	/** Seconds until the next event while none is running (replicated clock); 0 while one runs. */
+	float GetNextEventIn() const { return (!bBloomActive && !bSalvageRushActive) ? FMath::Max(0.f, NextBloomInSeconds) : 0.f; }
 
 	/** Persisted scheduler snapshot (server only): "bloom", "salvage" or "none". */
 	FString GetPersistentKind() const;
@@ -90,9 +93,12 @@ private:
 	UPROPERTY(EditDefaultsOnly, Category = "LF|WorldEvent")
 	float NextBloomIntervalSeconds = 150.f;
 
+	UPROPERTY(Replicated)
 	float NextBloomInSeconds = 45.f;
+	UPROPERTY(Replicated)
 	float SalvageRemaining = 0.f;
 	/** The two event types alternate: Aether Bloom, then Salvage Rush, then Bloom again. */
 	bool bNextEventIsSalvage = false;
+	UPROPERTY(Replicated)
 	float BloomRemaining = 0.f;
 };

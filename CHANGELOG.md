@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 2026-12-28 - HUD world-event countdown (T-092)
+- `ALFWorldEventDirector` replicates `BloomRemaining`, `SalvageRemaining` and `NextBloomInSeconds`
+  and exposes `GetSalvageRemaining()` / `GetNextEventIn()`. The HUD event line now shows
+  `WORLD EVENT: ... (N s left)` while an event runs and `NEXT WORLD EVENT in N s` between events.
+- Verified: Win64 build; 2-client 100 s harness 26/26 gates PASS, authority 11/0. Not asserted:
+  rendered HUD pixels. Evidence: `Documentation/AUDITS/2026-12-28-world-event-countdown-hud.md`.
+
 ## 2026-12-28 - One-command build helper, build/run + contributing docs, stale known-issue fixes (T-091)
 - New `Tools/build-tools/build.ps1`, the script `multiplayer_harness.ps1` already told operators to run (it did not exist). Builds LivingFrontierEditor and/or LivingFrontier (Win64 Development) via Build.bat with -WaitMutex -NoHotReload, logs to `.git\build_<target>.log`, prints Result/time lines, exit 0 on success; refuses with exit 2 while LivingFrontier/UnrealEditor-Cmd/cl/link processes run (verified during the other agent's harness: "Build skipped: processes are running (LivingFrontier x3)"). Spaced engine path handled through a per-target .cmd shim; exit code recorded in a file because Start-Process -PassThru did not expose ExitCode under PowerShell 5.1. Verified 2026-12-28: Both targets `Result: Succeeded`, script exit 0 (Editor 1.21 s, Game 1.11 s up to date; an earlier full editor rebuild 103.28 s also succeeded); invalid -EngineDir -> clear error, exit 1; parser 0 errors.
 - New `BUILD_AND_RUN.md` (prerequisites, backend start/restart, build, harness, backend suites and the fresh-stack `--world` rule, ops report, packaging + packaged verification, CI jobs and limits, troubleshooting) and `CONTRIBUTING.md` (shared two-agent working-tree rules, server-authority/backend authorization, no secrets/spend, change workflow, testing/evidence rules, documentation map).
