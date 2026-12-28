@@ -520,3 +520,9 @@ akama_world_smoke.mjs 17/17.
   (`Documentation/AUDITS/2026-12-28-build-range-authority-check-r2.md`). The first run passed
   check 11 but failed the trade check on a reload race (offerer `Reloaded ... credits=1125` while
   the partner gained 1); an immediate rerun passed - recorded as KI-034 (intermittent, harness).
+
+## 2026-12-28 - persisted world-event schedule with restart recovery (T-073)
+- World document: optional worldEvent {kind: none|bloom|salvage, remaining 0..3600, nextIn 0..86400, nextIsSalvage} validated/normalised by the backend (legacy docs default to none), written by ALFSettlementRegistry::SaveWorld from ALFWorldEventDirector and applied in HandleWorldLoaded (ALFWorldEventDirector::RestorePersistentState).
+- Bloom/Salvage begin and end request a debounced world save; -lfevent* test overrides ignore the stored schedule so verification hooks stay deterministic.
+- Verified: fresh isolated stack world smoke 25/25 then world event smoke 15/15 (new suite, added to runner --world); editor + game builds Succeeded; in-game session with -lfeventdelay=2 stored {"kind":"bloom","remaining":42.9} at seq 1542 and a second session with no flags logged LF WorldEvent: restored Aether Bloom with 43s remaining.
+- Limits: remaining is a save-time snapshot (hard kill restores near the start of the window); only Bloom restore exercised in-game; event transitions bump world seq. Audit: Documentation/AUDITS/2026-12-28-world-event-persistence.md.
