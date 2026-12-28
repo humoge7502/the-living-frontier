@@ -218,3 +218,32 @@ Supersedes the harness count in the snapshot above.
 - **Still open:** dedicated-server target (KI-007), KI-024 high spawns root cause (encroachment on an
   overlapping spawn point; fix pending), KI-027 intermittent demolish probe, no GPU frame-time
   measurement, placeholder-quality art, no main-menu / character-creation / account screen.
+## 2026-12-28 — main menu, identity fix and 17/17 baseline
+
+Supersedes the snapshots above.
+
+- **Harness baseline is 17/17 gates** (2 clients, 100 s): the 16 above plus the main-menu open/close
+  probe. Evidence: `Documentation/AUDITS/2026-12-27-main-menu-probe-2client.md`.
+- **Main menu (T-041, verified open/close).** `ULFMainMenuWidget` (all-C++ UMG) is shown from
+  `ALFPlayerController::BeginPlay` for normal sessions only (`-lfautotest`/`-lfvisualqa` skip it);
+  it offers Host world (listen server), Join local server (127.0.0.1:7777), Continue offline,
+  Settings and Quit. The probe opens and closes it via the controller API — buttons are not clicked
+  through the UButton path and travels are unexercised.
+- **Settings & Controls (T-039, verified).** Escape opens/closes; Low/Medium/High presets via
+  `UGameUserSettings::SetOverallScalabilityLevel` + `ApplySettings(false)` + `SaveSettings()`;
+  Quit to desktop. Not measured: the visual/frame-time effect of a preset.
+- **KI-024 fixed** by the other agent: imported meshes' auto collision was 100x oversized and
+  caused the extreme spawn encroachment; collision regenerated at true scale, with dedupe and
+  position guards. (Supersedes "fix pending" above.)
+- **Reconnect + stable identity (KI-030 / T-042).** A new connection/kill-rejoin used to get a new
+  engine-generated name and therefore a new character. A per-installation `Pilot-<8 hex>` id
+  (`ULFLocalPlayer::GetNickname`, stored in GameUserSettings.ini; `-lfephemeralidentity` keeps test
+  processes distinct) now makes reconnect restore the same character. Verified: reconnect probe
+  8/8 PASS (same identity before/after; `loaded seq 7`) and 2-client harness 17/17 PASS with the
+  flag. Dev-grade only: not authenticated, one identity per installation/profile.
+  Evidence: `2026-12-28-identity-fix.md`, `2026-12-28-reconnect-after-identity-fix.md`,
+  `2026-12-28-identity-harness-2client.md`.
+- **Still open:** dedicated-server target (KI-007, launcher engine lacks Win64 Server); KI-018
+  account-backed identity/authentication; character creation/selection; menu/settings buttons not
+  input-tested; KI-027 intermittent demolish probe; no GPU frame-time measurement; placeholder-quality
+  art/animation; no production audio.
