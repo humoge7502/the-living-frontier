@@ -36,6 +36,22 @@ public:
 	/** Seconds left of the running event (server clock; clients only see the flag). */
 	float GetBloomRemaining() const { return bBloomActive ? BloomRemaining : 0.f; }
 
+	/** Persisted scheduler snapshot (server only): "bloom", "salvage" or "none". */
+	FString GetPersistentKind() const;
+	/** Seconds left of the running event (0 when none is active), for the world document. */
+	float GetPersistentRemaining() const;
+	/** Seconds until the next event when none is active (0 while one runs), for the world document. */
+	float GetPersistentNextIn() const;
+	bool IsNextEventSalvage() const { return bNextEventIsSalvage; }
+
+	/**
+	 * Applies a scheduler snapshot loaded from the world document, so a restart resumes the
+	 * running event (or the countdown to the next one) instead of resetting the cycle.
+	 * Ignored when a -lfeventdelay / -lfeventinterval / -lfeventstart test override was given,
+	 * so verification hooks remain deterministic regardless of stored state.
+	 */
+	void RestorePersistentState(const FString& Kind, float Remaining, float NextIn, bool bNextIsSalvage);
+
 	/** Finds the director in a world, or nullptr. */
 	static ALFWorldEventDirector* Find(const UObject* WorldContextObject);
 
@@ -53,6 +69,10 @@ private:
 	void EndBloom();
 	void BeginSalvage();
 	void EndSalvage();
+	void RequestWorldSaveForEvent();
+
+	/** True when a -lfevent* command-line override was given; persisted state is then ignored. */
+	bool bTestOverride = false;
 
 	UPROPERTY(ReplicatedUsing = OnRep_Bloom)
 	bool bBloomActive = false;

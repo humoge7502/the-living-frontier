@@ -3,6 +3,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "LFGameplay.h"
+#include "LFSettlementRegistry.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "Net/UnrealNetwork.h"
@@ -49,6 +50,7 @@ void ALFWorldEventDirector::BeginPlay()
 	if (FParse::Value(FCommandLine::Get(), TEXT("lfeventdelay="), OverrideDelay) && OverrideDelay > 0.f)
 	{
 		FirstBloomDelaySeconds = OverrideDelay;
+		bTestOverride = true;
 		UE_LOG(LogLFGameplay, Log, TEXT("LF WorldEvent: first bloom delay overridden to %.1fs by the command line."), OverrideDelay);
 	}
 	// The timer restarts on every load; a reloaded session simply waits for its first bloom.
@@ -58,6 +60,7 @@ void ALFWorldEventDirector::BeginPlay()
 	if (FParse::Value(FCommandLine::Get(), TEXT("lfeventinterval="), OverrideInterval) && OverrideInterval > 0.f)
 	{
 		NextBloomIntervalSeconds = OverrideInterval;
+		bTestOverride = true;
 		UE_LOG(LogLFGameplay, Log, TEXT("LF WorldEvent: event interval overridden to %.1fs by the command line."), OverrideInterval);
 	}
 	// Test hook: -lfeventstart=1 makes the first event a Salvage Rush so the credit-doubling path
@@ -66,6 +69,7 @@ void ALFWorldEventDirector::BeginPlay()
 	if (FParse::Value(FCommandLine::Get(), TEXT("lfeventstart="), StartIndex) && StartIndex == 1)
 	{
 		bNextEventIsSalvage = true;
+		bTestOverride = true;
 	}
 	NextBloomInSeconds = FirstBloomDelaySeconds;
 }
@@ -119,6 +123,7 @@ void ALFWorldEventDirector::BeginBloom()
 	BloomRemaining = BloomDurationSeconds;
 	bNextEventIsSalvage = false;
 	UE_LOG(LogLFGameplay, Log, TEXT("LF WorldEvent: Aether Bloom begins - ferrite yield x2 for %.0fs."), BloomDurationSeconds);
+	RequestWorldSaveForEvent();
 }
 
 void ALFWorldEventDirector::EndBloom()
@@ -128,6 +133,7 @@ void ALFWorldEventDirector::EndBloom()
 	NextBloomInSeconds = NextBloomIntervalSeconds;
 	bNextEventIsSalvage = true;
 	UE_LOG(LogLFGameplay, Log, TEXT("LF WorldEvent: Aether Bloom ended - ferrite yield back to x1."));
+	RequestWorldSaveForEvent();
 }
 
 void ALFWorldEventDirector::OnRep_Bloom()
@@ -142,6 +148,7 @@ void ALFWorldEventDirector::BeginSalvage()
 	bSalvageRushActive = true;
 	SalvageRemaining = BloomDurationSeconds;
 	UE_LOG(LogLFGameplay, Log, TEXT("LF WorldEvent: Salvage Rush begins - harvest credits x2 for %.0fs."), BloomDurationSeconds);
+	RequestWorldSaveForEvent();
 }
 
 void ALFWorldEventDirector::EndSalvage()
@@ -151,6 +158,87 @@ void ALFWorldEventDirector::EndSalvage()
 	NextBloomInSeconds = NextBloomIntervalSeconds;
 	bNextEventIsSalvage = false;
 	UE_LOG(LogLFGameplay, Log, TEXT("LF WorldEvent: Salvage Rush ended - harvest credits back to x1."));
+	RequestWorldSaveForEvent();
+}
+
+FString ALFWorldEventDirector::GetPersistentKind() const
+{
+	if (bBloomActive)
+	{
+		return TEXT("bloom");
+	}
+	if (bSalvageRushActive)
+	{
+		return TEXT("salvage");
+	}
+	return TEXT("none");
+}
+
+float ALFWorldEventDirector::GetPersistentRemaining() const
+{
+	if (bBloomActive)
+	{
+		return FMath::Max(0.f, BloomRemaining);
+	}
+	if (bSalvageRushActive)
+	{
+		return FMath::Max(0.f, SalvageRemaining);
+	}
+	return 0.f;
+}
+
+float ALFWorldEventDirector::GetPersistentNextIn() const
+{
+	return (bBloomActive || bSalvageRushActive) ? 0.f : FMath::Max(0.f, NextBloomInSeconds);
+}
+
+void ALFWorldEventDirector::RestorePersistentState(const FString& Kind, float Remaining, float NextIn, bool bNextIsSalvage)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+	if (bTestOverride)
+	{
+		UE_LOG(LogLFGameplay, Log, TEXT("LF WorldEvent: stored schedule ignored because a -lfevent* test override is active."));
+		return;
+	}
+
+	if (Kind == TEXT("bloom"))
+	{
+		bBloomActive = true;
+		bSalvageRushActive = false;
+		BloomRemaining = FMath::Clamp(Remaining, 1.f, BloomDurationSeconds);
+		bNextEventIsSalvage = true;
+		UE_LOG(LogLFGameplay, Log, TEXT("LF WorldEvent: restored Aether Bloom with %.0fs remaining."), BloomRemaining);
+	}
+	else if (Kind == TEXT("salvage"))
+	{
+		bBloomActive = false;
+		bSalvageRushActive = true;
+		SalvageRemaining = FMath::Clamp(Remaining, 1.f, BloomDurationSeconds);
+		bNextEventIsSalvage = false;
+		UE_LOG(LogLFGameplay, Log, TEXT("LF WorldEvent: restored Salvage Rush with %.0fs remaining."), SalvageRemaining);
+	}
+	else
+	{
+		bBloomActive = false;
+		bSalvageRushActive = false;
+		SalvageRemaining = 0.f;
+		BloomRemaining = 0.f;
+		NextBloomInSeconds = FMath::Clamp(NextIn, 0.f, 86400.f);
+		bNextEventIsSalvage = bNextIsSalvage;
+		UE_LOG(LogLFGameplay, Log, TEXT("LF WorldEvent: restored schedule - next event in %.0fs (%s)."),
+			NextBloomInSeconds, bNextEventIsSalvage ? TEXT("Salvage Rush") : TEXT("Aether Bloom"));
+	}
+}
+
+void ALFWorldEventDirector::RequestWorldSaveForEvent()
+{
+	if (ALFSettlementRegistry* Registry = ALFSettlementRegistry::GetOrCreate(GetWorld()))
+	{
+		Registry->RequestWorldSave();
+	}
 }
 
 void ALFWorldEventDirector::OnRep_Salvage()

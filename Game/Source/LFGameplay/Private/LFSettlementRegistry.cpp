@@ -7,6 +7,7 @@
 #include "LFNakamaClient.h"
 #include "LFStructure.h"
 #include "LFPersistenceComponent.h"
+#include "LFWorldEventDirector.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 #include "Serialization/JsonWriter.h"
@@ -308,6 +309,26 @@ void ALFSettlementRegistry::HandleWorldLoaded(bool bTransportOk, const FString& 
 		WorldSaveSeq = FMath::Max(0, static_cast<int32>(Root->GetNumberField(TEXT("seq"))));
 	}
 
+	// Persisted world-event scheduler snapshot: a running Bloom / Salvage Rush resumes with its
+	// remaining time, otherwise the countdown to the next event and its type continue from the
+	// saved values. Older documents have no worldEvent field and keep the director's defaults.
+	if (ALFWorldEventDirector* Events = ALFWorldEventDirector::Find(GetWorld()))
+	{
+		const TSharedPtr<FJsonObject>* EventObject = nullptr;
+		if (Root->TryGetObjectField(TEXT("worldEvent"), EventObject) && EventObject && EventObject->IsValid())
+		{
+			FString EventKind = TEXT("none");
+			double Remaining = 0.0;
+			double NextIn = 0.0;
+			bool bNextIsSalvage = false;
+			(*EventObject)->TryGetStringField(TEXT("kind"), EventKind);
+			(*EventObject)->TryGetNumberField(TEXT("remaining"), Remaining);
+			(*EventObject)->TryGetNumberField(TEXT("nextIn"), NextIn);
+			(*EventObject)->TryGetBoolField(TEXT("nextIsSalvage"), bNextIsSalvage);
+			Events->RestorePersistentState(EventKind, static_cast<float>(Remaining), static_cast<float>(NextIn), bNextIsSalvage);
+		}
+	}
+
 	// Settlements are stored as their own records (KI-020): an emptied settlement keeps its
 	// claimed ground across a restart, and the anchor/id does not depend on the order in which
 	// structures happen to be restored. They are read BEFORE the structures so each rebuilt
@@ -550,6 +571,18 @@ void ALFSettlementRegistry::SaveWorld()
 	Payload->SetNumberField(TEXT("seq"), WorldSaveSeq + 1);
 	Payload->SetArrayField(TEXT("structures"), Entries);
 	Payload->SetArrayField(TEXT("settlements"), SettlementEntries);
+
+	// World-event scheduler snapshot: active kind + seconds left, or the countdown to the next
+	// event and which type it is. A restart resumes the cycle instead of resetting it.
+	if (const ALFWorldEventDirector* Events = ALFWorldEventDirector::Find(World))
+	{
+		TSharedPtr<FJsonObject> EventObject = MakeShared<FJsonObject>();
+		EventObject->SetStringField(TEXT("kind"), Events->GetPersistentKind());
+		EventObject->SetNumberField(TEXT("remaining"), Events->GetPersistentRemaining());
+		EventObject->SetNumberField(TEXT("nextIn"), Events->GetPersistentNextIn());
+		EventObject->SetBoolField(TEXT("nextIsSalvage"), Events->IsNextEventSalvage());
+		Payload->SetObjectField(TEXT("worldEvent"), EventObject);
+	}
 
 	FString Serialised;
 	const TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&Serialised);

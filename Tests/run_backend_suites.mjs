@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env node
+#!/usr/bin/env node
 // THE LIVING FRONTIER - backend suite runner (one command for all Node backend tests).
 //
 // Usage:
@@ -17,6 +17,9 @@
 // The world suite (Tests/Integration/nakama_world_smoke.mjs) asserts that the world document
 // starts absent and rewrites it, so it is opt-in (--world). Run it against a fresh stack
 // (CI does: the compose stack is disposable there) or after backing up lf_world.
+// --world also adds Integration/nakama_world_event_smoke.mjs (the world-event scheduler snapshot
+// contract); it rewrites the world document too, so it runs only on a fresh/disposable stack and
+// after the world smoke.
 //
 // Any remaining arguments are passed through to every suite: [base_url] [server_key].
 // Exit code 0 only if every suite exits 0.
@@ -40,6 +43,7 @@ const suites = [
 ];
 if (includeWorld) {
   suites.push(['integration', 'Integration/nakama_world_smoke.mjs']);
+  suites.push(['integration', 'Integration/nakama_world_event_smoke.mjs']);
 }
 suites.push(['security', 'Security/nakama_authorization_probe.mjs']);
 

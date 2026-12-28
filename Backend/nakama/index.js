@@ -383,13 +383,41 @@ function validateWorld(raw) {
         }
     }
 
+    // Optional persisted scheduler state of the dynamic world events (Aether Bloom / Salvage
+    // Rush). Older documents have no worldEvent field: that means "no event active, use the
+    // default schedule". The server decides what runs; this is only a bounded snapshot.
+    var worldEvent = { kind: 'none', remaining: 0, nextIn: 0, nextIsSalvage: false };
+    if (raw.worldEvent !== undefined) {
+        var ev = raw.worldEvent;
+        if (!ev || typeof ev !== 'object') {
+            return fail('invalid_world_event', 'worldEvent must be an object');
+        }
+        if (ev.kind !== 'none' && ev.kind !== 'bloom' && ev.kind !== 'salvage') {
+            return fail('invalid_world_event_kind', 'worldEvent.kind must be none, bloom or salvage');
+        }
+        var evRemaining = ev.remaining === undefined ? 0 : ev.remaining;
+        var evNextIn = ev.nextIn === undefined ? 0 : ev.nextIn;
+        var evNextSalvage = ev.nextIsSalvage === undefined ? false : ev.nextIsSalvage;
+        if (!isFiniteNumber(evRemaining) || evRemaining < 0 || evRemaining > 3600) {
+            return fail('invalid_world_event_remaining', 'worldEvent.remaining must be 0..3600 seconds');
+        }
+        if (!isFiniteNumber(evNextIn) || evNextIn < 0 || evNextIn > 86400) {
+            return fail('invalid_world_event_next_in', 'worldEvent.nextIn must be 0..86400 seconds');
+        }
+        if (typeof evNextSalvage !== 'boolean') {
+            return fail('invalid_world_event_next_is_salvage', 'worldEvent.nextIsSalvage must be a boolean');
+        }
+        worldEvent = { kind: ev.kind, remaining: evRemaining, nextIn: evNextIn, nextIsSalvage: evNextSalvage };
+    }
+
     return {
         ok: true,
         value: {
             idempotencyKey: raw.idempotencyKey,
             seq: raw.seq,
             structures: structures,
-            settlements: settlements
+            settlements: settlements,
+            worldEvent: worldEvent
         }
     };
 }
@@ -448,6 +476,7 @@ var saveWorld = function (ctx, logger, nk, payload) {
             seq: doc.seq,
             structures: doc.structures,
             settlements: doc.settlements || [],
+            worldEvent: doc.worldEvent || { kind: 'none', remaining: 0, nextIn: 0, nextIsSalvage: false },
             updatedAt: Math.floor(Date.now() / 1000)
         },
         permissionRead: 2, // server-only: world state is not client-readable
@@ -480,7 +509,10 @@ var loadWorld = function (ctx, logger, nk, payload) {
         userId: SYSTEM_USER_ID
     }]);
     if (records.length === 0) {
-        return JSON.stringify({ ok: true, found: false, structures: [] });
+        return JSON.stringify({
+            ok: true, found: false, structures: [],
+            worldEvent: { kind: 'none', remaining: 0, nextIn: 0, nextIsSalvage: false }
+        });
     }
     var value = records[0].value || {};
     return JSON.stringify({
@@ -488,7 +520,8 @@ var loadWorld = function (ctx, logger, nk, payload) {
         found: true,
         seq: typeof value.seq === 'number' ? value.seq : 0,
         structures: value.structures || [],
-        settlements: value.settlements || []
+        settlements: value.settlements || [],
+        worldEvent: value.worldEvent || { kind: 'none', remaining: 0, nextIn: 0, nextIsSalvage: false }
     });
 };
 
