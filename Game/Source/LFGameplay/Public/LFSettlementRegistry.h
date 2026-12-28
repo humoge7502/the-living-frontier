@@ -71,6 +71,15 @@ public:
 	float SettlementRadiusCm = 2500.f;
 
 	/**
+	 * Vertical band of the territory footprint. The 2D footprint still lets a ledge above the anchor
+	 * count as inside the settlement, but a structure far above the basin must not claim ground it
+	 * can never reach (a floating probe/legacy structure at Z ~10,570 once blocked building at
+	 * Z ~298 inside the 2.5 km radius). Generous enough for normal terrain relief.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "LF|Settlement")
+	float SettlementVerticalToleranceCm = 3000.f;
+
+	/**
 	 * Server-only. Decides whether BuilderName may place a structure at Site.
 	 * Out-params receive the settlement the site would join or found, for logging.
 	 */

@@ -29,6 +29,14 @@ int32 ALFSettlementRegistry::FindSettlementAt(const FVector& Site) const
 
 	for (int32 i = 0; i < Settlements.Num(); ++i)
 	{
+		// A settlement anchored far above the site cannot claim it. The old 2D-only test let a
+		// legacy/probe structure at Z ~10,570 reserve building ground at Z ~298 inside its radius
+		// (the packaged -lfautotest build self-check was refused by such a settlement). Keep the
+		// 2D footprint within a generous vertical band so ledges above an anchor still count.
+		if (FMath::Abs(Settlements[i].Anchor.Z - Site.Z) > SettlementVerticalToleranceCm)
+		{
+			continue;
+		}
 		// 2D distance: a structure on a ledge above the anchor is still inside the settlement,
 		// and vertical offset would otherwise make territory edges behave unpredictably on slopes.
 		const float DistSq = FVector::DistSquared2D(Settlements[i].Anchor, Site);
