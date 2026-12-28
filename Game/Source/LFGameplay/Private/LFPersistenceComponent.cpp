@@ -459,6 +459,9 @@ void ULFPersistenceComponent::ApplyDocumentToOwner(const FLFNakamaCharacterDoc& 
 	// Discovery journal is restored last: RestorePersistedState resets inventory/scanner but
 	// deliberately does not touch the journal, so the two restore paths stay independent.
 	Character->RestoreDiscoveries(Doc.Discoveries);
+	// Completed mission ids are server-decided and persisted with the character, so a returning
+	// player keeps their one-time mission rewards and the chain does not re-award on next login.
+	Character->RestoreMissions(Doc.Missions);
 
 	if (!Doc.Position.IsNearlyZero())
 	{
@@ -519,6 +522,7 @@ void ULFPersistenceComponent::BuildDocument(FLFNakamaCharacterDoc& OutDoc) const
 	// The journal is part of the same document as the inventory: one save, one sequence, so a
 	// discovery can never be applied without the progress that earned it.
 	OutDoc.Discoveries = Character->GetDiscoveries();
+	OutDoc.Missions = Character->GetCompletedMissions();
 }
 
 void ULFPersistenceComponent::MarkDirty()

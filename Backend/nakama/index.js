@@ -58,6 +58,8 @@ var MAX_INVENTORY_ENTRIES = 64;
  * single storage record.
  */
 var MAX_DISCOVERIES = 128;
+/** Cap on persisted completed mission ids. */
+var MAX_MISSIONS = 64;
 /** Maximum characters one account may own. Bounded so the selection list stays small. */
 var MAX_CHARACTERS = 8;
 /**
@@ -215,6 +217,30 @@ function validatePayload(raw) {
         cleanDiscoveries.push(siteId);
     }
 
+    // Mission completion ids. Same treatment as the journal: shape and cardinality only. Which
+    // missions exist and when they are earned is decided by the authoritative game server, not
+    // here. Optional so documents written before the mission system still load (-> []).
+    var missions = raw.missions === undefined ? [] : raw.missions;
+    if (Object.prototype.toString.call(missions) !== '[object Array]') {
+        return fail('invalid_missions', 'missions must be an array');
+    }
+    if (missions.length > MAX_MISSIONS) {
+        return fail('missions_too_large', 'missions exceeds ' + MAX_MISSIONS + ' entries');
+    }
+    var cleanMissions = [];
+    var seenMission = {};
+    for (var m = 0; m < missions.length; m++) {
+        var missionId = missions[m];
+        if (!isSafeId(missionId)) {
+            return fail('invalid_mission_id', 'missions entry ' + m + ' is not a valid mission id');
+        }
+        if (seenMission[missionId]) {
+            return fail('duplicate_mission_id', 'missions contains duplicate mission id ' + missionId);
+        }
+        seenMission[missionId] = true;
+        cleanMissions.push(missionId);
+    }
+
     return {
         ok: true,
         value: {
@@ -228,7 +254,8 @@ function validatePayload(raw) {
             hasScanner: raw.hasScanner,
             position: { x: raw.position.x, y: raw.position.y, z: raw.position.z },
             inventory: inventory,
-            discoveries: cleanDiscoveries
+            discoveries: cleanDiscoveries,
+            missions: cleanMissions
         }
     };
 }
@@ -513,6 +540,7 @@ var saveCharacter = function (ctx, logger, nk, payload) {
         position: doc.position,
         inventory: doc.inventory,
         discoveries: doc.discoveries,
+        missions: doc.missions,
         updatedAt: Math.floor(Date.now() / 1000)
     };
 

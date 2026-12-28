@@ -1,0 +1,103 @@
+#include "LFMissionComponent.h"
+
+#include "LFGameplay.h"
+#include "LFPersistenceComponent.h"
+#include "LivingFrontierCharacter.h"
+
+ULFMissionComponent::ULFMissionComponent()
+{
+	PrimaryComponentTick.bCanEverTick = true;
+	PrimaryComponentTick.bStartWithTickEnabled = true;
+	PrimaryComponentTick.TickInterval = 0.5f;
+	SetIsReplicatedByDefault(true);
+}
+
+ALivingFrontierCharacter* ULFMissionComponent::GetCharacter() const
+{
+	return Cast<ALivingFrontierCharacter>(GetOwner());
+}
+
+const TArray<FLFMissionDef>& ULFMissionComponent::GetMissionDefs()
+{
+	// Authored chain for the Landing Basin vertical slice. Each objective reads progress the
+	// server already owns, so the mission system introduces no new client-trusted input.
+	static const TArray<FLFMissionDef> Defs = {
+		{
+			TEXT("mission_first_light"), TEXT("First Light"), TEXT("Survey 1 discovery site"), FString(), 25, 40,
+			[](const ALivingFrontierCharacter* C) { return C && C->GetDiscoveryCount() >= 1; }
+		},
+		{
+			TEXT("mission_foothold"), TEXT("Foothold"), TEXT("Build 1 structure"), TEXT("mission_first_light"), 40, 60,
+			[](const ALivingFrontierCharacter* C) { return C && C->GetStructuresBuilt() >= 1; }
+		},
+		{
+			TEXT("mission_cartographer"), TEXT("Cartographer's Ledger"), TEXT("Survey 3 discovery sites"), TEXT("mission_foothold"), 50, 100,
+			[](const ALivingFrontierCharacter* C) { return C && C->GetDiscoveryCount() >= 3; }
+		},
+		{
+			TEXT("mission_frontier_steward"), TEXT("Frontier Steward"), TEXT("Build 3 structures and reach level 2"), TEXT("mission_cartographer"), 80, 150,
+			[](const ALivingFrontierCharacter* C) { return C && C->GetStructuresBuilt() >= 3 && C->GetProgressionLevel() >= 2; }
+		}
+	};
+	return Defs;
+}
+
+void ULFMissionComponent::EvaluateNow()
+{
+	LastCompletedCount = 0;
+	if (!GetOwner() || !GetOwner()->HasAuthority())
+	{
+		return;
+	}
+	ALivingFrontierCharacter* Character = GetCharacter();
+	if (!Character)
+	{
+		return;
+	}
+
+	for (const FLFMissionDef& Def : GetMissionDefs())
+	{
+		if (Character->HasCompletedMission(Def.Id))
+		{
+			continue;
+		}
+		if (!Def.PrerequisiteId.IsEmpty() && !Character->HasCompletedMission(Def.PrerequisiteId))
+		{
+			continue; // the chain is strictly ordered; a later mission cannot be earned first
+		}
+		if (!Def.IsComplete || !Def.IsComplete(Character))
+		{
+			continue;
+		}
+
+		if (!Character->AddCompletedMission(Def.Id))
+		{
+			continue; // list full or already present - never double-pay
+		}
+		if (Def.RewardCredits > 0)
+		{
+			Character->AddCredits(Def.RewardCredits);
+		}
+		if (Def.RewardXp > 0)
+		{
+			Character->AwardXp(Def.RewardXp);
+		}
+		if (ULFPersistenceComponent* Persistence = Character->GetPersistence())
+		{
+			Persistence->MarkDirty();
+		}
+		++LastCompletedCount;
+		UE_LOG(LogLFGameplay, Log, TEXT("LF Mission: '%s' (%s) completed by %s -> +%d credits, +%d XP."),
+			*Def.Title, *Def.Id, *Character->GetName(), Def.RewardCredits, Def.RewardXp);
+	}
+}
+
+void ULFMissionComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
+{
+	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+	if (!GetOwner() || !GetOwner()->HasAuthority())
+	{
+		return;
+	}
+	EvaluateNow();
+}

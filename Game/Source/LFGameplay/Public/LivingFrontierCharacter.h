@@ -8,6 +8,7 @@
 class USpringArmComponent;
 class UCameraComponent;
 class ULFPersistenceComponent;
+class ULFMissionComponent;
 
 /** One inventory row. UnrealHeaderTool cannot replicate TMap, so stacks live in a TArray. */
 USTRUCT()
@@ -197,6 +198,9 @@ public:
 	/** Wired by the game mode; friendships live in the game mode, not the pawn. */
 	ULFPersistenceComponent* GetPersistence() const { return PersistenceComponent; }
 
+	/** Server-side mission chain tracker (completion + one-time rewards) for this character. */
+	ULFMissionComponent* GetMissions() const { return MissionComponent; }
+
 	/**
 	 * Sends a chat line: directly on the server, over the wire from a client.
 	 *
@@ -285,6 +289,9 @@ protected:
 	UFUNCTION()
 	void OnRep_Discoveries();
 
+	UFUNCTION()
+	void OnRep_Missions();
+
 	public:
 	UFUNCTION()
 	void OnRep_Health();
@@ -322,6 +329,19 @@ protected:
 
 	/** Server-only. Replaces the journal with what the backend returned for this character. */
 	void RestoreDiscoveries(const TArray<FString>& InDiscoveries);
+
+	/** Completed mission ids (server-owned, replicated for UI). */
+	UFUNCTION(BlueprintCallable, Category = "LF|Missions")
+	const TArray<FString>& GetCompletedMissions() const { return CompletedMissions; }
+
+	UFUNCTION(BlueprintCallable, Category = "LF|Missions")
+	bool HasCompletedMission(const FString& MissionId) const;
+
+	/** Server-only. Adds one mission id once; false when already present, empty or unsafe. */
+	bool AddCompletedMission(const FString& MissionId);
+
+	/** Server-only. Replaces the completed list with the stored document's list. */
+	void RestoreMissions(const TArray<FString>& InMissions);
 
 	/**
 	 * The scan verb, bound to the Scan input action.
@@ -366,6 +386,10 @@ private:
 	/** Server-only save/load of authoritative state (Backend/nakama). */
 	UPROPERTY(VisibleAnywhere, Category = "LF|Persistence")
 	TObjectPtr<ULFPersistenceComponent> PersistenceComponent;
+
+	/** Server-only mission chain tracker. */
+	UPROPERTY(VisibleAnywhere, Category = "LF|Missions")
+	TObjectPtr<ULFMissionComponent> MissionComponent;
 
 	/** Server-owned source of truth; clients receive replicas. */
 	UPROPERTY(ReplicatedUsing = OnRep_Inventory)
@@ -418,6 +442,13 @@ private:
 
 	/** Mirrors MAX_DISCOVERIES in Backend/nakama/index.js. */
 	static constexpr int32 MaxDiscoveries = 128;
+
+	/** Completed mission ids, server-owned and replicated so clients can show mission progress. */
+	UPROPERTY(ReplicatedUsing = OnRep_Missions)
+	TArray<FString> CompletedMissions;
+
+	/** Mirrors MAX_MISSIONS in Backend/nakama/index.js. */
+	static constexpr int32 MaxMissions = 64;
 
 	static constexpr int32 BaseMaxHealth = 100;
 	/** Extra maximum health granted for every level above 1. */

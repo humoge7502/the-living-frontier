@@ -81,6 +81,13 @@ struct LFNETWORKING_API FLFNakamaCharacterDoc
 	 */
 	UPROPERTY()
 	TArray<FString> Discoveries;
+
+	/**
+	 * Completed mission ids (server-decided, bounded to 64 by the backend). Optional on old
+	 * documents; absent means none completed. Kept on the wire as "missions".
+	 */
+	UPROPERTY()
+	TArray<FString> Missions;
 };
 
 /**

@@ -17,6 +17,7 @@
 #include "LFGameplay.h"
 #include "LFLandingHUD.h"
 #include "LFPersistenceComponent.h"
+#include "LFMissionComponent.h"
 #include "LFResourceNode.h"
 #include "LFStructure.h"
 #include "LFWorkbench.h"
@@ -86,6 +87,10 @@ ALivingFrontierCharacter::ALivingFrontierCharacter()
 
 	// Server-authoritative save/load (Backend/nakama). Inert on clients and when disabled.
 	PersistenceComponent = CreateDefaultSubobject<ULFPersistenceComponent>(TEXT("Persistence"));
+
+	// Server-authoritative mission chain: reads this character's replicated progress and grants
+	// one-time credit/XP rewards. Inert on clients.
+	MissionComponent = CreateDefaultSubobject<ULFMissionComponent>(TEXT("Missions"));
 }
 
 void ALivingFrontierCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -100,6 +105,7 @@ void ALivingFrontierCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProper
 	DOREPLIFETIME(ALivingFrontierCharacter, Health);
 	DOREPLIFETIME(ALivingFrontierCharacter, Stamina);
 	DOREPLIFETIME(ALivingFrontierCharacter, Discoveries);
+	DOREPLIFETIME(ALivingFrontierCharacter, CompletedMissions);
 }
 
 void ALivingFrontierCharacter::BeginPlay()
@@ -571,6 +577,71 @@ void ALivingFrontierCharacter::OnRep_Discoveries()
 {
 	// The HUD polls GetDiscoveryCount(); this exists so client-side presentation (journal toast,
 	// discovery chime) has a hook that only ever fires on a real server-driven change.
+}
+
+bool ALivingFrontierCharacter::HasCompletedMission(const FString& MissionId) const
+{
+	return CompletedMissions.Contains(MissionId);
+}
+
+bool ALivingFrontierCharacter::AddCompletedMission(const FString& MissionId)
+{
+	if (!HasAuthority() || MissionId.IsEmpty() || MissionId.Len() > 40
+		|| CompletedMissions.Num() >= MaxMissions || CompletedMissions.Contains(MissionId))
+	{
+		return false;
+	}
+	for (const TCHAR Ch : MissionId)
+	{
+		if (!FChar::IsAlnum(Ch) && Ch != TEXT('_') && Ch != TEXT('-'))
+		{
+			return false;
+		}
+	}
+	CompletedMissions.Add(MissionId);
+	OnRep_Missions();
+	if (PersistenceComponent)
+	{
+		PersistenceComponent->MarkDirty();
+	}
+	return true;
+}
+
+void ALivingFrontierCharacter::RestoreMissions(const TArray<FString>& InMissions)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+	CompletedMissions.Reset();
+	for (const FString& MissionId : InMissions)
+	{
+		if (MissionId.IsEmpty() || MissionId.Len() > 40 || CompletedMissions.Num() >= MaxMissions)
+		{
+			continue;
+		}
+		bool bSafe = true;
+		for (const TCHAR Ch : MissionId)
+		{
+			if (!FChar::IsAlnum(Ch) && Ch != TEXT('_') && Ch != TEXT('-'))
+			{
+				bSafe = false;
+				break;
+			}
+		}
+		if (bSafe && !CompletedMissions.Contains(MissionId))
+		{
+			CompletedMissions.Add(MissionId);
+		}
+	}
+	OnRep_Missions();
+	UE_LOG(LogLFGameplay, Log, TEXT("LF restored %d completed mission(s) for %s"),
+		CompletedMissions.Num(), *GetName());
+}
+
+void ALivingFrontierCharacter::OnRep_Missions()
+{
+	// UI polls GetCompletedMissions()/HasCompletedMission(); this is the client-side change hook.
 }
 
 void ALivingFrontierCharacter::DemolishStructure()

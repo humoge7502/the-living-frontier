@@ -482,6 +482,13 @@ FString ULFNakamaClient::SerializeCharacterDoc(const FLFNakamaCharacterDoc& Doc)
 		DiscoveryArray.Add(MakeShared<FJsonValueString>(SiteId));
 	}
 
+	TArray<TSharedPtr<FJsonValue>> MissionArray;
+	MissionArray.Reserve(Doc.Missions.Num());
+	for (const FString& MissionId : Doc.Missions)
+	{
+		MissionArray.Add(MakeShared<FJsonValueString>(MissionId));
+	}
+
 	TSharedRef<FJsonObject> Root = MakeShared<FJsonObject>();
 	Root->SetStringField(TEXT("characterId"), Doc.CharacterId);
 	Root->SetStringField(TEXT("idempotencyKey"), Doc.IdempotencyKey);
@@ -494,6 +501,7 @@ FString ULFNakamaClient::SerializeCharacterDoc(const FLFNakamaCharacterDoc& Doc)
 	Root->SetObjectField(TEXT("position"), Position);
 	Root->SetArrayField(TEXT("inventory"), InventoryArray);
 	Root->SetArrayField(TEXT("discoveries"), DiscoveryArray);
+	Root->SetArrayField(TEXT("missions"), MissionArray);
 	return WriteJson(Root);
 }
 
@@ -552,6 +560,20 @@ bool ULFNakamaClient::DeserializeCharacterDoc(const FString& Json, FLFNakamaChar
 			if (Value.IsValid() && Value->TryGetString(SiteId) && !SiteId.IsEmpty())
 			{
 				Doc.Discoveries.Add(SiteId);
+			}
+		}
+	}
+
+	// Old documents have no `missions` field; that is a normal save and means none completed.
+	const TArray<TSharedPtr<FJsonValue>>* Missions = nullptr;
+	if (Root->TryGetArrayField(TEXT("missions"), Missions) && Missions)
+	{
+		for (const TSharedPtr<FJsonValue>& Value : *Missions)
+		{
+			FString MissionId;
+			if (Value.IsValid() && Value->TryGetString(MissionId) && !MissionId.IsEmpty())
+			{
+				Doc.Missions.Add(MissionId);
 			}
 		}
 	}
