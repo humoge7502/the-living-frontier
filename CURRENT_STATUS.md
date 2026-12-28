@@ -522,3 +522,7 @@ Supersedes the snapshots above.
 
 ## 2026-12-29 - rebuild after the reverted trade-wire experiment, baseline restored (T-107)
 - The exe on disk had been left as the experimental build (01:18:07, 23/26) after the KI-035 experiment was reverted. Win64 Development rebuilt from HEAD `89ee06d` (exe 01:29:10) and the 2-client 100 s harness re-run: **26/26 gates PASS**, authority **15 passed / 0 failed**, all trade-wire gates (request/accept/cancel), chat, sprint, demolish, e2e trade and panel probes PASS. No code change. Evidence: `Documentation/AUDITS/2026-12-29-rebuild-after-revert.md`.
+
+## 2026-12-29 - HUD structure prompt: demolish hint / owner and type name (T-108)
+- The HUD interact prompt now covers structures: aiming at your own shows `[X] Demolish <type>`, aiming at someone else's shows `<type> owned by <name>`, where `<type>` is `ALFStructure::GetTypeDisplayName()` (Aether Beacon / Habitat). The ownership test is the same `ULFPersistenceComponent::MakeCharacterId` id the server uses. Read-only; the server still validates demolish in `TryDemolishTarget`.
+- Verified: Win64 build (exe 01:49:02; the shared tree also held the other agent's uncommitted settings WIP); 2-client 100 s harness 26/26 gates PASS, authority 15/0, demolish probe PASS. Not asserted: rendered prompt pixels, a real keypress. Evidence: `Documentation/AUDITS/2026-12-29-hud-structure-prompt.md`.

@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 2026-12-29 - HUD structure prompt: demolish hint / owner and type name (T-108)
+- Aiming the interact trace at a structure now shows a prompt in the HUD: `[X] Demolish <type>` when the viewer owns it (`ULFPersistenceComponent::MakeCharacterId` of their player-state name equals the structure's replicated `OwnerId`), otherwise `<type> owned by <name>`. The type name comes from `ALFStructure::GetTypeDisplayName()` ("Aether Beacon" / "Habitat"), so a player can tell the two structures apart and whether they may dismantle one. Presentation only: the server still re-traces and re-validates demolish in `TryDemolishTarget`.
+- Verified: Win64 build (exe 01:49:02; the shared tree also contained the other agent's uncommitted settings WIP at build time); 2-client 100 s harness **26/26 gates PASS**, authority **15 passed / 0 failed**, demolish probe PASS. Not asserted: rendered prompt pixels, a real keypress. Evidence: `Documentation/AUDITS/2026-12-29-hud-structure-prompt.md`.
 ## 2026-12-29 - rebuild after the reverted trade-wire experiment, baseline restored (T-107)
 - After the T-105 experiment was reverted (KI-035), the `LivingFrontier.exe` on disk was still the experimental build (01:18:07, 23/26). Win64 Development was rebuilt from HEAD `89ee06d` (Result: Succeeded, exe 01:29:10) and the 2-client 100 s harness re-run: **26/26 gates PASS**, authority **15 passed / 0 failed**; trade request/accept/cancel wire gates, chat, sprint, demolish, e2e trade and all panel probes PASS. No code change.
 ## 2026-12-29 - Packaged candidate refreshed; packaged self-check caught a fresh-character demolish-range bug (fixed) (T-106)

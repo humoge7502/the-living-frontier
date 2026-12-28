@@ -13,6 +13,8 @@
 #include "LFAutoTestReporter.h"
 #include "LFDiscoverySite.h"
 #include "LFPersistenceComponent.h"
+#include "LFStructure.h"
+#include "GameFramework/PlayerState.h"
 #include "LFResourceNode.h"
 #include "LFWorkbench.h"
 #include "LFVendorTerminal.h"
@@ -551,6 +553,17 @@ void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 	else if (Cast<ALFWorkbench>(Target))
 	{
 		Prompt = Character->HasScanner() ? TEXT("Survey Scanner already crafted") : TEXT("[E] Craft Survey Scanner (3x Ferrite)");
+	}
+	else if (const ALFStructure* Structure = Cast<ALFStructure>(Target))
+	{
+		// A structure prompt: your own buildings can be dismantled with X; other players cannot.
+		// This is also where the player learns which structure type they are looking at and who owns
+		// it - both are replicated state, read-only here.
+		const FString MyOwnerId = ULFPersistenceComponent::MakeCharacterId(
+			Character->GetPlayerState() ? Character->GetPlayerState()->GetPlayerName() : Character->GetName());
+		Prompt = Structure->GetOwnerId() == MyOwnerId
+			? FString::Printf(TEXT("[X] Demolish %s"), *Structure->GetTypeDisplayName())
+			: FString::Printf(TEXT("%s owned by %s"), *Structure->GetTypeDisplayName(), *Structure->GetOwnerCharacterName());
 	}
 	else if (const ALFVendorTerminal* Vendor = Cast<ALFVendorTerminal>(Target))
 	{
