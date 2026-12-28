@@ -2351,7 +2351,24 @@ void ALFAutoTestReporter::ArmTradeWireProbe()
 		return;
 	}
 
-	// The broker offers to the nearest other ready player, so there must be one in reach.
+	// The broker offers to the nearest other ready player, so there must be one in reach. The
+	// end-to-end trade check may have moved the other players away (it teleports them 20,000 cm
+	// from the offerer), so pull any other ready player back next to the armed client first.
+	if (!ALFTradeSession::FindNearbyCounterparty(GetWorld(), ClientPawn, 2500.f))
+	{
+		for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+		{
+			APlayerController* Other = It->Get();
+			ALivingFrontierCharacter* Candidate = Other ? Cast<ALivingFrontierCharacter>(Other->GetPawn()) : nullptr;
+			ULFPersistenceComponent* CandidateComp = Candidate ? Candidate->GetPersistence() : nullptr;
+			if (Candidate && Candidate != ClientPawn && CandidateComp
+				&& CandidateComp->GetState() == ELFPersistenceState::Ready && !CandidateComp->GetAccountUserId().IsEmpty())
+			{
+				Candidate->SetActorLocation(ClientPawn->GetActorLocation() + FVector(150.f, 0.f, 0.f), false, nullptr, ETeleportType::TeleportPhysics);
+				break;
+			}
+		}
+	}
 	if (!ALFTradeSession::FindNearbyCounterparty(GetWorld(), ClientPawn, 2500.f))
 	{
 		++TradeWireProbeFailed;

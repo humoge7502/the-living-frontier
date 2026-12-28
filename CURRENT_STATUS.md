@@ -374,3 +374,11 @@ Supersedes the snapshots above.
   window (a predator hit had reset the 8 s delay in r1 and failed it).
 - 24/24 harness gates PASS, authority checks 9 passed / 0 failed. Evidence:
   `Documentation/AUDITS/2026-12-28-levelup-heal-r2.md`.
+## 2026-12-28 - two more discovery sites (T-064)
+
+- Added `Site_Glass_Tide` and `Site_Quiet_Monolith` to the landing-basin discovery sites (authored
+  lore, stable ids); the generator logs `9 discovery sites`, the discovery self-check passes 3/0
+  using the new site (journal 9).
+- `ArmTradeWireProbe` now moves another ready player next to the armed client when the trade
+  check has teleported them away (fixes a "no ready counterparty" flake).
+- 24/24 gates PASS. Evidence: `Documentation/AUDITS/2026-12-28-two-more-discovery-sites-r2.md`.

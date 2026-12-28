@@ -154,8 +154,15 @@ void ALFBlockoutGenerator::BeginPlay()
 		{ TEXT("Site_Choir_Ruins"), TEXT("Choir Ruins"),
 		  TEXT("Nine broken pillars in a ring. Each carries the same worn inscription, but a different letter has been chiselled out."),
 		  275.f, 17500.f },
+		{ TEXT("Site_Glass_Tide"), TEXT("Glass Tide"),
+		  TEXT("The ground here is fused into a sheet of ripple-marked glass, every wave frozen mid-break. It is warm to the touch hours after dusk."),
+		  110.f, 8200.f },
+		{ TEXT("Site_Quiet_Monolith"), TEXT("Quiet Monolith"),
+		  TEXT("A single black slab, taller than the survey mast. Every instrument aimed at it reports the same temperature as the observer's hand."),
+		  225.f, 14200.f },
 	};
 
+	int32 SpawnedSiteCount = 0;
 	for (const FLFSiteSeed& Seed : SiteSeeds)
 	{
 		const float Rad = FMath::DegreesToRadians(Seed.BearingDeg);
@@ -172,6 +179,7 @@ void ALFBlockoutGenerator::BeginPlay()
 			Site->DisplayName = FText::FromString(Seed.Name);
 			Site->Lore = FText::FromString(Seed.Lore);
 			SetSpawnedLabel(Site, FString::Printf(TEXT("LF_Site_%s"), Seed.Id));
+			++SpawnedSiteCount;
 		}
 	}
 
@@ -196,7 +204,7 @@ void ALFBlockoutGenerator::BeginPlay()
 		}
 	}
 
-	UE_LOG(LogLFWorld, Display, TEXT("LFBlockoutGenerator: landing basin spawned (seed 1337) + workbench + creatures."));
+	UE_LOG(LogLFWorld, Display, TEXT("LFBlockoutGenerator: landing basin spawned (seed 1337) + workbench + creatures; %d discovery sites."), SpawnedSiteCount);
 }
 
 void ALFBlockoutGenerator::SpawnBlock(const FString& MeshPath, const FString& MaterialPath, const FTransform& Transform)

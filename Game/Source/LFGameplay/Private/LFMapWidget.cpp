@@ -17,7 +17,7 @@ namespace
 	constexpr float LFMapSize = 440.f;
 	/** The map covers radius +/- this many cm around the basin origin (seeded sites reach 17,500). */
 	constexpr float LFMapWorldRadius = 18000.f;
-	/** Number of numbered site markers the plan can show (the basin seeds seven sites). */
+	/** Number of numbered site markers the plan can show (the basin seeds nine sites). */
 	constexpr int32 LFMapMaxMarkers = 16;
 
 	/** World X/Y -> plan pixels (north = +Y up). Positions beyond the basin are clamped. */

@@ -437,3 +437,15 @@ akama_world_smoke.mjs 17/17.
 - Verified the package: -lfaccounttest PASS (fresh account -> create Pathfinder -> load seq 1 -> save seq 2), -lfautotest authority 9/0 + build checks 4/0 + demolish 3/0 + discovery 3/0, -lfvisualqa 5 screenshots with RequestExit(0) (pixel stats non-degenerate; images not viewed).
 - Fixed a packaged self-test failure: settlement territory was 2D-only, so a floating settlement anchored at Z=10570 claimed ground at Z=298 and correctly-for-own-griefing refused the funded build. ALFSettlementRegistry::FindSettlementAt now requires |Anchor.Z - Site.Z| <= 3000 cm (3ec86f8). The dev world doc was cleaned of floating test structures/settlements (8->1 structures, 6->5 settlements; backup kept).
 - The build self-check now picks a site the builder is allowed to use (16-direction sweep, then rings outward); root cause: the authority checks teleport the pawn to a resource node that can sit inside another player settlement. Patch committed inside 1a681ea. Latest dev harness on the same exe: 24/24 gates PASS. Audit: Documentation/AUDITS/2026-12-28-packaged-refresh-final.md.
+
+## 2026-12-28 - two more discovery sites + trade wire-probe counterparty fallback (T-064)
+- `LFBlockoutGenerator::SiteSeeds` gained two authored sites with stable ids and lore:
+  `Site_Glass_Tide` ("Glass Tide", 110 deg, 8200 cm) and `Site_Quiet_Monolith` ("Quiet Monolith",
+  225 deg, 14200 cm). The generator now logs the spawned count:
+  `landing basin spawned ...; 9 discovery sites`. Map marker comment updated to nine.
+- Trade wire probe flake fixed: `ArmTradeWireProbe` could report "no ready counterparty near the
+  remote client" because the end-to-end trade check had just teleported the other ready players
+  20,000 cm away. It now pulls any other ready player next to the armed client first, then re-checks.
+- Verified: 2-client harness 100 s -> 24/24 gates PASS; discovery self-check 3/0 using the new
+  `Site_Quiet_Monolith` (journal 9 sites). Evidence:
+  `Documentation/AUDITS/2026-12-28-two-more-discovery-sites-r2.md` (r1 = the counterparty failure).
