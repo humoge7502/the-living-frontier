@@ -387,3 +387,11 @@ Supersedes the snapshots above.
 - The HUD OBJECTIVES checklist now includes three longer-term milestones (chart 3 sites, build 3
   structures, reach level 5) derived from replicated state. 24/24 harness gates PASS.
   Evidence: `Documentation/AUDITS/2026-12-28-hud-milestone-objectives.md`.
+## 2026-12-28 - second world event: Salvage Rush (T-067)
+
+- `ALFWorldEventDirector` alternates Aether Bloom (ferrite yield x2) and Salvage Rush (harvest
+  credits x2, replicated). `ALFResourceNode::Harvest` doubles the credit bounty during it; the HUD
+  event line shows the Salvage Rush text. Hooks `-lfeventinterval` / `-lfeventstart`.
+- Evidence: standalone runs logged the rotation and `Salvage Rush doubled the harvest credits ...
+  to 10` (base 5); standard harness 24/24 gates PASS. Details:
+  `Documentation/AUDITS/2026-12-28-salvage-rush.md`.

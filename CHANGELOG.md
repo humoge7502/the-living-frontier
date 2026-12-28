@@ -462,3 +462,17 @@ akama_world_smoke.mjs 17/17.
 - ULFMissionComponent on every character: First Light (survey 1 site) -> Foothold (build 1 structure) -> Cartographer's Ledger (survey 3) -> Frontier Steward (build 3 + level 2); each mission has ordered prerequisites and a one-time credit+XP reward, evaluated every 0.5 s against server-owned state.
 - Completed mission ids replicate (CompletedMissions, max 64) and persist in the character document; backend validatePayload accepts optional missions (safe ids, no duplicates, max 64; legacy saves -> []). New nakama_missions_smoke.mjs 11/11 PASS; backend runner now 6 suites / 123 checks.
 - Headless evidence: First Light + Foothold completed with rewards logged; Postgres char_Pilot-9A740E53 missions [mission_first_light, mission_foothold] credits 110 level 3; a second login restored 2 completed missions without re-awarding. Audit: Documentation/AUDITS/2026-12-28-mission-chain.md.
+
+## 2026-12-28 - second world event: Salvage Rush (T-067)
+- `ALFWorldEventDirector` now alternates two events: Aether Bloom (ferrite yield x2) and
+  **Salvage Rush** (harvest credits x2, replicated `bSalvageRushActive` + OnRep). The rotation
+  reuses the 150 s interval; hooks `-lfeventinterval=<s>` and `-lfeventstart=1` shorten/rotate for
+  verification.
+- `ALFResourceNode::Harvest` doubles the credit bounty during Salvage Rush (same server-side gate
+  as the Bloom yield multiplier); HUD event line shows the Salvage Rush text.
+- Evidence: standalone listen server runs logged the rotation (`Aether Bloom ended ... Salvage Rush
+  begins`) and the doubled bounty (`Salvage Rush doubled the harvest credits ... to 10`, base 5).
+  Standard 2-client harness 100 s: 24/24 gates PASS
+  (`Documentation/AUDITS/2026-12-28-salvage-rush-event.md`). Details:
+  `Documentation/AUDITS/2026-12-28-salvage-rush.md`.
+- Not persisted (schedule restarts each load), no harness gate for the rotation.

@@ -403,9 +403,16 @@ void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 	if (WorldEventText)
 	{
 		const ALFWorldEventDirector* Director = ALFWorldEventDirector::Find(this);
-		WorldEventText->SetText(FText::FromString((Director && Director->IsBloomActive())
-			? FString(TEXT("WORLD EVENT: Aether Bloom - Ferrite yield x2"))
-			: FString()));
+		FString EventLine;
+		if (Director && Director->IsBloomActive())
+		{
+			EventLine = TEXT("WORLD EVENT: Aether Bloom - Ferrite yield x2");
+		}
+		else if (Director && Director->IsSalvageRushActive())
+		{
+			EventLine = TEXT("WORLD EVENT: Salvage Rush - Harvest credits x2");
+		}
+		WorldEventText->SetText(FText::FromString(EventLine));
 	}
 	if (PersistText)
 	{

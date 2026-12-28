@@ -99,7 +99,16 @@ bool ALFResourceNode::Harvest(ALivingFrontierCharacter* Collector)
 	Collector->AddResource(ResourceId, Yield);
 	// Server-authoritative bounty: paid from the same gate as the resource, so a client cannot
 	// mint credits by calling this directly (AddCredits no-ops without authority anyway).
-	Collector->AddCredits(CreditBountyPerHarvest);
+	int32 Bounty = CreditBountyPerHarvest;
+	if (const ALFWorldEventDirector* BountyDirector = ALFWorldEventDirector::Find(this))
+	{
+		if (BountyDirector->IsSalvageRushActive())
+		{
+			Bounty *= 2;
+			UE_LOG(LogLFGameplay, Log, TEXT("LF WorldEvent: Salvage Rush doubled the harvest credits at %s to %d."), *GetName(), Bounty);
+		}
+	}
+	Collector->AddCredits(Bounty);
 	// Gathering is the primary XP source: it rewards the loop the game is actually built around
 	// rather than an abstract kill count. Scaled by yield so richer nodes are worth more.
 	Collector->AwardXp(XpPerHarvest);

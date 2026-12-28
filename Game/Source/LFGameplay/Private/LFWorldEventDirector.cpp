@@ -21,6 +21,7 @@ void ALFWorldEventDirector::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 
 	DOREPLIFETIME(ALFWorldEventDirector, bBloomActive);
+	DOREPLIFETIME(ALFWorldEventDirector, bSalvageRushActive);
 }
 
 ALFWorldEventDirector* ALFWorldEventDirector::Find(const UObject* WorldContextObject)
@@ -51,6 +52,21 @@ void ALFWorldEventDirector::BeginPlay()
 		UE_LOG(LogLFGameplay, Log, TEXT("LF WorldEvent: first bloom delay overridden to %.1fs by the command line."), OverrideDelay);
 	}
 	// The timer restarts on every load; a reloaded session simply waits for its first bloom.
+	// Test hook: shorten the gap between events so the rotation (Bloom -> Salvage Rush) can be
+	// observed inside a short verification run.
+	float OverrideInterval = 0.f;
+	if (FParse::Value(FCommandLine::Get(), TEXT("lfeventinterval="), OverrideInterval) && OverrideInterval > 0.f)
+	{
+		NextBloomIntervalSeconds = OverrideInterval;
+		UE_LOG(LogLFGameplay, Log, TEXT("LF WorldEvent: event interval overridden to %.1fs by the command line."), OverrideInterval);
+	}
+	// Test hook: -lfeventstart=1 makes the first event a Salvage Rush so the credit-doubling path
+	// can be exercised in a short verification run.
+	int32 StartIndex = 0;
+	if (FParse::Value(FCommandLine::Get(), TEXT("lfeventstart="), StartIndex) && StartIndex == 1)
+	{
+		bNextEventIsSalvage = true;
+	}
 	NextBloomInSeconds = FirstBloomDelaySeconds;
 }
 
@@ -72,12 +88,27 @@ void ALFWorldEventDirector::Tick(float DeltaSeconds)
 			EndBloom();
 		}
 	}
+	else if (bSalvageRushActive)
+	{
+		SalvageRemaining -= DeltaSeconds;
+		if (SalvageRemaining <= 0.f)
+		{
+			EndSalvage();
+		}
+	}
 	else
 	{
 		NextBloomInSeconds -= DeltaSeconds;
 		if (NextBloomInSeconds <= 0.f)
 		{
-			BeginBloom();
+			if (bNextEventIsSalvage)
+			{
+				BeginSalvage();
+			}
+			else
+			{
+				BeginBloom();
+			}
 		}
 	}
 }
@@ -86,6 +117,7 @@ void ALFWorldEventDirector::BeginBloom()
 {
 	bBloomActive = true;
 	BloomRemaining = BloomDurationSeconds;
+	bNextEventIsSalvage = false;
 	UE_LOG(LogLFGameplay, Log, TEXT("LF WorldEvent: Aether Bloom begins - ferrite yield x2 for %.0fs."), BloomDurationSeconds);
 }
 
@@ -94,6 +126,7 @@ void ALFWorldEventDirector::EndBloom()
 	bBloomActive = false;
 	BloomRemaining = 0.f;
 	NextBloomInSeconds = NextBloomIntervalSeconds;
+	bNextEventIsSalvage = true;
 	UE_LOG(LogLFGameplay, Log, TEXT("LF WorldEvent: Aether Bloom ended - ferrite yield back to x1."));
 }
 
@@ -102,4 +135,26 @@ void ALFWorldEventDirector::OnRep_Bloom()
 	// Client-side notification only; the HUD reads IsBloomActive() each tick.
 	UE_LOG(LogLFGameplay, Log, TEXT("LF WorldEvent: client sees Aether Bloom = %s."),
 		bBloomActive ? TEXT("active") : TEXT("ended"));
+}
+
+void ALFWorldEventDirector::BeginSalvage()
+{
+	bSalvageRushActive = true;
+	SalvageRemaining = BloomDurationSeconds;
+	UE_LOG(LogLFGameplay, Log, TEXT("LF WorldEvent: Salvage Rush begins - harvest credits x2 for %.0fs."), BloomDurationSeconds);
+}
+
+void ALFWorldEventDirector::EndSalvage()
+{
+	bSalvageRushActive = false;
+	SalvageRemaining = 0.f;
+	NextBloomInSeconds = NextBloomIntervalSeconds;
+	bNextEventIsSalvage = false;
+	UE_LOG(LogLFGameplay, Log, TEXT("LF WorldEvent: Salvage Rush ended - harvest credits back to x1."));
+}
+
+void ALFWorldEventDirector::OnRep_Salvage()
+{
+	UE_LOG(LogLFGameplay, Log, TEXT("LF WorldEvent: client sees Salvage Rush = %s."),
+		bSalvageRushActive ? TEXT("active") : TEXT("ended"));
 }
