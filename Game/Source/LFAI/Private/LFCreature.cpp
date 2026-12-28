@@ -97,6 +97,7 @@ void ALFCreature::DecideState(float DeltaSeconds)
 	StateTimer += DeltaSeconds;
 	DecisionTimer -= DeltaSeconds;
 	LungeCooldown = FMath::Max(0.f, LungeCooldown - DeltaSeconds);
+	HerdAlarmTimer = FMath::Max(0.f, HerdAlarmTimer - DeltaSeconds);
 
 	// Creatures used to react only to GetFirstPlayerController()'s pawn, which on a listen server
 	// is always the host: remote clients were invisible to the wildlife. Target the nearest player.
@@ -199,12 +200,23 @@ void ALFCreature::DecideState(float DeltaSeconds)
 	}
 	else
 	{
-		// Grazers flee a nearby predator first (the nearer danger), then a player.
+		// Grazers flee a nearby predator first (the nearer danger), then a player, then a herd
+		// alarm raised by a herd-mate that already saw the threat.
 		ALFCreature* Predator = FindNearestPredator(PreyFleeRadiusCm);
-		if (Predator || bPlayerNear)
+		const bool bDirectThreat = Predator || bPlayerNear;
+		if (bDirectThreat || HerdAlarmTimer > 0.f)
 		{
+			const FVector ThreatLocation = Predator ? Predator->GetActorLocation()
+				: (bPlayerNear ? PlayerPawn->GetActorLocation() : HerdThreatLocation);
+			if (bDirectThreat && State != ECreatureState::Flee)
+			{
+				// The first grazer to see the threat raises the alarm for the rest of the herd.
+				HerdThreatLocation = ThreatLocation;
+				HerdAlarmTimer = HerdAlarmSeconds;
+				AlarmNearbyGrazers(ThreatLocation);
+			}
 			EnterState(ECreatureState::Flee);
-			FVector Away = GetActorLocation() - (Predator ? Predator->GetActorLocation() : PlayerPawn->GetActorLocation());
+			FVector Away = GetActorLocation() - ThreatLocation;
 			Away.Z = 0.f;
 			if (!Away.Normalize())
 			{
@@ -256,6 +268,42 @@ void ALFCreature::DecideState(float DeltaSeconds)
 			*GetName(), StateName(Before), StateName(State),
 			PlayerPawn ? *PlayerPawn->GetName() : TEXT("none"));
 	}
+}
+
+void ALFCreature::ReceiveHerdAlarm(const FVector& ThreatLocation)
+{
+	if (bPredated || bIsPredator || State == ECreatureState::Flee)
+	{
+		return;
+	}
+	HerdThreatLocation = ThreatLocation;
+	HerdAlarmTimer = HerdAlarmSeconds;
+	UE_LOG(LogLFAI, Log, TEXT("LF Ecology: %s alerted by herd to threat at %s."),
+		*GetName(), *ThreatLocation.ToCompactString());
+}
+
+int32 ALFCreature::AlarmNearbyGrazers(const FVector& ThreatLocation)
+{
+	int32 Alarmed = 0;
+	if (!GetWorld() || HerdAlarmRadiusCm <= 0.f)
+	{
+		return 0;
+	}
+	for (TActorIterator<ALFGrazer> It(GetWorld()); It; ++It)
+	{
+		ALFGrazer* Other = *It;
+		if (!Other || Other == this || Other->IsPredated())
+		{
+			continue;
+		}
+		if (FVector::DistSquared(GetActorLocation(), Other->GetActorLocation()) <= FMath::Square(HerdAlarmRadiusCm)
+			&& Other->HerdAlarmTimer <= 0.f && Other->State != ECreatureState::Flee)
+		{
+			Other->ReceiveHerdAlarm(ThreatLocation);
+			++Alarmed;
+		}
+	}
+	return Alarmed;
 }
 
 void ALFCreature::EnterState(ECreatureState NewState)

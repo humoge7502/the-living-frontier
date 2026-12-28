@@ -183,15 +183,22 @@ void ALFBlockoutGenerator::BeginPlay()
 		}
 	}
 
-	// Creatures: passive grazers near the basin, one predator deeper out.
-	for (int32 i = 0; i < 4; ++i)
+	// Creatures: a grazer herd near the basin, one predator deeper out. The grazers share a herd
+	// centre (within HerdAlarmRadiusCm of each other) instead of being scattered over the whole
+	// 2500-7000 band, so they graze together and a herd alarm can actually reach a herd-mate.
 	{
-		const FVector Pos = RandomGroundPoint(Stream, 2500.f, 7000.f) + FVector(0.f, 0.f, 125.f);
-		FActorSpawnParameters Params;
-		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-		if (ALFGrazer* Grazer = World->SpawnActor<ALFGrazer>(ALFGrazer::StaticClass(), FTransform(FRotator(0.f, Stream.FRandRange(0.f, 360.f), 0.f), Pos, FVector::OneVector), Params))
+		const FVector HerdCentre = RandomGroundPoint(Stream, 2600.f, 4200.f);
+		for (int32 i = 0; i < 4; ++i)
 		{
-			SetSpawnedLabel(Grazer, FString::Printf(TEXT("LF_Grazer_%02d"), i));
+			const float OffsetAngle = Stream.FRandRange(0.f, 2.f * PI);
+			const float OffsetRadius = Stream.FRandRange(250.f, 700.f);
+			const FVector Pos = HerdCentre + FVector(FMath::Cos(OffsetAngle) * OffsetRadius, FMath::Sin(OffsetAngle) * OffsetRadius, 0.f) + FVector(0.f, 0.f, 125.f);
+			FActorSpawnParameters Params;
+			Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			if (ALFGrazer* Grazer = World->SpawnActor<ALFGrazer>(ALFGrazer::StaticClass(), FTransform(FRotator(0.f, Stream.FRandRange(0.f, 360.f), 0.f), Pos, FVector::OneVector), Params))
+			{
+				SetSpawnedLabel(Grazer, FString::Printf(TEXT("LF_Grazer_%02d"), i));
+			}
 		}
 	}
 	{

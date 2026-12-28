@@ -110,6 +110,23 @@ private:
 	UPROPERTY(EditDefaultsOnly, Category = "LF|Creature")
 	float MaxWanderSeconds = 12.f;
 
+	/**
+	 * Grazers only: radius within which a grazer that first sees a threat alarms its herd-mates,
+	 * so they flee even before the threat enters their own sense radius. 0 disables the alarm.
+	 */
+	UPROPERTY(EditDefaultsOnly, Category = "LF|Creature")
+	float HerdAlarmRadiusCm = 1400.f;
+
+	/** Seconds a herd alarm keeps a grazer fleeing from the reported threat location. */
+	UPROPERTY(EditDefaultsOnly, Category = "LF|Creature")
+	float HerdAlarmSeconds = 4.f;
+
+	/** Called on a grazer that hears the alarm: starts fleeing the reported threat location. */
+	void ReceiveHerdAlarm(const FVector& ThreatLocation);
+
+	/** Raises the alarm on every other living grazer within HerdAlarmRadiusCm. Returns how many. */
+	int32 AlarmNearbyGrazers(const FVector& ThreatLocation);
+
 	/** How long a caught grazer stays hidden before it respawns at its home point. */
 	static constexpr float PredationRespawnSeconds = 45.f;
 
@@ -124,4 +141,7 @@ private:
 	float LungeCooldown = 0.f;
 	/** Dwell time rolled when entering Feed or Sleep (0 in other states). */
 	float StateDuration = 0.f;
+	/** Remaining seconds of a herd alarm (grazer) and the threat location it reported. */
+	float HerdAlarmTimer = 0.f;
+	FVector HerdThreatLocation = FVector::ZeroVector;
 };

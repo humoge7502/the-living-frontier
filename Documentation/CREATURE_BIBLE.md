@@ -53,6 +53,13 @@ mesh at BeginPlay and keeps the primitive body if the asset is missing. Head is 
   A lunge that connects deals 12 damage. After a kill it turns to the carcass and enters `Feed` before moving
   on; with nothing to hunt it completes a patrol leg and enters `Sleep`. A player inside its sense radius wakes
   a sleeping predator, which switches straight to `Chase`.
+- **Herd alarm (grazers)**: the first grazer that sees a direct threat (predator within `PreyFleeRadiusCm` or
+  player within `SenseRadiusCm`) records the threat location and alarms every other living grazer within
+  `HerdAlarmRadiusCm` (1400 cm). Alarmed grazers flee from the reported location for `HerdAlarmSeconds` (4 s)
+  even when the threat is outside their own sense radius (`LF Ecology: <name> alerted by herd to threat at ...`).
+  The four basin grazers spawn as a cluster around a shared herd centre (deterministic seed stream) so the
+  alarm reaches herd-mates. Verified 2026-12-28: a standalone headless server logged one herd alert followed
+  0.4 s later by the alerted grazer's `Wander -> Flee` (see `AUDITS/2026-12-28-herd-alarm.md`).
 - Both species log state transitions for QA (`LF Ecology: <creature> <From> -> <To> (nearest player ...)`).
   Verified 2026-12-28: a standalone headless server produced 14 Feed/Sleep transitions in ~75 s (including
   `Chase -> Feed` after a real kill) and a 2-client 100 s harness run produced 49 transitions with all 26
@@ -60,7 +67,8 @@ mesh at BeginPlay and keeps the primitive body if the asset is missing. Head is 
 
 ## Not implemented / planned
 
-- No neutral wildlife, rare creatures, territorial behaviour, pack/herd group AI, reproduction, dynamic spawning,
+- No neutral wildlife, rare creatures, territorial behaviour, flocking/formation steering or regroup behaviour
+  (herd alarm propagation exists, but fleeing grazers move independently), reproduction, dynamic spawning,
   creature progression or environmental (weather/time) responses. Feeding and sleeping are activity-driven, not
   day-night or weather driven; the states are server-only and not yet replicated for animation.
 - No creature sounds, vocalisations, locomotion or attack animation.
