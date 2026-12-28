@@ -1,4 +1,4 @@
-# 2026-12-28 - Backend suites in CI: ephemeral Nakama + Postgres, one-command runner (T-055)
+# 2026-12-28 - Backend suites in CI: ephemeral Nakama + Postgres, one-command runner (T-056)
 
 ## Problem
 
