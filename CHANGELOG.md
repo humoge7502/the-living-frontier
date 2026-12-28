@@ -431,3 +431,9 @@ akama_world_smoke.mjs 17/17.
   and reset the 8 s regen delay; the isolated r2 run passes (`health 420 -> 440`, max 440).
 - Verified: 2-client harness 100 s -> 24/24 gates PASS; authority checks 9 passed / 0 failed.
   Evidence: `Documentation/AUDITS/2026-12-28-levelup-heal-r2.md` (r1 = the predator-interference fail).
+
+## 2026-12-28 - packaged Windows candidate refreshed; settlement vertical-band guard (T-063)
+- Repackaged Dist\Windows from the 14:15:23 Game exe (RunUAT BuildCookRun BUILD SUCCESSFUL): 831 MB staged Windows Development build; previous package kept as Dist\Windows_2026-12-28_pre_package_prev.
+- Verified the package: -lfaccounttest PASS (fresh account -> create Pathfinder -> load seq 1 -> save seq 2), -lfautotest authority 9/0 + build checks 4/0 + demolish 3/0 + discovery 3/0, -lfvisualqa 5 screenshots with RequestExit(0) (pixel stats non-degenerate; images not viewed).
+- Fixed a packaged self-test failure: settlement territory was 2D-only, so a floating settlement anchored at Z=10570 claimed ground at Z=298 and correctly-for-own-griefing refused the funded build. ALFSettlementRegistry::FindSettlementAt now requires |Anchor.Z - Site.Z| <= 3000 cm (3ec86f8). The dev world doc was cleaned of floating test structures/settlements (8->1 structures, 6->5 settlements; backup kept).
+- The build self-check now picks a site the builder is allowed to use (16-direction sweep, then rings outward); root cause: the authority checks teleport the pawn to a resource node that can sit inside another player settlement. Patch committed inside 1a681ea. Latest dev harness on the same exe: 24/24 gates PASS. Audit: Documentation/AUDITS/2026-12-28-packaged-refresh-final.md.
