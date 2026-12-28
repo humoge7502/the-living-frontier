@@ -519,3 +519,6 @@ Supersedes the snapshots above.
 
 ## 2026-12-29 - known issue KI-035: intermittent trade-wire probe failure (T-105)
 - Recorded the intermittent `Client->server trade RPC` wire-probe failure from T-104 run 1 (20/26; `insufficient_credits: balance 0` from a client character; chained gates skipped; e2e trade, authority 16 and panels passed; immediate re-run 26/26 on the same exe). Root cause undetermined - see `Documentation/KNOWN_ISSUES.md` KI-035. Docs only; no code change.
+
+## 2026-12-29 - rebuild after the reverted trade-wire experiment, baseline restored (T-107)
+- The exe on disk had been left as the experimental build (01:18:07, 23/26) after the KI-035 experiment was reverted. Win64 Development rebuilt from HEAD `89ee06d` (exe 01:29:10) and the 2-client 100 s harness re-run: **26/26 gates PASS**, authority **15 passed / 0 failed**, all trade-wire gates (request/accept/cancel), chat, sprint, demolish, e2e trade and panel probes PASS. No code change. Evidence: `Documentation/AUDITS/2026-12-29-rebuild-after-revert.md`.
