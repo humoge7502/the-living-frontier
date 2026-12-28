@@ -602,6 +602,53 @@ void ALFAutoTestReporter::Tick(float DeltaSeconds)
 				}
 			}
 		}
+		// Character sheet probe: simulated K key tap through the real input path
+		// (InputKey -> BindKey(EKeys::K) -> ToggleCharacterSheet), checked on the next input tick.
+		if (CharSheetProbeStage < 3)
+		{
+			CharSheetProbeElapsed += DeltaSeconds;
+			if (CharSheetProbeStage == 0 && CharSheetProbeElapsed >= 22.f)
+			{
+				CharSheetProbeStage = 1;
+				if (ALFPlayerController* PC = Cast<ALFPlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
+				{
+					PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::K, IE_Pressed, 1.f));
+					PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::K, IE_Released, 0.f));
+				}
+			}
+			else if (CharSheetProbeStage == 1 && CharSheetProbeElapsed >= 23.f)
+			{
+				CharSheetProbeStage = 2;
+				if (ALFPlayerController* PC = Cast<ALFPlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
+				{
+					if (PC->IsCharacterSheetOpen())
+					{
+						UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest CLIENT: character sheet probe PASS - character sheet opened."));
+					}
+					else
+					{
+						UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest CLIENT: CHARACTER SHEET PROBE FAILED - character sheet did not open."));
+					}
+					PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::K, IE_Pressed, 1.f));
+					PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::K, IE_Released, 0.f));
+				}
+			}
+			else if (CharSheetProbeStage == 2 && CharSheetProbeElapsed >= 24.f)
+			{
+				CharSheetProbeStage = 3;
+				if (ALFPlayerController* PC = Cast<ALFPlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
+				{
+					if (!PC->IsCharacterSheetOpen())
+					{
+						UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest CLIENT: character sheet probe PASS - character sheet closed."));
+					}
+					else
+					{
+						UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest CLIENT: CHARACTER SHEET PROBE FAILED - character sheet did not close."));
+					}
+				}
+			}
+		}
 		TickAccumulator += DeltaSeconds;
 		if (TickAccumulator >= 1.f)
 		{

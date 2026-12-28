@@ -376,6 +376,12 @@ private:
 	float SocialProbeElapsed = 0.f;
 	int32 SocialProbeStage = 0;
 
+	/**
+	 * Client-side character-sheet probe: simulated K key tap, open then closed check. Stage 0..3.
+	 */
+	float CharSheetProbeElapsed = 0.f;
+	int32 CharSheetProbeStage = 0;
+
 	float TickAccumulator = 0.f;
 
 	/**

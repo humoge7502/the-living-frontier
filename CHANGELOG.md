@@ -364,3 +364,14 @@ akama_world_smoke.mjs 17/17.
 - .github/workflows/ci.yml: new backend-integration job (ubuntu-latest, Node 22) starts the compose stack with placeholder dev env, waits for health, runs the suites with --world, prints Nakama logs on failure and always tears down with down -v.
 - README: Backend tests subsection.
 - Verified locally: dev stack 5/5 suites PASS; fresh isolated compose stack (alternate ports, new volume) 6/6 suites PASS = 137 checks including the world suite starting from an absent world document. Audit: Documentation/AUDITS/2026-12-28-backend-ci.md.
+
+## 2026-12-28 - character / equipment sheet (K) (T-057)
+- New all-C++ UMG `ULFCharacterSheetWidget`: pilot name (PlayerState), health now / level-scaled max,
+  stamina, level and XP to next level, credits, structures built, sites charted, and an EQUIPMENT
+  section that names the Survey Scanner and its 6.5 m reach (or explains how to craft it). Opened /
+  closed with K or Escape; the other panels close it and it closes them.
+- Probe: simulated K key tap through `APlayerController::InputKey -> BindKey(EKeys::K) ->
+  ToggleCharacterSheet`, checked on the next input tick. New harness gate "Character sheet open/close".
+- Verified: 2-client harness 100 s -> 22/22 gates PASS; authority checks 9 passed / 0 failed.
+  Evidence: `Documentation/AUDITS/2026-12-28-character-sheet-2client.md`.
+- Not asserted: the rendered sheet text, or a screenshot.

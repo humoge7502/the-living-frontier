@@ -395,6 +395,15 @@ $results['Social panel open/close'] = [pscustomobject]@{
              elseif ($socialFail) { 'SOCIAL PROBE FAILED - see client logs' }
              else { 'social probe did not report' }
 }
+$sheetOpenPass = Select-String -InputObject $clientAll -Pattern 'character sheet probe PASS - character sheet opened' -Quiet
+$sheetClosePass = Select-String -InputObject $clientAll -Pattern 'character sheet probe PASS - character sheet closed' -Quiet
+$sheetFail = Select-String -InputObject $clientAll -Pattern 'CHARACTER SHEET PROBE FAILED' -Quiet
+$results['Character sheet open/close'] = [pscustomobject]@{
+    Pass = ($sheetOpenPass -and $sheetClosePass -and -not $sheetFail)
+    Detail = if ($sheetOpenPass -and $sheetClosePass) { 'character sheet probe PASS - opened and closed on both clients' }
+             elseif ($sheetFail) { 'CHARACTER SHEET PROBE FAILED - see client logs' }
+             else { 'character sheet probe did not report' }
+}
 $results['Crafting panel open/close'] = [pscustomobject]@{
     Pass = ($craftOpenPass -and $craftClosePass -and -not $craftFail)
     Detail = if ($craftOpenPass -and $craftClosePass) { 'crafting probe PASS - opened and closed on both clients' }

@@ -13,6 +13,7 @@ class ULFInventoryWidget;
 class ULFMapWidget;
 class ULFCraftingWidget;
 class ULFSocialWidget;
+class ULFCharacterSheetWidget;
 
 /**
  * Project player controller. Its only addition over APlayerController is the trading panel:
@@ -83,6 +84,12 @@ public:
 	void CloseSocial();
 	bool IsSocialPanelOpen() const;
 
+	/** Character / equipment sheet (K): opens or closes the local stats + equipment panel. */
+	void ToggleCharacterSheet();
+	void OpenCharacterSheet();
+	void CloseCharacterSheet();
+	bool IsCharacterSheetOpen() const;
+
 	/**
 	 * Account session handed from the signed-in front-end to the game server. The local
 	 * controller reads ULFAccountSubsystem and provides the Nakama session token, the account id
@@ -143,6 +150,9 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<ULFSocialWidget> SocialWidget;
+
+	UPROPERTY()
+	TObjectPtr<ULFCharacterSheetWidget> CharacterSheetWidget;
 
 	bool bHasAccountSession = false;
 	FString AccountSessionToken;

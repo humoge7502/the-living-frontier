@@ -331,3 +331,12 @@ Supersedes the snapshots above.
   via a simulated O key through InputKey -> BindKey. Evidence:
   `Documentation/AUDITS/2026-12-28-social-panel-2client.md`.
 - Not asserted: the rendered roster text or screenshots.
+## 2026-12-28 - character / equipment sheet (T-057)
+
+- `ULFCharacterSheetWidget` (all-C++ UMG, key K) shows the replicated character sheet: pilot,
+  health/max, stamina, level + XP to next, credits, structures built, sites charted and the equipped
+  Survey Scanner with its 6.5 m reach.
+- Harness baseline is now 22/22 gates (2 clients, 100 s): the 21 above plus "Character sheet
+  open/close" via a simulated K key. Evidence:
+  `Documentation/AUDITS/2026-12-28-character-sheet-2client.md`.
+- Not asserted: the rendered sheet text or screenshots.
