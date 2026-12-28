@@ -17,6 +17,10 @@ namespace
 		{
 			return TEXT("Ferrite Shard");
 		}
+		if (Id == FName(TEXT("Medkit")))
+		{
+			return TEXT("Field Medkit");
+		}
 		return Id.ToString();
 	}
 }

@@ -33,9 +33,12 @@ Status: reflects the C++ implementation as of 2026-12-28. The visual character i
 - **Inventory** is a list of `{ResourceId, Count}` stacks (`FLFInventoryEntry`). The only world resource harvested is
   **FerriteShard** from 26 crystal nodes placed in the basin (seed 1337). Stacks persist through
   `FLFNakamaCharacterDoc.inventory` (max 64 entries server-side) and are restored on login.
+- **Field Medkit** (inventory stack id `Medkit`) is the one craftable consumable (2026-12-28): crafted at a
+  workbench for **2 × FerriteShard** (max 5 carried); pressing **H** consumes one to heal **40 health** (capped at
+  max health; using it at full health consumes nothing). It persists as a normal inventory stack.
 - **Survey Scanner** is the one piece of equipment: crafted at the workbench for **3 × FerriteShard** (one-time),
   it extends the interact/scan reach from 3.5 m to **6.5 m**. Shown on the character sheet (K).
-- **No other equipment, item durability, storage containers, consumables or weapon slots exist yet.** The
+- **No other equipment, item durability, storage containers or weapon slots exist yet.** The
   character sheet's EQUIPMENT section lists only the Survey Scanner.
 
 ## Verbs (controls)
@@ -44,7 +47,7 @@ Status: reflects the C++ implementation as of 2026-12-28. The visual character i
 `F` scan (survey a discovery site) · `B` build a structure at the site in front of the pawn · `X` demolish the
 targeted own structure (half the cost is refunded) · `I` inventory · `M` survey map · `C` crafting panel ·
 `O` social/players · `K` character sheet · `N` settlement overview · `L` missions · `J` survey archive ·
-`Enter` chat · `Esc` settings/close · `Trade` input action opens the trade panel.
+`H` use a Field Medkit · `Enter` chat · `Esc` settings/close · `Trade` input action opens the trade panel.
 
 ## Construction
 

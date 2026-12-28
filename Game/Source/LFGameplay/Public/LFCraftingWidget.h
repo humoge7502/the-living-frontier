@@ -32,6 +32,7 @@ public:
 
 private:
 	UFUNCTION() void OnCraftClicked();
+	UFUNCTION() void OnMedkitClicked();
 	UFUNCTION() void OnCloseClicked();
 
 	/** Updates the affordability text and the Craft button from the local character. */
@@ -40,6 +41,8 @@ private:
 	UPROPERTY() TObjectPtr<UBorder> Panel;
 	UPROPERTY() TObjectPtr<UTextBlock> StatusText;
 	UPROPERTY() TObjectPtr<UButton> CraftButton;
+	UPROPERTY() TObjectPtr<UTextBlock> MedkitStatusText;
+	UPROPERTY() TObjectPtr<UButton> MedkitButton;
 
 	bool bPanelOpen = false;
 };

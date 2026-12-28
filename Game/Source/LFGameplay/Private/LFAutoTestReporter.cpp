@@ -1143,6 +1143,35 @@ void ALFAutoTestReporter::RunAuthoritySelfCheck()
 		}
 	}
 
+	// Check 12: Field Medkit - consuming one heals 40 (capped at max) and removes the stack.
+	{
+		const int32 MedkitHealthBefore = Pawn->GetHealth();
+		const int32 MedkitDamage = FMath::Clamp(MedkitHealthBefore - 1, 1, 30);
+		// Damage and use happen synchronously in this one frame, so a predator cannot interleave
+		// (SetCanBeDamaged must NOT be turned off before TakeDamage - it would refuse the damage).
+		Pawn->TakeDamage(static_cast<float>(MedkitDamage), FDamageEvent(), nullptr, Pawn);
+		const int32 MedkitHealthDamaged = Pawn->GetHealth();
+		const int32 MedkitsBeforeMedkitCheck = Pawn->GetResourceCount(TEXT("Medkit"));
+		Pawn->AddResource(TEXT("Medkit"), 1);
+		const bool bMedkitUsed = Pawn->TryUseMedkit();
+		const int32 MedkitHealthAfter = Pawn->GetHealth();
+		const int32 MedkitCountAfter = Pawn->GetResourceCount(TEXT("Medkit"));
+		// Compare against the count before the check: an earlier run may have persisted a Medkit stack.
+		if (bMedkitUsed && MedkitHealthAfter == FMath::Min(Pawn->GetMaxHealth(), MedkitHealthDamaged + 40)
+			&& MedkitHealthAfter > MedkitHealthDamaged && MedkitCountAfter == MedkitsBeforeMedkitCheck)
+		{
+			++AuthorityChecksPassed;
+			UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: authority check 12 pass - Field Medkit healed %d -> %d and consumed the item (medkits left %d)."),
+				MedkitHealthDamaged, MedkitHealthAfter, MedkitCountAfter);
+		}
+		else
+		{
+			++AuthorityChecksFailed;
+			UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: AUTHORITY CHECK 12 FAILED - Field Medkit healed %d -> %d, used=%d, medkits left %d."),
+				MedkitHealthDamaged, MedkitHealthAfter, bMedkitUsed ? 1 : 0, MedkitCountAfter);
+		}
+	}
+
 	// Check 10 (deferred): damage the pawn now, verify out-of-combat regeneration later.
 	if (Pawn->GetHealth() > 0)
 	{

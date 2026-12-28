@@ -62,11 +62,16 @@ void ULFCraftingWidget::NativeConstruct()
 	AddText(TEXT("RECIPES"), 13, FLinearColor(0.95f, 0.9f, 0.55f));
 	AddText(TEXT("Survey Scanner  -  3 x Ferrite Shard"), 13, FLinearColor(0.86f, 0.92f, 0.96f));
 	AddText(TEXT("Extends the interact/scan reach from 3.5 m to 6.5 m. One-time craft."), 11, FLinearColor(0.78f, 0.83f, 0.88f));
+	AddText(TEXT("Field Medkit  -  2 x Ferrite Shard"), 13, FLinearColor(0.86f, 0.92f, 0.96f));
+	AddText(TEXT("Heals 40 health when used (H). Stacks up to 5."), 11, FLinearColor(0.78f, 0.83f, 0.88f));
 
 	StatusText = AddText(FString(), 12, FLinearColor(0.8f, 0.95f, 0.85f));
 
 	CraftButton = AddButton(TEXT("Craft Survey Scanner"));
 	CraftButton->OnClicked.AddDynamic(this, &ULFCraftingWidget::OnCraftClicked);
+	MedkitStatusText = AddText(FString(), 12, FLinearColor(0.8f, 0.95f, 0.85f));
+	MedkitButton = AddButton(TEXT("Craft Field Medkit"));
+	MedkitButton->OnClicked.AddDynamic(this, &ULFCraftingWidget::OnMedkitClicked);
 	UButton* CloseButton = AddButton(TEXT("Close (C / Esc)"));
 	CloseButton->OnClicked.AddDynamic(this, &ULFCraftingWidget::OnCloseClicked);
 
@@ -127,6 +132,33 @@ void ULFCraftingWidget::Refresh(ALivingFrontierCharacter* Character)
 		// by the server (it finds the nearest one), exactly like an E interaction.
 		CraftButton->SetIsEnabled(Character && !bOwned && Ferrite >= 3);
 	}
+
+	const int32 Medkits = Character ? Character->GetResourceCount(FName(TEXT("Medkit"))) : 0;
+	if (MedkitStatusText)
+	{
+		FString MedkitStatus;
+		if (!Character)
+		{
+			MedkitStatus = TEXT("No local character yet.");
+		}
+		else if (Medkits >= 5)
+		{
+			MedkitStatus = TEXT("Field Medkit: carrying the maximum (5). Press H to use one.");
+		}
+		else if (Ferrite >= 2)
+		{
+			MedkitStatus = FString::Printf(TEXT("Carrying %d Field Medkit(s); 2 Ferrite Shard per Medkit. Press Craft near a workbench; H uses one."), Medkits);
+		}
+		else
+		{
+			MedkitStatus = FString::Printf(TEXT("Carrying %d Field Medkit(s); need 2 Ferrite Shard for another (have %d). H uses one."), Medkits, Ferrite);
+		}
+		MedkitStatusText->SetText(FText::FromString(MedkitStatus));
+	}
+	if (MedkitButton)
+	{
+		MedkitButton->SetIsEnabled(Character && Medkits < 5 && Ferrite >= 2);
+	}
 }
 
 void ULFCraftingWidget::OnCraftClicked()
@@ -134,6 +166,14 @@ void ULFCraftingWidget::OnCraftClicked()
 	if (ALivingFrontierCharacter* Character = Cast<ALivingFrontierCharacter>(GetOwningPlayerPawn()))
 	{
 		Character->RequestCraftScanner();
+	}
+}
+
+void ULFCraftingWidget::OnMedkitClicked()
+{
+	if (ALivingFrontierCharacter* Character = Cast<ALivingFrontierCharacter>(GetOwningPlayerPawn()))
+	{
+		Character->RequestCraftMedkit();
 	}
 }
 

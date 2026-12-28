@@ -438,3 +438,10 @@ Supersedes the snapshots above.
   Content is code-verified and marks gaps truthfully (no remapping/controller/colour-blind
   presets; PC-only; no production deployment; dedicated server blocked by KI-007;
   release verdict: NOT RELEASE-READY). Docs only; no code changed.
+## 2026-12-28 - Field Medkit: craftable healing consumable (T-081)
+- New consumable: craft a Field Medkit at a workbench for 2 FerriteShard (max 5 carried, +60 XP); press H
+  to heal 40 health (capped at max; nothing consumed at full health). Server-authoritative craft/use RPCs
+  (no payload), persisted as a normal inventory stack. Crafting panel lists the recipe with a Craft Field
+  Medkit button; inventory label "Field Medkit"; HUD controls line lists H medkit.
+- Verified: Win64 build; 2-client 100 s harness 26/26 gates PASS, authority checks 11 passed / 0 failed
+  (new authority check 12). Evidence: `Documentation/AUDITS/2026-12-28-field-medkit-r3.md`.

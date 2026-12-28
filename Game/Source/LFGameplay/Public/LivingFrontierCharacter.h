@@ -225,6 +225,21 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "LF|Crafting")
 	void RequestCraftScanner();
 
+	/** Player-facing craft verb: crafts a Field Medkit at the nearest workbench in reach. */
+	UFUNCTION(BlueprintCallable, Category = "LF|Crafting")
+	void RequestCraftMedkit();
+
+	/** Player-facing use verb (Medkit): consumes one Field Medkit to heal. On a client it forwards to the server. */
+	UFUNCTION(BlueprintCallable, Category = "LF|Survival")
+	void RequestUseMedkit();
+
+	/**
+	 * Server-only. Consumes one Field Medkit ("Medkit" inventory stack) and heals MedkitHealAmount,
+	 * capped at the maximum health. Returns false (and consumes nothing) when already at full health
+	 * or carrying no Medkit.
+	 */
+	bool TryUseMedkit();
+
 protected:
 	void MoveForward(float Value);
 	void MoveRight(float Value);
@@ -273,6 +288,17 @@ protected:
 
 	/** Server-only. Nearest workbench within reach, then ALFWorkbench::TryCraftScanner. */
 	void TryCraftScannerNearby();
+
+	/** Client -> server Field Medkit craft request. Carries no target: the server finds a nearby workbench. */
+	UFUNCTION(Server, Reliable, WithValidation)
+	void ServerCraftMedkit();
+
+	/** Client -> server Field Medkit use request. No payload: the server decides from its own state. */
+	UFUNCTION(Server, Reliable, WithValidation)
+	void ServerUseMedkit();
+
+	/** Server-only. Nearest workbench within reach, then ALFWorkbench::TryCraftMedkit. */
+	void TryCraftMedkitNearby();
 
 	UFUNCTION()
 	void OnRep_Inventory();
@@ -451,6 +477,8 @@ private:
 	static constexpr int32 MaxMissions = 64;
 
 	static constexpr int32 BaseMaxHealth = 100;
+	/** Health restored by consuming one Field Medkit ("Medkit" inventory stack). */
+	static constexpr int32 MedkitHealAmount = 40;
 	/** Extra maximum health granted for every level above 1. */
 	static constexpr int32 HealthPerLevel = 10;
 

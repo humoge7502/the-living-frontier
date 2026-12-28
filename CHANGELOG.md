@@ -1,5 +1,17 @@
 # CHANGELOG
 
+## 2026-12-28 - Field Medkit: craftable healing consumable (T-081)
+- `ALFWorkbench::TryCraftMedkit` crafts a **Field Medkit** (`Medkit` inventory stack) for 2 × FerriteShard,
+  max 5 carried, +60 XP; `ALivingFrontierCharacter::TryUseMedkit` (UseMedkit action, H) consumes one to
+  heal 40 health capped at max (nothing consumed at full health). Server-authoritative: client
+  `RequestCraftMedkit` / `RequestUseMedkit` forward to Server RPCs with no payload; the server finds the
+  workbench / decides from its own state. Crafting panel adds the recipe + "Craft Field Medkit" button;
+  inventory shows "Field Medkit"; HUD controls mention H medkit. Persists as a normal inventory stack.
+- Verified: Win64 build; 2-client 100 s harness 26/26 gates PASS, authority checks 11 passed / 0 failed
+  (new authority check 12: `Field Medkit healed 600 -> 630 and consumed the item`). Evidence:
+  `Documentation/AUDITS/2026-12-28-field-medkit-r3.md`. r1/r2 failed only on the new check's own setup
+  (damage was refused while CanBeDamaged was off; then a leftover persisted Medkit broke the ==0 count).
+
 ## 2026-12-28 - required production docs completed (T-078)
 - Added the six required documents that were missing from `Documentation/`: `ACCESSIBILITY.md`,
   `PLATFORM_SUPPORT.md`, `OPERATIONS.md`, `RELEASE_CHECKLIST.md`, `CHARACTER_BIBLE.md`,

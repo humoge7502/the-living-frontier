@@ -98,3 +98,41 @@ bool ALFWorkbench::TryCraftScanner(ALivingFrontierCharacter* Collector)
 	}
 	return true;
 }
+
+bool ALFWorkbench::TryCraftMedkit(ALivingFrontierCharacter* Collector)
+{
+	if (!HasAuthority() || !Collector)
+	{
+		return false;
+	}
+	const FName MedkitId(TEXT("Medkit"));
+	const int32 Held = Collector->GetResourceCount(MedkitId);
+	if (Held >= MaxMedkits)
+	{
+		if (GEngine)
+		{
+			GEngine->AddOnScreenDebugMessage(-1, 3.f, FColor::Yellow,
+				FString::Printf(TEXT("Already carrying %d Field Medkits (max %d)."), Held, MaxMedkits));
+		}
+		return false;
+	}
+	if (!Collector->RemoveResource(RecipeResourceId, MedkitCost))
+	{
+		if (GEngine)
+		{
+			GEngine->AddOnScreenDebugMessage(-1, 3.f, FColor::Red,
+				FString::Printf(TEXT("Need %d x %s to craft a Field Medkit (have %d)."),
+					MedkitCost, *RecipeResourceId.ToString(), Collector->GetResourceCount(RecipeResourceId)));
+		}
+		return false;
+	}
+
+	Collector->AddResource(MedkitId, 1);
+	Collector->AwardXp(XpPerMedkit);
+	if (GEngine)
+	{
+		GEngine->AddOnScreenDebugMessage(-1, 4.f, FColor::Green,
+			FString::Printf(TEXT("Field Medkit crafted (now %d). Press H to use."), Collector->GetResourceCount(MedkitId)));
+	}
+	return true;
+}

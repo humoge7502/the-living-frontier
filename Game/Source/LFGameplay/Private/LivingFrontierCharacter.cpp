@@ -155,6 +155,7 @@ void ALivingFrontierCharacter::SetupPlayerInputComponent(UInputComponent* Player
 	PlayerInputComponent->BindAction(TEXT("Demolish"), IE_Pressed, this, &ALivingFrontierCharacter::DemolishStructure);
 	PlayerInputComponent->BindAction(TEXT("Scan"), IE_Pressed, this, &ALivingFrontierCharacter::Scan);
 	PlayerInputComponent->BindAction(TEXT("Journal"), IE_Pressed, this, &ALivingFrontierCharacter::ToggleJournal);
+	PlayerInputComponent->BindAction(TEXT("UseMedkit"), IE_Pressed, this, &ALivingFrontierCharacter::RequestUseMedkit);
 }
 
 void ALivingFrontierCharacter::ToggleJournal()
@@ -790,6 +791,110 @@ void ALivingFrontierCharacter::TryCraftScannerNearby()
 	{
 		Best->TryCraftScanner(this);
 	}
+}
+
+void ALivingFrontierCharacter::RequestCraftMedkit()
+{
+	if (HasAuthority())
+	{
+		TryCraftMedkitNearby();
+		return;
+	}
+	ServerCraftMedkit();
+}
+
+bool ALivingFrontierCharacter::ServerCraftMedkit_Validate()
+{
+	// No payload: the server finds the workbench itself, like ServerCraftScanner.
+	return true;
+}
+
+void ALivingFrontierCharacter::ServerCraftMedkit_Implementation()
+{
+	TryCraftMedkitNearby();
+}
+
+void ALivingFrontierCharacter::TryCraftMedkitNearby()
+{
+	if (!HasAuthority() || !GetWorld())
+	{
+		return;
+	}
+
+	ALFWorkbench* Best = nullptr;
+	float BestDist = InteractRangeCm + 100.f;
+	for (TActorIterator<ALFWorkbench> It(GetWorld()); It; ++It)
+	{
+		const float Dist = FVector::Dist(It->GetActorLocation(), GetActorLocation());
+		if (Dist <= BestDist)
+		{
+			BestDist = Dist;
+			Best = *It;
+		}
+	}
+	if (Best)
+	{
+		// The workbench re-checks the cost and the carried-medkit cap in its own transaction.
+		Best->TryCraftMedkit(this);
+	}
+}
+
+void ALivingFrontierCharacter::RequestUseMedkit()
+{
+	if (HasAuthority())
+	{
+		TryUseMedkit();
+		return;
+	}
+	ServerUseMedkit();
+}
+
+bool ALivingFrontierCharacter::ServerUseMedkit_Validate()
+{
+	// No payload: the server decides whether a Medkit is carried and the pawn is hurt.
+	return true;
+}
+
+void ALivingFrontierCharacter::ServerUseMedkit_Implementation()
+{
+	TryUseMedkit();
+}
+
+bool ALivingFrontierCharacter::TryUseMedkit()
+{
+	if (!HasAuthority() || Health <= 0)
+	{
+		return false;
+	}
+	if (Health >= GetMaxHealth())
+	{
+		if (GEngine)
+		{
+			GEngine->AddOnScreenDebugMessage(-1, 2.f, FColor::Yellow, TEXT("Health is already full - no Medkit used."));
+		}
+		return false;
+	}
+	if (!RemoveResource(FName(TEXT("Medkit")), 1))
+	{
+		if (GEngine)
+		{
+			GEngine->AddOnScreenDebugMessage(-1, 3.f, FColor::Red,
+				TEXT("No Field Medkit. Craft one at a workbench (2 Ferrite Shard)."));
+		}
+		return false;
+	}
+
+	const int32 Before = Health;
+	Health = FMath::Min(GetMaxHealth(), Health + MedkitHealAmount);
+	// The health change replicates to clients through Health's ReplicatedUsing property.
+	UE_LOG(LogLFGameplay, Log, TEXT("LF %s used a Field Medkit: health %d -> %d (medkits left %d)."),
+		*GetName(), Before, Health, GetResourceCount(FName(TEXT("Medkit"))));
+	if (GEngine)
+	{
+		GEngine->AddOnScreenDebugMessage(-1, 3.f, FColor::Green,
+			FString::Printf(TEXT("Field Medkit used: health %d -> %d."), Before, Health));
+	}
+	return true;
 }
 
 bool ALivingFrontierCharacter::TryDemolishTarget(AActor* Target)
