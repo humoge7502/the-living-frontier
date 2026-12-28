@@ -18,4 +18,21 @@ k6 (HTTP load) · Prometheus+Grafana · OWASP ZAP (web).
 ## Quality gates (initial targets)
 Unit pass 100% · 0 critical security vulns · 0 critical gameplay defects · 0 persistent-data loss ·
 0 dedicated-server crashes in soak test · 60 FPS on defined reference hardware (frame-percentile based).
+
+## Soak testing (long-duration)
+
+`Tools/build-tools/soak_test.ps1` runs a listen server + N clients for `-Minutes`, sampling
+working set / private bytes / server log size every `-SampleSeconds`, and reports database size
+and row-count deltas from the local compose stack. It counts fatal errors and ensures, aborts if
+a process exits, and writes `Documentation/AUDITS/<date>-soak-<minutes>m.md` + `.csv`.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File Tools\build-tools\soak_test.ps1 -Minutes 5 -ClientCount 2 -SampleSeconds 30
+```
+
+It stops every `LivingFrontier` process at start and at the end, so do not run it while another
+harness/build is active. It is a stability/memory measurement, not a gameplay gate. First result
+(2026-12-28, 5 min, 2 clients): PASS, 0 fatals/ensures, +27.5 MB working set over 292 s, DB +0.01 MB
+- see `Documentation/AUDITS/2026-12-28-soak-test.md`. Limits: headless (`-nullrhi`), short
+window, no network/GPU metrics.
 Never disable tests to go green; never hide warnings without documented justification.

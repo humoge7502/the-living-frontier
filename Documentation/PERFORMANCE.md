@@ -83,3 +83,24 @@ window label now distinguishes `simulation only, -nullrhi` from `real renderer, 
 crashed at startup in `dxilconv.dll` on a PSO-precompile thread (KI-031); the next run completed
 normally. Limits: single process, 720p windowed, no Insights/GPU-time counter, `-nosound`.
 Evidence: `Documentation/AUDITS/2026-12-28-real-renderer-perf.md` (`perf_real_render3.log`).
+
+## 2026-12-28 - first soak run (memory stability, headless, 2 clients)
+
+`Tools/build-tools/soak_test.ps1 -Minutes 5 -ClientCount 2 -SampleSeconds 30` - listen server +
+2 synthetic clients (`-nullrhi`), 10 samples over 292 s:
+
+| Metric | Value |
+|---|---|
+| Processes at every sample | 3 (server + 2 clients) |
+| Working set (all processes) | 991.1 -> 1018.6 MB (+27.5 MB) |
+| Peak working set | 1018.6 MB |
+| Private bytes | 756.7 -> 775.2 MB |
+| Server log | ~84 -> 141 KB (1,521 lines) |
+| Fatal / exception lines | 0 server, 0 clients |
+| Ensures | 0 |
+| PostgreSQL database | 10.96 -> 10.97 MB (+0.01 MB); +5 storage rows |
+
+Run result: **PASS**. The +27.5 MB is a short-window measurement; the 339 MB/hour linear
+extrapolation in the generated report is not a forecast. This is a headless stability/memory
+check, not a GPU or MMO-scale measurement. Evidence: `Documentation/AUDITS/2026-12-28-soak-5m.md`
+and `Documentation/AUDITS/2026-12-28-soak-test.md`.

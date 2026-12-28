@@ -96,6 +96,21 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File Tools\build-tools\multip
 - Deterministic event timing: `-lfautotest` sessions use the default world-event schedule (first
   event ~45 s) and ignore the persisted event snapshot, so event gates are repeatable.
 
+## 3b. Soak test (stability / memory / DB growth)
+
+For long-duration stability evidence (Phase 19), run:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File Tools\build-tools\soak_test.ps1 -Minutes 5 -ClientCount 2 -SampleSeconds 30
+```
+
+It launches a listen server plus `-ClientCount` clients, samples working set/private bytes/server
+log size every `-SampleSeconds`, records PostgreSQL size and row-count deltas, counts fatal
+errors and ensures, and writes `Documentation/AUDITS/<date>-soak-<minutes>m.md` (+ `.csv`). Exit
+code 0 only when the session ran its full length with zero fatal lines. It stops every
+`LivingFrontier` process at start and at the end - do not overlap it with the harness or a build.
+It is not a gameplay gate (use the harness for that) and `-nullrhi` numbers are not GPU figures.
+
 ## 4. Backend test suites
 
 With the dev stack running (throwaway dev accounts only):
