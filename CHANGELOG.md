@@ -259,3 +259,9 @@ akama_world_smoke.mjs 17/17.
 - Fixed: both RPCs require the game server's own Nakama account (world_main@livingfrontier.local via nk.accountGetId); others get forbidden.
   World smoke suite now signs in as the world account (25/25); world doc backed up and restored (seq 1393, 8 structures, 6 settlements).
   Evidence: Documentation/AUDITS/2026-12-28-world-rpc-access-control.md.
+
+
+## 2026-12-28 - backend authorization probe (T-049)
+- Tests/Security/nakama_authorization_probe.mjs: negative-path checks - 401 unauthenticated, normal player refused lf_load_world/lf_save_world
+  (forbidden, world seq unchanged), cross-account character isolation (B cannot read or change A's document). Result: 8/8 PASS.
+  Evidence: Documentation/AUDITS/2026-12-28-authz-probe.md.
