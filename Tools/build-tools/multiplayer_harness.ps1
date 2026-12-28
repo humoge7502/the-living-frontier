@@ -438,6 +438,15 @@ $results['Crafting panel open/close'] = [pscustomobject]@{
              else { 'crafting probe did not report' }
 }
 
+# World event chat announcement: the server announces the dynamic event in the replicated chat
+# relay with the FRONTIER speaker (ALFChatRelay::AnnounceSystem); the first Aether Bloom starts
+# 45 s into the run so the announcement is in the server log by the time the session ends.
+$eventChatBegin = Select-String -InputObject $serverText -Pattern 'LF Chat: \[SYSTEM\] (Aether Bloom|Salvage Rush) (has begun|is underway)' -Quiet
+$results['World event chat announcement'] = [pscustomobject]@{
+    Pass = $eventChatBegin
+    Detail = if ($eventChatBegin) { 'world event announced in the chat relay as FRONTIER' }
+             else { 'no FRONTIER world-event line found in the chat relay log' }
+}
 # --- Report ---
 Write-Host ""
 Write-Host "== RESULTS ==" -ForegroundColor Cyan

@@ -131,3 +131,37 @@ bool ALFChatRelay::Submit(ALivingFrontierCharacter* Speaker, const FString& RawT
 	UE_LOG(LogLFGameplay, Log, TEXT("LF Chat: [%s] %s"), *SpeakerName, *Normalized);
 	return true;
 }
+
+bool ALFChatRelay::AnnounceSystem(const FString& RawText)
+{
+	if (!HasAuthority() || !GetWorld())
+	{
+		return false;
+	}
+	// World announcements are written by the server only, so there is no speaker to validate
+	// and no per-player rate limit to apply; the text is normalised and bounded like any line.
+	FString Normalized = Normalize(RawText);
+	if (Normalized.IsEmpty())
+	{
+		return false;
+	}
+	if (Normalized.Len() > MaxMessageLength)
+	{
+		Normalized = Normalized.Left(MaxMessageLength);
+	}
+
+	FLFChatLine Line;
+	Line.Speaker = TEXT("FRONTIER");
+	Line.Text = Normalized;
+	Line.Seq = AcceptedCount + 1;
+	Lines.Add(Line);
+	while (Lines.Num() > MaxRetainedLines)
+	{
+		Lines.RemoveAt(0);
+	}
+	++AcceptedCount;
+	++Revision;
+
+	UE_LOG(LogLFGameplay, Log, TEXT("LF Chat: [SYSTEM] %s"), *Normalized);
+	return true;
+}

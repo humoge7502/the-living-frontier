@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## 2026-12-28 - world events announce themselves in chat (T-076)
+- `ALFChatRelay::AnnounceSystem` publishes a server-owned `FRONTIER` line into the replicated chat
+  transcript (normalised and bounded; no player attribution, no rate-limit bucket). The world-event
+  director announces the start/end of Aether Bloom and Salvage Rush, and a persisted active event
+  when it is restored at server start.
+- Verified: Win64 build; 2-client 100 s harness 26/26 gates PASS (new gate "World event chat
+  announcement" reads the `LF Chat: [SYSTEM]` server-log line), authority 10/0. Evidence:
+  `Documentation/AUDITS/2026-12-28-world-event-chat-announcements-r2.md`.
+
 ## 2026-12-28 - economy revision guard: stale saves after trade/transfer refused (T-074, fixes KI-034)
 - Root cause of KI-034: `lf_trade_offer`/`accept`/`cancel` and `lf_transfer_credits` changed stored
   credits/inventory without advancing `seq`, so a debounced autosave carrying the pre-trade balance

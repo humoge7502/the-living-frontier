@@ -424,3 +424,11 @@ Supersedes the snapshots above.
 - Verified: backend trade smoke 56/56 (13 new stale-save checks), full backend suite 6 suites /
   136 checks PASS, Win64 build, 2-client 100 s harness 25/25 gates PASS, authority 10/0. Evidence:
   `Documentation/AUDITS/2026-12-28-trade-economy-revision-guard.md`. KI-034 moved to Resolved.
+## 2026-12-28 - world events announce themselves in chat (T-076)
+- `ALFChatRelay::AnnounceSystem` adds a server-authored `FRONTIER` line to the replicated chat
+  transcript. `ALFWorldEventDirector` announces Aether Bloom / Salvage Rush start and end, plus a
+  restored persisted event ("... is underway - N s remaining").
+- Verified: Win64 build; 2-client 100 s harness 26/26 gates PASS including the new "World event
+  chat announcement" gate; authority 10/0. Server log: `LF Chat: [SYSTEM] Salvage Rush is
+  underway - 43 s remaining.` and `... has ended`. Evidence:
+  `Documentation/AUDITS/2026-12-28-world-event-chat-announcements-r2.md`.

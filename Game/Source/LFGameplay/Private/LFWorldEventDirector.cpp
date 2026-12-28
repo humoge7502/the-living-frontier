@@ -2,6 +2,7 @@
 
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "LFChatRelay.h"
 #include "LFGameplay.h"
 #include "LFSettlementRegistry.h"
 #include "Misc/CommandLine.h"
@@ -123,6 +124,10 @@ void ALFWorldEventDirector::BeginBloom()
 	BloomRemaining = BloomDurationSeconds;
 	bNextEventIsSalvage = false;
 	UE_LOG(LogLFGameplay, Log, TEXT("LF WorldEvent: Aether Bloom begins - ferrite yield x2 for %.0fs."), BloomDurationSeconds);
+	if (ALFChatRelay* Relay = ALFChatRelay::Get(GetWorld()))
+	{
+		Relay->AnnounceSystem(FString::Printf(TEXT("Aether Bloom has begun - ferrite yield x2 for %.0f s."), BloomDurationSeconds));
+	}
 	RequestWorldSaveForEvent();
 }
 
@@ -133,6 +138,10 @@ void ALFWorldEventDirector::EndBloom()
 	NextBloomInSeconds = NextBloomIntervalSeconds;
 	bNextEventIsSalvage = true;
 	UE_LOG(LogLFGameplay, Log, TEXT("LF WorldEvent: Aether Bloom ended - ferrite yield back to x1."));
+	if (ALFChatRelay* Relay = ALFChatRelay::Get(GetWorld()))
+	{
+		Relay->AnnounceSystem(TEXT("Aether Bloom has ended - ferrite yield is back to normal."));
+	}
 	RequestWorldSaveForEvent();
 }
 
@@ -148,6 +157,10 @@ void ALFWorldEventDirector::BeginSalvage()
 	bSalvageRushActive = true;
 	SalvageRemaining = BloomDurationSeconds;
 	UE_LOG(LogLFGameplay, Log, TEXT("LF WorldEvent: Salvage Rush begins - harvest credits x2 for %.0fs."), BloomDurationSeconds);
+	if (ALFChatRelay* Relay = ALFChatRelay::Get(GetWorld()))
+	{
+		Relay->AnnounceSystem(FString::Printf(TEXT("Salvage Rush has begun - harvest credits x2 for %.0f s."), BloomDurationSeconds));
+	}
 	RequestWorldSaveForEvent();
 }
 
@@ -158,6 +171,10 @@ void ALFWorldEventDirector::EndSalvage()
 	NextBloomInSeconds = NextBloomIntervalSeconds;
 	bNextEventIsSalvage = false;
 	UE_LOG(LogLFGameplay, Log, TEXT("LF WorldEvent: Salvage Rush ended - harvest credits back to x1."));
+	if (ALFChatRelay* Relay = ALFChatRelay::Get(GetWorld()))
+	{
+		Relay->AnnounceSystem(TEXT("Salvage Rush has ended - harvest credits are back to normal."));
+	}
 	RequestWorldSaveForEvent();
 }
 
@@ -211,6 +228,10 @@ void ALFWorldEventDirector::RestorePersistentState(const FString& Kind, float Re
 		BloomRemaining = FMath::Clamp(Remaining, 1.f, BloomDurationSeconds);
 		bNextEventIsSalvage = true;
 		UE_LOG(LogLFGameplay, Log, TEXT("LF WorldEvent: restored Aether Bloom with %.0fs remaining."), BloomRemaining);
+		if (ALFChatRelay* Relay = ALFChatRelay::Get(GetWorld()))
+		{
+			Relay->AnnounceSystem(FString::Printf(TEXT("Aether Bloom is underway - %.0f s remaining."), BloomRemaining));
+		}
 	}
 	else if (Kind == TEXT("salvage"))
 	{
@@ -219,6 +240,10 @@ void ALFWorldEventDirector::RestorePersistentState(const FString& Kind, float Re
 		SalvageRemaining = FMath::Clamp(Remaining, 1.f, BloomDurationSeconds);
 		bNextEventIsSalvage = false;
 		UE_LOG(LogLFGameplay, Log, TEXT("LF WorldEvent: restored Salvage Rush with %.0fs remaining."), SalvageRemaining);
+		if (ALFChatRelay* Relay = ALFChatRelay::Get(GetWorld()))
+		{
+			Relay->AnnounceSystem(FString::Printf(TEXT("Salvage Rush is underway - %.0f s remaining."), SalvageRemaining));
+		}
 	}
 	else
 	{

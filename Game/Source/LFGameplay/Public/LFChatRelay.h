@@ -70,6 +70,14 @@ public:
 	 */
 	bool Submit(ALivingFrontierCharacter* Speaker, const FString& RawText);
 
+	/**
+	 * Server-only. Publishes a line authored by the world itself (speaker "FRONTIER"), e.g. the
+	 * start/end of a dynamic world event. Not attributed to any player and not rate-limited
+	 * against player traffic; normalised and bounded like a player line. Returns true when
+	 * the line was published.
+	 */
+	bool AnnounceSystem(const FString& RawText);
+
 	/** Newest last. Replicated so every client shows the same transcript. */
 	UPROPERTY(Replicated)
 	TArray<FLFChatLine> Lines;
