@@ -201,6 +201,25 @@ void ALFSettlementRegistry::BeginPlay()
 	LoadWorld();
 }
 
+void ALFSettlementRegistry::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	// Clean shutdown (closing the window, Quit to desktop) used to lose any world change still
+	// sitting in the 2 s debounce: the debounced SaveWorld never ran. Flush it here, best effort
+	// (the RPC is asynchronous; a hard kill still cannot be caught, which is what the debounce is
+	// for in the first place).
+	if (HasAuthority() && bWorldLoaded && NakamaClient && GetWorld())
+	{
+		const bool bPendingDebounce = GetWorld()->GetTimerManager().IsTimerActive(SaveDebounceTimer);
+		if (bPendingDebounce || bSaveRequestedBeforeLoad)
+		{
+			bSaveRequestedBeforeLoad = false;
+			UE_LOG(LogTemp, Log, TEXT("LF World: EndPlay flush of a pending world save."));
+			SaveWorld();
+		}
+	}
+	Super::EndPlay(EndPlayReason);
+}
+
 void ALFSettlementRegistry::LoadWorld()
 {
 	// Clients never hold world authority, so they never read or write the world document.

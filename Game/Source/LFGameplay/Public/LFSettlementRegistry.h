@@ -163,6 +163,7 @@ public:
 
 protected:
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 private:
 	/** Index of the settlement whose territory contains Site, or INDEX_NONE. */

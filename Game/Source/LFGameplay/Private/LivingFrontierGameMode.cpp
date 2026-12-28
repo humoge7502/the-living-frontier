@@ -15,6 +15,7 @@
 #include "LivingFrontierCharacter.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
+#include "TimerManager.h"
 
 ALivingFrontierGameMode::ALivingFrontierGameMode()
 {
@@ -177,5 +178,18 @@ void ALivingFrontierGameMode::BeginPlay()
 		UE_LOG(LogLFGameplay, Log,
 			TEXT("LF position guard self-check: %s (in-bounds=%d high-rejected=%d low-rejected=%d nonfinite-rejected=%d)"),
 			bAllPassed ? TEXT("PASS") : TEXT("FAIL"), bInBounds, bHighRejected, bLowRejected, bNonFiniteRejected);
+	}
+
+	// Test hook: -lfquitafter=<seconds> asks the engine to exit gracefully at that time so the
+	// EndPlay flush paths (world save debounce) can be exercised - a hard kill loses them by design.
+	float QuitAfterSeconds = 0.f;
+	if (FParse::Value(FCommandLine::Get(), TEXT("lfquitafter="), QuitAfterSeconds) && QuitAfterSeconds > 0.f)
+	{
+		FTimerHandle QuitTimer;
+		GetWorldTimerManager().SetTimer(QuitTimer, FTimerDelegate::CreateWeakLambda(this, [this]()
+		{
+			UE_LOG(LogLFGameplay, Log, TEXT("LF test hook: graceful exit requested by -lfquitafter."));
+			FPlatformMisc::RequestExit(false);
+		}), QuitAfterSeconds, false);
 	}
 }

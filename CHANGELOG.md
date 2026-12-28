@@ -238,3 +238,9 @@ akama_world_smoke.mjs 17/17.
   Evidence: `Documentation/AUDITS/2026-12-28-demolish-probe-reliability.md`.
 - Not proven: the original concurrent-cook failure was not reproduced; the change removes the
   deadline dependence for successful runs and widens the failure margin.
+
+## 2026-12-28 - world save flushed on graceful shutdown (T-046)
+- ALFSettlementRegistry::EndPlay saves a pending debounced world document (or queued pre-load request) before teardown; best effort.
+- Test hook -lfquitafter=<seconds> asks the engine to exit gracefully so the shutdown path is exercisable headlessly.
+- Evidence: shutdown_test.log (graceful exit at 9 s after the 8 s self-check build -> "LF World: EndPlay flush ..." -> "saved 8 structure(s), 6 settlement(s)", exit 0);
+  Postgres lf_world seq 1382 with 8 structures / 6 settlements. Write-up: Documentation/AUDITS/2026-12-28-world-save-on-shutdown.md.
