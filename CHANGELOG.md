@@ -551,3 +551,9 @@ akama_world_smoke.mjs 17/17.
 - Repackaged Dist\Windows from the 16:59:50 Game exe (pak 17:02:39; RunUAT BUILD SUCCESSFUL). Previous package kept as Dist\Windows_2026-12-28_1537_prev.
 - Verified the package: -lfaccounttest PASS (fresh account -> create Pathfinder char_a4c050ff45c7 -> load seq 1 -> save seq 2); -lfautotest authority 10/0, world restored 1 structure / 3 settlements seq 1548, LF WorldEvent: restored schedule - next event in 148s (Salvage Rush), First Light and Foothold completed with rewards, build checks A-D pass (4/0; struct_3055_2139_448), demolish 3/0, world save seq 1550; -lfvisualqa 5 fresh 640x480 screenshots with RequestExit(0) (pixel stats non-degenerate; images not viewed).
 - Audit: Documentation/AUDITS/2026-12-28-packaged-refresh-worldevents.md.
+
+## 2026-12-28 - persistent chat archive (T-077)
+- Backend: lf_chat_append / lf_chat_load (world-server account only) keep the newest 200 chat lines in lf_chat/chat_main with seq/speaker/text/at; validation for speaker/text/control/limit and forbidden for normal players; lf_health version 5.
+- ALFChatRelay loads the archived lines on BeginPlay (restores up to 8 replicated lines, AcceptedCount continues from archive seq) and mirrors each accepted line with lf_chat_append (best effort; live chat never blocks).
+- Verified: nakama_chat_smoke.mjs 12/12 PASS (added to runner under --world); 2-client harness server log "LF Chat: restored 7 archived line(s) from the chat archive (seq 7)" then archived new lines (Postgres lf_chat seq 10, 10 messages), 0 append failures; harness 25/26 gates (the one FAIL was the concurrent agent's uncommitted world-event chat announcement gate, T-076 b81e5b9).
+- Limits: newest 200 lines only, no moderation tools / private messages, history loaded only at relay start, shared dev world-account credentials. Audit: Documentation/AUDITS/2026-12-28-chat-archive.md.
