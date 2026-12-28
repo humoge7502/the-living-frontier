@@ -244,3 +244,10 @@ akama_world_smoke.mjs 17/17.
 - Test hook -lfquitafter=<seconds> asks the engine to exit gracefully so the shutdown path is exercisable headlessly.
 - Evidence: shutdown_test.log (graceful exit at 9 s after the 8 s self-check build -> "LF World: EndPlay flush ..." -> "saved 8 structure(s), 6 settlement(s)", exit 0);
   Postgres lf_world seq 1382 with 8 structures / 6 settlements. Write-up: Documentation/AUDITS/2026-12-28-world-save-on-shutdown.md.
+
+
+## 2026-12-28 - backend load probe (T-047)
+- Tests/Performance/nakama_load_test.mjs: N concurrent authenticated users over the realtime WebSocket; RPC latency percentiles and throughput.
+- Results on the local Docker stack: lf_health 100 users x 10 calls = 1000/1000 ok, p50 9.76 ms, p95 71.19 ms, p99 140.22 ms, max 386.29 ms,
+  949 RPC/s, auth mean 698 ms; lf_load_world 25 x 10 = 250/250 ok, p50 4.94 ms, p95 16.12 ms. Control plane only - not a game-server load test.
+  Evidence: Documentation/AUDITS/2026-12-28-backend-load-probe.md.
