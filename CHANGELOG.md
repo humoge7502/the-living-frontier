@@ -163,3 +163,13 @@ akama_world_smoke.mjs 17/17.
 - Result: first client `Krishna-A6D1398545DA` (new character, saved seq 1) -> reconnect `Krishna-73D94B9B421C` (new character again).
   Gate C "disconnect and reconnect restore player state" is NOT met for clients; host identity stays stable. Root cause: account bridge keyed
   on the per-connection generated display name (KI-018). `?Name=` in the travel URL is ignored by the engine. Recorded as KI-030 / T-042.
+
+
+## 2026-12-28 - stable local identity: reconnect restores the same character (KI-030 / T-042, dev-grade)
+- New `ULFLocalPlayer` overrides `ULocalPlayer::GetNickname()` to return a persisted `Pilot-<8 hex>` id from the per-user GameUserSettings;
+  wired with `[/Script/Engine.Engine] LocalPlayerClassName=/Script/LFGameplay.LFLocalPlayer` in DefaultEngine.ini. The nickname is what the engine
+  puts into the login URL's Name= option -> PlayerState name -> account/character id.
+- `-lfephemeralidentity` restores the engine's per-connection nickname; the 2-client harness passes it to server and clients so distinct
+  players on one machine are unchanged.
+- Verified: reconnect probe 8/8 PASS (same identity before/after reconnect, character loaded seq 7); 2-client harness 100 s 17/17 PASS.
+  Evidence: 2026-12-28-identity-fix.md, 2026-12-28-reconnect-after-identity-fix.md, 2026-12-28-identity-harness-2client.md.

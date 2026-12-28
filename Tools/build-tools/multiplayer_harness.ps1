@@ -75,7 +75,7 @@ foreach ($l in $clientLogs) { Remove-Item $l -Force -ErrorAction SilentlyContinu
 $commonArgs = @('-log', '-nullrhi', '-unattended', '-nosound', '-windowed', '-ResX=640', '-ResY=480')
 
 Write-Host "== Starting listen server on 7777 ==" -ForegroundColor Cyan
-$serverArgs = @('"LandingBasin?Listen"', '-port=7777', '-lfautotest') + $commonArgs + @("-abslog=$serverLog")
+$serverArgs = @('"LandingBasin?Listen"', '-port=7777', '-lfautotest', '-lfephemeralidentity') + $commonArgs + @("-abslog=$serverLog")
 $server = Start-Process -FilePath $exe -ArgumentList $serverArgs -PassThru -WindowStyle Hidden
 Write-Host "   server pid $($server.Id)"
 
@@ -124,7 +124,7 @@ $clients = @()
 for ($i = 0; $i -lt $ClientCount; $i++) {
     $log = $clientLogs[$i]
     # NB: do not use $args - it is an automatic variable in PowerShell.
-    $clientArgs = @('127.0.0.1:7777') + $commonArgs + @("-abslog=$log")
+    $clientArgs = @('127.0.0.1:7777') + $commonArgs + @('-lfephemeralidentity', "-abslog=$log")
     $clients += Start-Process -FilePath $exe -ArgumentList $clientArgs -PassThru -WindowStyle Hidden
     Write-Host "   client $($i + 1) pid $($clients[$i].Id)"
     Start-Sleep -Seconds 4  # stagger so each client's join is a distinct server-side event

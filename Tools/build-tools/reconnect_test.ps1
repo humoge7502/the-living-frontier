@@ -79,7 +79,7 @@ function Add-Check([string]$Name, [bool]$Pass, [string]$Detail) {
 try {
     $serverArgs = @('"LandingBasin?Listen"', '-port=7777', '-lfautotest') + $commonArgs + @("-abslog=$serverLog")
     $server = Start-Process -FilePath $exe -ArgumentList $serverArgs -PassThru -WindowStyle Hidden
-    $bound = Wait-Until { Test-Path $serverLog; Select-String -Path $serverLog -Pattern 'IpNetDriver listening on port 7777' -Quiet -ErrorAction SilentlyContinue } $StepTimeoutSeconds $server
+    $bound = Wait-Until { (Test-Path $serverLog) -and (Select-String -Path $serverLog -Pattern 'IpNetDriver listening on port 7777' -Quiet -ErrorAction SilentlyContinue) } $StepTimeoutSeconds $server
     Add-Check 'Server bound port 7777' $bound 'IpNetDriver listening on port 7777'
 
     $clientArgs = @('127.0.0.1:7777') + $commonArgs + @('-lfautotest', "-abslog=$clientLog")
