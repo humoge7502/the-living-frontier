@@ -471,3 +471,8 @@ Supersedes the snapshots above.
   checks 11 passed / 0 failed; 26/26 harness gates PASS. Evidence:
   `Documentation/AUDITS/2026-12-28-ten-client-scaling.md`. Listener-server scale on one 24 GB
   machine; no claim beyond 10 clients.
+## 2026-12-28 - 15-client 100 s scaling regression PASS (T-089)
+- 15 of 15 clients joined after a 57 s startup wait; each saw 336-341 server ticks; authority
+  checks 11 passed / 0 failed; 26/26 harness gates PASS. Evidence:
+  `Documentation/AUDITS/2026-12-28-fifteen-client-scaling.md`. Listen server on one 24 GB machine;
+  no claim beyond 15 clients.

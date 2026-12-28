@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 2026-12-28 - 15-client 100 s scaling regression PASS (T-089)
+- With the T-087 join-wait harness, 15 of 15 real clients joined (57 s startup wait), each client
+  saw 336-341 server ticks, authority checks 11 passed / 0 failed, and all 26 harness gates PASS.
+- Evidence: `Documentation/AUDITS/2026-12-28-fifteen-client-scaling.md`. Listener-server scale on
+  one 24 GB machine (listen server); no claim of 25+ clients or production capacity.
+
 ## 2026-12-28 - 10-client 100 s scaling regression on the current build (T-088)
 - With the T-087 join-wait and demolish-probe fixes, 10 real clients joined (10/10 welcomed after
   a 16 s wait), each saw 157-158 server ticks, authority checks 11 passed / 0 failed, and all 26
