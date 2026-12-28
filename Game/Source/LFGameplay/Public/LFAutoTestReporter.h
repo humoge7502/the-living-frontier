@@ -340,6 +340,13 @@ private:
 	float InventoryProbeElapsed = 0.f;
 	int32 InventoryProbeStage = 0;
 
+	/**
+	 * Client-side map-panel probe: opens the map through the controller and confirms the widget
+	 * reports open, then closes it the same way. Stage 0 = not started, 1 = opened, 2 = done.
+	 */
+	float MapProbeElapsed = 0.f;
+	int32 MapProbeStage = 0;
+
 	float TickAccumulator = 0.f;
 
 	/**

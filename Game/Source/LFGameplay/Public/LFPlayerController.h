@@ -9,6 +9,7 @@ class ULFChatWidget;
 class ULFSettingsWidget;
 class ULFMainMenuWidget;
 class ULFInventoryWidget;
+class ULFMapWidget;
 
 /**
  * Project player controller. Its only addition over APlayerController is the trading panel:
@@ -61,6 +62,12 @@ public:
 	void CloseInventory();
 	bool IsInventoryPanelOpen() const;
 
+	/** Survey map panel (M): opens or closes the local map of charted sites. */
+	void ToggleMap();
+	void OpenMap();
+	void CloseMap();
+	bool IsMapPanelOpen() const;
+
 private:
 	UPROPERTY()
 	TObjectPtr<ULFTradeWidget> TradeWidget;
@@ -76,4 +83,7 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<ULFInventoryWidget> InventoryWidget;
+
+	UPROPERTY()
+	TObjectPtr<ULFMapWidget> MapWidget;
 };

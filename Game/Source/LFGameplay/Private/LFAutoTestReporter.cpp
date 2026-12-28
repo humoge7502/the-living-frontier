@@ -444,6 +444,44 @@ void ALFAutoTestReporter::Tick(float DeltaSeconds)
 			}
 		}
 
+		// Map panel probe: open, then close, through the controller's own API (not the M key).
+		if (MapProbeStage < 2)
+		{
+			MapProbeElapsed += DeltaSeconds;
+			if (MapProbeStage == 0 && MapProbeElapsed >= 12.f)
+			{
+				MapProbeStage = 1;
+				if (ALFPlayerController* PC = Cast<ALFPlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
+				{
+					PC->OpenMap();
+					if (PC->IsMapPanelOpen())
+					{
+						UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest CLIENT: map probe PASS - map panel opened."));
+					}
+					else
+					{
+						UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest CLIENT: MAP PROBE FAILED - map panel did not open."));
+					}
+				}
+			}
+			else if (MapProbeStage == 1 && MapProbeElapsed >= 13.f)
+			{
+				MapProbeStage = 2;
+				if (ALFPlayerController* PC = Cast<ALFPlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
+				{
+					PC->CloseMap();
+					if (!PC->IsMapPanelOpen())
+					{
+						UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest CLIENT: map probe PASS - map panel closed."));
+					}
+					else
+					{
+						UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest CLIENT: MAP PROBE FAILED - map panel did not close."));
+					}
+				}
+			}
+		}
+
 		TickAccumulator += DeltaSeconds;
 		if (TickAccumulator >= 1.f)
 		{

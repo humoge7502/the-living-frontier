@@ -4,6 +4,7 @@
 #include "InputCoreTypes.h"
 #include "LFChatWidget.h"
 #include "LFInventoryWidget.h"
+#include "LFMapWidget.h"
 #include "LFMainMenuWidget.h"
 #include "LFSettingsWidget.h"
 #include "LFTradeWidget.h"
@@ -56,6 +57,7 @@ void ALFPlayerController::SetupInputComponent()
 		// Inventory has no Input.ini mapping; bind the key directly so the panel also works in the
 		// cooked run (a config-driven remappable action can replace this later).
 		InputComponent->BindKey(EKeys::I, IE_Pressed, this, &ALFPlayerController::ToggleInventory);
+		InputComponent->BindKey(EKeys::M, IE_Pressed, this, &ALFPlayerController::ToggleMap);
 	}
 }
 
@@ -145,6 +147,10 @@ void ALFPlayerController::ToggleChat()
 	{
 		CloseInventory();
 	}
+	if (MapWidget && MapWidget->IsPanelOpen())
+	{
+		CloseMap();
+	}
 	OpenChat();
 }
 
@@ -218,6 +224,11 @@ void ALFPlayerController::HandleEscape()
 	if (InventoryWidget && InventoryWidget->IsPanelOpen())
 	{
 		CloseInventory();
+		return;
+	}
+	if (MapWidget && MapWidget->IsPanelOpen())
+	{
+		CloseMap();
 		return;
 	}
 	OpenSettings();
@@ -400,4 +411,83 @@ void ALFPlayerController::CloseInventory()
 bool ALFPlayerController::IsInventoryPanelOpen() const
 {
 	return InventoryWidget && InventoryWidget->IsPanelOpen();
+}
+
+void ALFPlayerController::ToggleMap()
+{
+	if (!IsLocalController())
+	{
+		return;
+	}
+
+	if (MapWidget && MapWidget->IsPanelOpen())
+	{
+		CloseMap();
+		return;
+	}
+	if (ChatWidget && ChatWidget->IsChatOpen())
+	{
+		CloseChat();
+	}
+	if (TradeWidget && TradeWidget->IsPanelOpen())
+	{
+		CloseTrade();
+	}
+	if (SettingsWidget && SettingsWidget->IsPanelOpen())
+	{
+		CloseSettings();
+	}
+	if (InventoryWidget && InventoryWidget->IsPanelOpen())
+	{
+		CloseInventory();
+	}
+	OpenMap();
+}
+
+void ALFPlayerController::OpenMap()
+{
+	if (!IsLocalController())
+	{
+		return;
+	}
+
+	if (!MapWidget)
+	{
+		MapWidget = CreateWidget<ULFMapWidget>(this, ULFMapWidget::StaticClass());
+		if (MapWidget)
+		{
+			MapWidget->AddToViewport(16);
+		}
+	}
+	if (!MapWidget)
+	{
+		return;
+	}
+
+	MapWidget->SetPanelOpen(true);
+	bShowMouseCursor = true;
+
+	FInputModeGameAndUI Mode;
+	Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+	Mode.SetHideCursorDuringCapture(false);
+	Mode.SetWidgetToFocus(MapWidget->TakeWidget());
+	SetInputMode(Mode);
+}
+
+void ALFPlayerController::CloseMap()
+{
+	if (MapWidget)
+	{
+		MapWidget->SetPanelOpen(false);
+	}
+	if (IsLocalController())
+	{
+		bShowMouseCursor = false;
+		SetInputMode(FInputModeGameOnly());
+	}
+}
+
+bool ALFPlayerController::IsMapPanelOpen() const
+{
+	return MapWidget && MapWidget->IsPanelOpen();
 }

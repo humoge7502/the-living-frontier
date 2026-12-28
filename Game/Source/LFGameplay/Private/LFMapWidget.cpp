@@ -1,0 +1,202 @@
+#include "LFMapWidget.h"
+
+#include "Blueprint/WidgetTree.h"
+#include "Components/Border.h"
+#include "Components/CanvasPanel.h"
+#include "Components/CanvasPanelSlot.h"
+#include "Components/SizeBox.h"
+#include "Components/TextBlock.h"
+#include "Components/VerticalBox.h"
+#include "EngineUtils.h"
+#include "LFDiscoverySite.h"
+#include "LivingFrontierCharacter.h"
+
+namespace
+{
+	/** Side of the square plan, in slate units. */
+	constexpr float LFMapSize = 440.f;
+	/** The map covers radius +/- this many cm around the basin origin (seeded sites reach 17,500). */
+	constexpr float LFMapWorldRadius = 18000.f;
+	/** Number of numbered site markers the plan can show (the basin seeds seven sites). */
+	constexpr int32 LFMapMaxMarkers = 16;
+
+	/** World X/Y -> plan pixels (north = +Y up). Positions beyond the basin are clamped. */
+	FVector2D ProjectToMap(const FVector& WorldPos)
+	{
+		const float Half = LFMapSize * 0.5f;
+		const float Scale = Half / LFMapWorldRadius;
+		const FVector2D P(Half + WorldPos.X * Scale, Half - WorldPos.Y * Scale);
+		return FVector2D(FMath::Clamp(P.X, 8.f, LFMapSize - 8.f), FMath::Clamp(P.Y, 8.f, LFMapSize - 8.f));
+	}
+}
+
+void ULFMapWidget::NativeConstruct()
+{
+	Super::NativeConstruct();
+
+	UCanvasPanel* Root = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("MapRoot"));
+	WidgetTree->RootWidget = Root;
+
+	Panel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("MapPanel"));
+	Panel->SetBrushColor(FLinearColor(0.02f, 0.04f, 0.06f, 0.95f));
+	Panel->SetPadding(FMargin(18.f));
+	if (UCanvasPanelSlot* PanelSlot = Cast<UCanvasPanelSlot>(Root->AddChild(Panel)))
+	{
+		PanelSlot->SetAnchors(FAnchors(0.5f, 0.5f));
+		PanelSlot->SetAlignment(FVector2D(0.5f, 0.5f));
+		PanelSlot->SetAutoSize(true);
+		PanelSlot->SetPosition(FVector2D(0.f, 0.f));
+	}
+
+	UVerticalBox* Box = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("MapBox"));
+	Panel->SetContent(Box);
+
+	auto AddText = [this, Box](const FString& Text, int32 Size, const FLinearColor& Color) -> UTextBlock*
+	{
+		UTextBlock* Block = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
+		Block->SetText(FText::FromString(Text));
+		FSlateFontInfo Font = Block->GetFont();
+		Font.Size = Size;
+		Block->SetFont(Font);
+		Block->SetColorAndOpacity(FSlateColor(Color));
+		Box->AddChildToVerticalBox(Block);
+		return Block;
+	};
+
+	AddText(TEXT("SURVEY MAP"), 22, FLinearColor(0.85f, 0.95f, 1.f));
+	AddText(TEXT("M closes this panel. Numbered markers are sites you have charted; YOU is your position."), 10, FLinearColor(0.6f, 0.7f, 0.75f));
+	SummaryText = AddText(FString(), 12, FLinearColor(0.8f, 0.95f, 0.85f));
+
+	// Fixed-size plan: SizeBox gives the CanvasPanel a size, the Border paints the basin field.
+	USizeBox* SizeBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("MapSize"));
+	SizeBox->SetWidthOverride(LFMapSize);
+	SizeBox->SetHeightOverride(LFMapSize);
+	Box->AddChildToVerticalBox(SizeBox);
+
+	UBorder* MapFrame = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("MapFrame"));
+	MapFrame->SetBrushColor(FLinearColor(0.05f, 0.09f, 0.11f, 1.f));
+	MapFrame->SetPadding(FMargin(2.f));
+	SizeBox->SetContent(MapFrame);
+
+	MapCanvas = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("MapCanvas"));
+	MapFrame->SetContent(MapCanvas);
+
+	auto MakeMarker = [this](const FString& Text, int32 Size, const FLinearColor& Color) -> UTextBlock*
+	{
+		UTextBlock* Label = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
+		Label->SetText(FText::FromString(Text));
+		FSlateFontInfo Font = Label->GetFont();
+		Font.Size = Size;
+		Label->SetFont(Font);
+		Label->SetColorAndOpacity(FSlateColor(Color));
+		if (UCanvasPanelSlot* MarkerSlot = MapCanvas->AddChildToCanvas(Label))
+		{
+			MarkerSlot->SetAnchors(FAnchors(0.f, 0.f));
+			MarkerSlot->SetAlignment(FVector2D(0.f, 0.f));
+			MarkerSlot->SetAutoSize(true);
+			MarkerSlot->SetPosition(FVector2D(0.f, 0.f));
+		}
+		Label->SetVisibility(ESlateVisibility::Collapsed);
+		return Label;
+	};
+
+	// Player first, so site markers sit above it if they overlap.
+	PlayerLabel = MakeMarker(TEXT("YOU"), 12, FLinearColor(0.45f, 0.95f, 1.f));
+
+	for (int32 i = 0; i < LFMapMaxMarkers; ++i)
+	{
+		SiteLabels.Add(MakeMarker(FString::FromInt(i + 1), 11, FLinearColor(1.f, 0.9f, 0.45f)));
+	}
+
+	UTextBlock* LegendTitle = AddText(TEXT("CHARTED SITES"), 13, FLinearColor(0.95f, 0.9f, 0.55f));
+	(void)LegendTitle;
+	LegendText = AddText(FString(), 11, FLinearColor(0.86f, 0.92f, 0.96f));
+
+	SetVisibility(ESlateVisibility::Collapsed);
+}
+
+void ULFMapWidget::SetPanelOpen(bool bOpen)
+{
+	bPanelOpen = bOpen;
+	if (bOpen)
+	{
+		Refresh(Cast<ALivingFrontierCharacter>(GetOwningPlayerPawn()));
+	}
+	SetVisibility(bOpen ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+}
+
+void ULFMapWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
+{
+	Super::NativeTick(MyGeometry, InDeltaTime);
+	if (bPanelOpen)
+	{
+		Refresh(Cast<ALivingFrontierCharacter>(GetOwningPlayerPawn()));
+	}
+}
+
+void ULFMapWidget::Refresh(ALivingFrontierCharacter* Character)
+{
+	UWorld* World = Character ? Character->GetWorld() : nullptr;
+	if (!MapCanvas || !Character || !World)
+	{
+		return;
+	}
+
+	TArray<ALFDiscoverySite*> Sites;
+	int32 TotalSites = 0;
+	for (TActorIterator<ALFDiscoverySite> It(World); It; ++It)
+	{
+		++TotalSites;
+		if (Character->HasDiscovered(It->SiteId))
+		{
+			Sites.Add(*It);
+		}
+	}
+
+	if (SummaryText)
+	{
+		SummaryText->SetText(FText::FromString(FString::Printf(TEXT("Charted: %d of %d sites"), Sites.Num(), TotalSites)));
+	}
+
+	const FVector PawnLoc = Character->GetActorLocation();
+	FString Legend;
+	for (int32 i = 0; i < SiteLabels.Num(); ++i)
+	{
+		UTextBlock* Label = SiteLabels[i];
+		if (!Label)
+		{
+			continue;
+		}
+		if (i < Sites.Num())
+		{
+			Label->SetText(FText::FromString(FString::FromInt(i + 1)));
+			Label->SetVisibility(ESlateVisibility::HitTestInvisible);
+			if (UCanvasPanelSlot* MarkerSlot = Cast<UCanvasPanelSlot>(Label->Slot))
+			{
+				MarkerSlot->SetPosition(ProjectToMap(Sites[i]->GetActorLocation()));
+			}
+			const int32 Metres = FMath::RoundToInt(FVector::Dist2D(PawnLoc, Sites[i]->GetActorLocation()) / 100.f);
+			Legend += FString::Printf(TEXT("%d  %s  -  %d m\n"), i + 1, *Sites[i]->DisplayName.ToString(), Metres);
+		}
+		else
+		{
+			Label->SetVisibility(ESlateVisibility::Collapsed);
+		}
+	}
+
+	if (LegendText)
+	{
+		LegendText->SetText(FText::FromString(Legend.IsEmpty()
+			? TEXT("No sites charted yet. Craft the Survey Scanner, then scan a beacon.")
+			: Legend));
+	}
+
+	if (PlayerLabel)
+	{
+		PlayerLabel->SetVisibility(ESlateVisibility::HitTestInvisible);
+		if (UCanvasPanelSlot* MarkerSlot = Cast<UCanvasPanelSlot>(PlayerLabel->Slot))
+		{
+			MarkerSlot->SetPosition(ProjectToMap(PawnLoc));
+		}
+	}
+}

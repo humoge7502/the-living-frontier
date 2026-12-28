@@ -256,3 +256,14 @@ Supersedes the snapshots above.
 - **Harness baseline is now 18/18 gates** (2 clients, 100 s): the 17 above plus "Inventory panel
   open/close" (probe passed on both clients). Evidence: `Documentation/AUDITS/2026-12-28-inventory-panel-2client.md`.
 - Not asserted: I-key dispatch (the probe uses the controller API), the rendered text content, or a screenshot.
+
+## 2026-12-28 - survey map panel (T-044)
+
+- **Survey map added (T-044).** `ULFMapWidget` (all-C++ UMG) draws the basin plan with a numbered
+  marker for each charted discovery site, a YOU marker, and a distance legend; opened with M
+  (`BindKey(EKeys::M)`), closed with M or Escape. Only sites in the character's replicated journal
+  are shown; the map is a reader.
+- **Harness baseline is now 19/19 gates** (2 clients, 100 s): the 18 above plus "Map panel
+  open/close" (probe passed on both clients). Evidence: `Documentation/AUDITS/2026-12-28-map-panel-2client.md`.
+- Not asserted: M-key dispatch (probe uses the controller API), rendered pixels/screenshots, or
+  marker positions.

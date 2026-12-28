@@ -203,3 +203,16 @@ akama_world_smoke.mjs 17/17.
   (~220-310 fps), p95 4.08-5.84 ms, one >33 ms frame in the first window only. PERFORMANCE.md updated.
 - One run in between crashed at startup in dxilconv.dll (PSO precompile) - recorded as KI-031; next run fine.
   Evidence: Documentation/AUDITS/2026-12-28-real-renderer-perf.md.
+
+## 2026-12-28 - survey map panel (T-044)
+- New all-C++ UMG `ULFMapWidget` (`LFMapWidget.h/.cpp`): 440 px top-down plan of the basin built from
+  the replicated discovery-site actors the local character has charted (`HasDiscovered`). Numbered
+  site markers, a YOU marker from the pawn location, and a legend with site names and distances.
+  Un-charted sites stay off the map; the map is a reader (the journal is server-owned).
+- `ALFPlayerController`: `ToggleMap/OpenMap/CloseMap`; M key bound directly with `BindKey(EKeys::M)`;
+  Escape closes the map before late-opening settings; chat/inventory/map toggles close each other.
+- Probe: the autotest client opens and closes the panel via the controller and logs `map probe PASS`.
+  New harness gate "Map panel open/close".
+- Verified: 2-client harness 100 s -> 19/19 gates PASS, including the new gate on both clients.
+  Evidence: `Documentation/AUDITS/2026-12-28-map-panel-2client.md`.
+- Not asserted: M-key dispatch, rendered pixels (no screenshot), or the projected marker positions.

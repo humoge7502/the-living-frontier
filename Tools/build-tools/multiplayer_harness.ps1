@@ -373,6 +373,16 @@ $results['Inventory panel open/close'] = [pscustomobject]@{
              else { 'inventory probe did not report' }
 }
 
+$mapOpenPass = Select-String -InputObject $clientAll -Pattern 'map probe PASS - map panel opened' -Quiet
+$mapClosePass = Select-String -InputObject $clientAll -Pattern 'map probe PASS - map panel closed' -Quiet
+$mapFail = Select-String -InputObject $clientAll -Pattern 'MAP PROBE FAILED' -Quiet
+$results['Map panel open/close'] = [pscustomobject]@{
+    Pass = ($mapOpenPass -and $mapClosePass -and -not $mapFail)
+    Detail = if ($mapOpenPass -and $mapClosePass) { 'map probe PASS - opened and closed on both clients' }
+             elseif ($mapFail) { 'MAP PROBE FAILED - see client logs' }
+             else { 'map probe did not report' }
+}
+
 # --- Report ---
 Write-Host ""
 Write-Host "== RESULTS ==" -ForegroundColor Cyan
