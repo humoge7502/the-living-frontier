@@ -47,6 +47,9 @@ public:
 
 	ELFPersistenceState GetState() const { return State; }
 
+	/** Highest sequence the backend has acknowledged for this character; 0 until a save lands. */
+	int32 GetLastStoredSequence() const { return LastStoredSequence; }
+
 	/** Human-readable status for the HUD, e.g. "saved seq 4" or "offline". */
 	FString GetStatusText() const { return StatusText; }
 

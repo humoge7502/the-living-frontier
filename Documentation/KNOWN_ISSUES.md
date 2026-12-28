@@ -32,6 +32,8 @@ that closed them. Severity: Blocker = stops the phase Â· Major = degrades it �
 
 | KI-032 | **Any authenticated player could call the world-session RPCs.** `lf_save_world` / `lf_load_world` had payload validation only and read/wrote the shared world document (system user id); a fresh random player account read the world document (seq 1385, 8 structures, 6 settlements) and, by the same path, could have overwritten every player's structures/settlements. **Fixed 2026-12-28**: both RPCs now require the game server's own Nakama account (`world_main@livingfrontier.local` via `nk.accountGetId`), other callers get `forbidden`; world smoke suite signs in as that account (25/25). Evidence: `2026-12-28-world-rpc-access-control.md`. **Remaining:** the world account still uses the shared dev password from config (KI-018/real auth is the production fix); no rate limiting on forbidden attempts. | Major (security) | Fixed - dev-grade guard |
 
+| KI-033 | **Intermittent harvest/demolish wire-probe trace miss.** Even with the probe settled on observation and a 30 s deadline, some runs show three `LF ServerInteract ... resolved target 'none'` lines while the probe pawn sits at the standpoint aimed at the node, then `RPC PROBE FAILED - probe armed but no harvest arrived`; the whole probe chain fails. Seen 2026-12-28 by both agents (client settlements run at 10:39, world-ACL run 1). A clean rerun passes 19/19; cause not diagnosed (aim/eye-height geometry, pawn orientation replication or trace timing all unproven). Test-harness only; play unaffected. | Minor (test harness) | Open - intermittent |
+
 ## Resolved
 
 | # | Issue | Closed by |

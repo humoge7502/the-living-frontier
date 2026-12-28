@@ -275,3 +275,15 @@ Supersedes the snapshots above.
   This removes the test-timeout failure mode seen under a concurrent cook (KI-027); the probe
   logic changed, no game code. Verified 19/19 gates; PASS logged 1.6 s after arming.
   Evidence: `Documentation/AUDITS/2026-12-28-demolish-probe-reliability.md`.
+## 2026-12-28 - key-dispatch probes + trade-check save wait
+
+- The inventory (I) and map (M) probes now dispatch simulated key taps via
+  `APlayerController::InputKey(FInputKeyEventArgs::CreateSimulated(...))`, so they exercise the
+  real input path (`BindKey -> Toggle`). InputKey is processed on the next input tick, so the probe
+  checks one stage later. Both gates PASS on both clients (`2026-12-28-input-key-dispatch-4.md`).
+- `ArmTradeSelfCheck` now waits for both characters to have `GetLastStoredSequence() >= 1`
+  (retry 1 s up to 20 times). Without it the early-settling demolish probe (KI-027) started the
+  trade check before a new client's first debounced save, and the backend answered
+  `character_not_found`.
+- Clean 2-client harness 100 s: 19/19 gates PASS. Known open: harvest RPC probe can still
+  intermittently fail with `resolved target 'none'` (KI-033, test harness only).

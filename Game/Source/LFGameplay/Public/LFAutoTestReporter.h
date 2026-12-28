@@ -407,6 +407,8 @@ private:
 	int32 TradeCreditsPartnerBefore = 0;
 	int32 TradeCheckPhase = 0;
 	int32 TradeCheckPolls = 0;
+	/** ArmTradeSelfCheck retries while a newly joined character's first save is still pending. */
+	int32 TradeArmRetries = 0;
 	/** Trade wire probe state (server + client-side fire bookkeeping). */
 	TWeakObjectPtr<class ULFPersistenceComponent> TradeWireClientComponent;
 	int32 TradeWireProbePolls = 0;

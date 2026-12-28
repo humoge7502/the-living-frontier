@@ -265,3 +265,19 @@ akama_world_smoke.mjs 17/17.
 - Tests/Security/nakama_authorization_probe.mjs: negative-path checks - 401 unauthenticated, normal player refused lf_load_world/lf_save_world
   (forbidden, world seq unchanged), cross-account character isolation (B cannot read or change A's document). Result: 8/8 PASS.
   Evidence: Documentation/AUDITS/2026-12-28-authz-probe.md.
+
+## 2026-12-28 - probes drive the real key path; trade check waits for the client's first save
+- The inventory (I) and map (M) panel probes now dispatch a simulated key tap through
+  `APlayerController::InputKey(FInputKeyEventArgs::CreateSimulated(...))` instead of calling
+  OpenInventory/OpenMap, so they exercise the real input path (`BindKey -> Toggle`). InputKey
+  queues the event for the next input tick, so the probe checks one stage later (the first
+  attempt checked synchronously and logged false FAILs).
+- The KI-027 early-settle change (demolish probe now finishes ~1.5 s after arming instead of at
+  its 14 s timer) let the end-to-end trade check start about 2 s after a new client joined,
+  before the client's first debounced save had landed: the backend answered `character_not_found`.
+  `ArmTradeSelfCheck` now waits for both characters to have a stored sequence
+  (`GetLastStoredSequence() >= 1`) and retries (1 s, up to 20 times).
+- Verified: 2-client harness 100 s -> 19/19 gates PASS (`2026-12-28-input-key-dispatch-4.md`);
+  the inventory and map gates now pass through the key dispatch on both clients.
+- Still intermittent: the harvest RPC probe can fail with a trace miss (`resolved target 'none'`),
+  chaining the rest of the list to FAIL; a clean rerun passes. Tracked as KI-033 (open).

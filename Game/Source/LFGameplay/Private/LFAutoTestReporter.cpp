@@ -8,6 +8,7 @@
 #include "GameFramework/GameUserSettings.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
+#include "InputKeyEventArgs.h"
 #include "Kismet/GameplayStatics.h"
 #include "RHIGlobals.h"
 #include "LFDiscoverySite.h"
@@ -405,9 +406,13 @@ void ALFAutoTestReporter::Tick(float DeltaSeconds)
 			}
 		}
 
-		// Inventory panel probe: open, then close, through the controller's own API. This does not
-		// dispatch the I key; it proves the widget is created, shows itself and hides again.
-		if (InventoryProbeStage < 2)
+		// Inventory panel probe: open, then close, by dispatching a simulated I key tap to the
+		// controller. That exercises the real input path (PlayerController::InputKey ->
+		// BindKey(EKeys::I) -> ToggleInventory) rather than calling the controller API directly.
+		// InputKey queues the event and PlayerInput processes it on the next input tick, so each
+		// press is checked one stage later rather than synchronously (the first attempt checked
+		// immediately and logged a false FAIL - the tap had opened the panel a tick later).
+		if (InventoryProbeStage < 3)
 		{
 			InventoryProbeElapsed += DeltaSeconds;
 			if (InventoryProbeStage == 0 && InventoryProbeElapsed >= 10.f)
@@ -415,7 +420,15 @@ void ALFAutoTestReporter::Tick(float DeltaSeconds)
 				InventoryProbeStage = 1;
 				if (ALFPlayerController* PC = Cast<ALFPlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
 				{
-					PC->OpenInventory();
+					PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::I, IE_Pressed, 1.f));
+					PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::I, IE_Released, 0.f));
+				}
+			}
+			else if (InventoryProbeStage == 1 && InventoryProbeElapsed >= 11.f)
+			{
+				InventoryProbeStage = 2;
+				if (ALFPlayerController* PC = Cast<ALFPlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
+				{
 					if (PC->IsInventoryPanelOpen())
 					{
 						UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest CLIENT: inventory probe PASS - inventory panel opened."));
@@ -424,14 +437,15 @@ void ALFAutoTestReporter::Tick(float DeltaSeconds)
 					{
 						UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest CLIENT: INVENTORY PROBE FAILED - inventory panel did not open."));
 					}
+					PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::I, IE_Pressed, 1.f));
+					PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::I, IE_Released, 0.f));
 				}
 			}
-			else if (InventoryProbeStage == 1 && InventoryProbeElapsed >= 11.f)
+			else if (InventoryProbeStage == 2 && InventoryProbeElapsed >= 12.f)
 			{
-				InventoryProbeStage = 2;
+				InventoryProbeStage = 3;
 				if (ALFPlayerController* PC = Cast<ALFPlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
 				{
-					PC->CloseInventory();
 					if (!PC->IsInventoryPanelOpen())
 					{
 						UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest CLIENT: inventory probe PASS - inventory panel closed."));
@@ -444,16 +458,26 @@ void ALFAutoTestReporter::Tick(float DeltaSeconds)
 			}
 		}
 
-		// Map panel probe: open, then close, through the controller's own API (not the M key).
-		if (MapProbeStage < 2)
+		// Map panel probe: open, then close, by dispatching a simulated M key tap to the
+		// controller (InputKey -> BindKey(EKeys::M) -> ToggleMap), again checked on the next
+		// input tick.
+		if (MapProbeStage < 3)
 		{
 			MapProbeElapsed += DeltaSeconds;
-			if (MapProbeStage == 0 && MapProbeElapsed >= 12.f)
+			if (MapProbeStage == 0 && MapProbeElapsed >= 13.f)
 			{
 				MapProbeStage = 1;
 				if (ALFPlayerController* PC = Cast<ALFPlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
 				{
-					PC->OpenMap();
+					PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::M, IE_Pressed, 1.f));
+					PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::M, IE_Released, 0.f));
+				}
+			}
+			else if (MapProbeStage == 1 && MapProbeElapsed >= 14.f)
+			{
+				MapProbeStage = 2;
+				if (ALFPlayerController* PC = Cast<ALFPlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
+				{
 					if (PC->IsMapPanelOpen())
 					{
 						UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest CLIENT: map probe PASS - map panel opened."));
@@ -462,14 +486,15 @@ void ALFAutoTestReporter::Tick(float DeltaSeconds)
 					{
 						UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest CLIENT: MAP PROBE FAILED - map panel did not open."));
 					}
+					PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::M, IE_Pressed, 1.f));
+					PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::M, IE_Released, 0.f));
 				}
 			}
-			else if (MapProbeStage == 1 && MapProbeElapsed >= 13.f)
+			else if (MapProbeStage == 2 && MapProbeElapsed >= 15.f)
 			{
-				MapProbeStage = 2;
+				MapProbeStage = 3;
 				if (ALFPlayerController* PC = Cast<ALFPlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
 				{
-					PC->CloseMap();
 					if (!PC->IsMapPanelOpen())
 					{
 						UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest CLIENT: map probe PASS - map panel closed."));
@@ -1554,12 +1579,31 @@ void ALFAutoTestReporter::ArmTradeSelfCheck()
 		SeenAccounts.Add(Account);
 		Ready.Add(Candidate);
 	}
+	if (Ready.Num() >= 2)
+	{
+		// A newly joined character's first save is debounced (about 2 s after its load). A trade
+		// offer names both character ids, so the backend rejects it with character_not_found until
+		// both rows exist. Since the demolish probe now settles early (KI-027), the trade check
+		// can start inside that window - wait for a stored sequence instead of failing the race.
+		Ready.RemoveAll([](ALivingFrontierCharacter* Candidate)
+		{
+			const ULFPersistenceComponent* Persistence = Candidate ? Candidate->GetPersistence() : nullptr;
+			return !Persistence || Persistence->GetLastStoredSequence() < 1;
+		});
+	}
 	if (Ready.Num() < 2)
 	{
+		if (TradeArmRetries < 20)
+		{
+			++TradeArmRetries;
+			GetWorldTimerManager().SetTimer(TradeCheckTimer, this, &ALFAutoTestReporter::ArmTradeSelfCheck, 1.f, false);
+			return;
+		}
 		++TradeChecksFailed;
-		UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: TRADE CHECK FAILED - need two connected players with ready persistence (found %d)."), Ready.Num());
+		UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: TRADE CHECK FAILED - need two connected players with ready, saved persistence (found %d)."), Ready.Num());
 		return;
 	}
+	TradeArmRetries = 0;
 
 	ALivingFrontierCharacter* Offerer = nullptr;
 	for (ALivingFrontierCharacter* Candidate : Ready)
