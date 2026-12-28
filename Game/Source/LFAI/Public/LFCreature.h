@@ -59,10 +59,20 @@ protected:
 	TObjectPtr<UStaticMeshComponent> HeadMesh;
 
 private:
-	enum class ECreatureState { Idle, Wander, Flee, Chase };
+	/**
+	 * Server-side behaviour states. Movement still replicates; the state itself is simulation
+	 * detail and is logged on every transition ("LF Ecology: ... Before -> After").
+	 * Feed = grazing at a spot (grazer) or feeding on a kill (predator);
+	 * Sleep = resting until the dwell timer expires, woken early by a nearby threat.
+	 */
+	enum class ECreatureState { Idle, Wander, Flee, Chase, Feed, Sleep };
 
 	void DecideState(float DeltaSeconds);
 	void SteerToward(const FVector& Target, float Speed);
+	/** Changes state, resets the state timer and rolls the dwell time for Feed/Sleep. */
+	void EnterState(ECreatureState NewState);
+	/** A random point inside the creature's home range (used for wander legs). */
+	FVector RandomHomePoint() const;
 
 	/** Nearest player pawn — any controller, host or remote client (multiplayer-aware). */
 	APawn* FindNearestPlayerPawn(float& OutDistance) const;
@@ -88,6 +98,18 @@ private:
 	UPROPERTY(EditDefaultsOnly, Category = "LF|Creature")
 	float PreyFleeRadiusCm = 900.f;
 
+	/** Mean seconds spent in Feed (grazing at a spot / feeding on a kill); +/-25% per entry. */
+	UPROPERTY(EditDefaultsOnly, Category = "LF|Creature")
+	float FeedSeconds = 7.f;
+
+	/** Mean seconds spent in Sleep before resuming the wander cycle; +/-25% per entry. */
+	UPROPERTY(EditDefaultsOnly, Category = "LF|Creature")
+	float SleepSeconds = 10.f;
+
+	/** Longest a single wander leg may last before the creature stops to feed or sleep. */
+	UPROPERTY(EditDefaultsOnly, Category = "LF|Creature")
+	float MaxWanderSeconds = 12.f;
+
 	/** How long a caught grazer stays hidden before it respawns at its home point. */
 	static constexpr float PredationRespawnSeconds = 45.f;
 
@@ -100,4 +122,6 @@ private:
 	float StateTimer = 0.f;
 	float DecisionTimer = 0.f;
 	float LungeCooldown = 0.f;
+	/** Dwell time rolled when entering Feed or Sleep (0 in other states). */
+	float StateDuration = 0.f;
 };

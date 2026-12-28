@@ -102,6 +102,7 @@ void ALFCreature::DecideState(float DeltaSeconds)
 	// is always the host: remote clients were invisible to the wildlife. Target the nearest player.
 	float DistToPlayer = TNumericLimits<float>::Max();
 	APawn* PlayerPawn = FindNearestPlayerPawn(DistToPlayer);
+	const bool bPlayerNear = PlayerPawn && DistToPlayer < SenseRadiusCm;
 
 	if (DecisionTimer > 0.f)
 	{
@@ -117,9 +118,32 @@ void ALFCreature::DecideState(float DeltaSeconds)
 
 	if (bIsPredator)
 	{
-		if (PlayerPawn && DistToPlayer < SenseRadiusCm)
+		if (State == ECreatureState::Feed)
 		{
-			State = ECreatureState::Chase;
+			// Feeding on a kill: stay at the carcass for a few seconds and ignore other prey.
+			if (StateTimer >= StateDuration)
+			{
+				EnterState(ECreatureState::Wander);
+				MoveTarget = RandomHomePoint();
+			}
+		}
+		else if (State == ECreatureState::Sleep)
+		{
+			if (StateTimer >= StateDuration)
+			{
+				EnterState(ECreatureState::Wander);
+				MoveTarget = RandomHomePoint();
+			}
+			else if (bPlayerNear)
+			{
+				// A player walking up to a resting predator wakes it.
+				EnterState(ECreatureState::Chase);
+				MoveTarget = PlayerPawn->GetActorLocation();
+			}
+		}
+		else if (bPlayerNear)
+		{
+			EnterState(ECreatureState::Chase);
 			MoveTarget = PlayerPawn->GetActorLocation();
 			if (DistToPlayer < 160.f && LungeCooldown <= 0.f)
 			{
@@ -147,19 +171,29 @@ void ALFCreature::DecideState(float DeltaSeconds)
 			if (Prey)
 			{
 				const float DistToPrey = FVector::Dist(GetActorLocation(), Prey->GetActorLocation());
-				State = ECreatureState::Chase;
+				EnterState(ECreatureState::Chase);
 				MoveTarget = Prey->GetActorLocation();
 				if (DistToPrey < 170.f && LungeCooldown <= 0.f)
 				{
 					LungeCooldown = 4.f;
 					Prey->HandlePredated();
+					// Turn to the carcass and feed before moving on: a predator that kills and
+					// immediately hunts again is a weapon, not an animal.
+					EnterState(ECreatureState::Feed);
+					MoveTarget = GetActorLocation();
 				}
 			}
-			else if (State == ECreatureState::Chase || StateTimer > 6.f)
+			else if (State == ECreatureState::Wander &&
+				(StateTimer > MaxWanderSeconds || FVector::Dist2D(GetActorLocation(), MoveTarget) < 200.f))
 			{
-				State = ECreatureState::Wander;
-				StateTimer = 0.f;
-				MoveTarget = HomeLocation + FVector(FMath::RandRange(-HomeRadiusCm, HomeRadiusCm), FMath::RandRange(-HomeRadiusCm, HomeRadiusCm), 0.f);
+				// Nothing to hunt and the patrol leg is done: lie down between hunts.
+				EnterState(ECreatureState::Sleep);
+				MoveTarget = GetActorLocation();
+			}
+			else if (State == ECreatureState::Chase || State == ECreatureState::Idle || StateTimer > 20.f)
+			{
+				EnterState(ECreatureState::Wander);
+				MoveTarget = RandomHomePoint();
 			}
 		}
 	}
@@ -167,28 +201,51 @@ void ALFCreature::DecideState(float DeltaSeconds)
 	{
 		// Grazers flee a nearby predator first (the nearer danger), then a player.
 		ALFCreature* Predator = FindNearestPredator(PreyFleeRadiusCm);
-		if (Predator)
+		if (Predator || bPlayerNear)
 		{
-			State = ECreatureState::Flee;
-			FVector Away = GetActorLocation() - Predator->GetActorLocation();
-			Away.Normalize();
-			MoveTarget = GetActorLocation() + Away * 1500.f;
-		}
-		else if (PlayerPawn && DistToPlayer < SenseRadiusCm)
-		{
-			State = ECreatureState::Flee;
-			FVector Away = GetActorLocation() - PlayerPawn->GetActorLocation();
-			Away.Normalize();
-			MoveTarget = GetActorLocation() + Away * 1500.f;
-		}
-		else if (State == ECreatureState::Flee || StateTimer > FMath::RandRange(3.f, 6.f))
-		{
-			State = (StateTimer > 9.f) ? ECreatureState::Idle : ECreatureState::Wander;
-			if (State == ECreatureState::Wander && FVector::Dist(GetActorLocation(), MoveTarget) < 200.f)
+			EnterState(ECreatureState::Flee);
+			FVector Away = GetActorLocation() - (Predator ? Predator->GetActorLocation() : PlayerPawn->GetActorLocation());
+			Away.Z = 0.f;
+			if (!Away.Normalize())
 			{
-				MoveTarget = HomeLocation + FVector(FMath::RandRange(-HomeRadiusCm, HomeRadiusCm), FMath::RandRange(-HomeRadiusCm, HomeRadiusCm), 0.f);
-				StateTimer = 0.f;
+				Away = FVector(1.f, 0.f, 0.f);
 			}
+			MoveTarget = GetActorLocation() + Away * 1500.f;
+		}
+		else if (State == ECreatureState::Flee)
+		{
+			// The threat is gone: go back to patrolling the home range.
+			EnterState(ECreatureState::Wander);
+			MoveTarget = RandomHomePoint();
+		}
+		else if (State == ECreatureState::Feed)
+		{
+			// Grazing done: rest.
+			if (StateTimer >= StateDuration)
+			{
+				EnterState(ECreatureState::Sleep);
+				MoveTarget = GetActorLocation();
+			}
+		}
+		else if (State == ECreatureState::Sleep)
+		{
+			if (StateTimer >= StateDuration)
+			{
+				EnterState(ECreatureState::Wander);
+				MoveTarget = RandomHomePoint();
+			}
+		}
+		else if (State == ECreatureState::Wander &&
+			(StateTimer > MaxWanderSeconds || FVector::Dist2D(GetActorLocation(), MoveTarget) < 200.f))
+		{
+			// Reached a grazing spot (or walked long enough): stop and feed.
+			EnterState(ECreatureState::Feed);
+			MoveTarget = GetActorLocation();
+		}
+		else if (State == ECreatureState::Idle && StateTimer > 2.f)
+		{
+			EnterState(ECreatureState::Wander);
+			MoveTarget = RandomHomePoint();
 		}
 	}
 
@@ -199,6 +256,33 @@ void ALFCreature::DecideState(float DeltaSeconds)
 			*GetName(), StateName(Before), StateName(State),
 			PlayerPawn ? *PlayerPawn->GetName() : TEXT("none"));
 	}
+}
+
+void ALFCreature::EnterState(ECreatureState NewState)
+{
+	if (State == NewState)
+	{
+		return;
+	}
+	State = NewState;
+	StateTimer = 0.f;
+	StateDuration = 0.f;
+	if (NewState == ECreatureState::Feed)
+	{
+		StateDuration = FMath::FRandRange(FeedSeconds * 0.75f, FeedSeconds * 1.25f);
+	}
+	else if (NewState == ECreatureState::Sleep)
+	{
+		StateDuration = FMath::FRandRange(SleepSeconds * 0.75f, SleepSeconds * 1.25f);
+	}
+}
+
+FVector ALFCreature::RandomHomePoint() const
+{
+	return HomeLocation + FVector(
+		FMath::FRandRange(-HomeRadiusCm, HomeRadiusCm),
+		FMath::FRandRange(-HomeRadiusCm, HomeRadiusCm),
+		0.f);
 }
 
 APawn* ALFCreature::FindNearestPlayerPawn(float& OutDistance) const
@@ -339,6 +423,8 @@ const TCHAR* ALFCreature::StateName(ECreatureState InState)
 	case ECreatureState::Wander: return TEXT("Wander");
 	case ECreatureState::Flee: return TEXT("Flee");
 	case ECreatureState::Chase: return TEXT("Chase");
+	case ECreatureState::Feed: return TEXT("Feed");
+	case ECreatureState::Sleep: return TEXT("Sleep");
 	default: return TEXT("?");
 	}
 }

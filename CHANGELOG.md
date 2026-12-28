@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 2026-12-28 - Wildlife feeding and sleeping cycle (T-094)
+- `ALFCreature` now runs a full activity cycle instead of only wander/flee/chase. Grazer: Idle -> Wander -> Feed -> Sleep -> Wander. It stops at a grazing spot (target reached, or a wander leg longer than `MaxWanderSeconds`) and eats for `FeedSeconds` +/-25 %, then rests for `SleepSeconds` +/-25 %. Predator: after a kill it turns to the carcass and `Feed`s before moving on; with nothing to hunt it completes a patrol leg and `Sleep`s. Threat checks run first, so a feeding/sleeping animal still flees or wakes into `Chase` (a player inside the sense radius wakes a sleeping predator).
+- New `EnterState()` helper resets the state timer only on a real transition (so repeated decisions cannot reroll the dwell) and rolls the Feed/Sleep dwell; `RandomHomePoint()` replaces two duplicated inline wander-target expressions. States stay server-side: movement still replicates and no replicated properties were added.
+- Verification: standalone headless listen server produced 14 Feed/Sleep transitions in ~75 s, including `LFGrazer_...156 Wander -> Feed -> Sleep -> Wander` and `LFPredator_...153 Chase -> Feed` after a real kill (`was caught by a predator`), with the position guard PASS, authority 10/0 then 11/0 and no errors. 2-client 100 s harness with this AI: 26 gates PASS / 0 FAIL (both clients joined, authority 11/0, all panel/wire/world-event gates), 49 ecology transitions in the server log, including a `Feed -> Flee` interrupt. Editor and Game targets both `Result: Succeeded`.
+- Evidence: `Documentation/AUDITS/2026-12-28-creature-feed-sleep-cycle.md`; `Documentation/CREATURE_BIBLE.md` updated (six states, ecology loop, remaining gaps). Limits: states not replicated (no animation hookup yet), cycle is activity-driven rather than day-night/weather, no pack/territorial behaviour or reproduction, and there is no deterministic unit test for the state machine.
+
 ## 2026-12-28 - character sheet shows carried Field Medkits (T-093)
 - `ULFCharacterSheetWidget` adds a CONSUMABLES section: `Field Medkit: N / 5 - press H to heal 40
   health (craft: 2 Ferrite Shard at a workbench)`, read from the replicated inventory each tick.

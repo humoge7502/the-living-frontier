@@ -22,8 +22,9 @@ mesh at BeginPlay and keeps the primitive body if the asset is missing. Head is 
 
 - Server-authoritative: the server tick runs the behaviour loop; movement replicates to clients; clients never
   simulate AI. Logs: `LFAI` category, e.g. `LF Ecology: <creature> <state> -> <state> (nearest player ...)`.
-- Four states: **Idle**, **Wander**, **Flee**, **Chase** (`ECreatureState`); `DecideState` runs on a decision
-  timer, `SteerToward` moves toward the current target at the state's speed.
+- Six states: **Idle**, **Wander**, **Flee**, **Chase**, **Feed**, **Sleep** (`ECreatureState`); `DecideState`
+  runs on a decision timer, `SteerToward` moves toward the current target at the state's speed. `EnterState`
+  resets the state timer only on a real transition and rolls the dwell time for Feed/Sleep.
 - Home leash: `HomeRadiusCm = 3000` around the spawn point for wandering.
 - Menu safety: a player who is still in the front-end main menu is not a valid target — wildlife cannot wound or
   kill a player while they are signing in/choosing a pilot.
@@ -44,17 +45,24 @@ mesh at BeginPlay and keeps the primitive body if the asset is missing. Head is 
 ## Ecology loop
 
 - **Grazer**: flees the nearest predator within its prey-flee radius first, then a player inside its sense
-  radius; otherwise wanders/idles around home. If caught by a predator it is hidden and its movement stopped
-  (`HandlePredated`), then it respawns at its home point after **45 s** (`PredationRespawnSeconds`).
+  radius; otherwise it patrols: `Idle -> Wander -> Feed -> Sleep -> Wander ...`. It stops at a grazing spot
+  (target reached, or a wander leg longer than `MaxWanderSeconds`) and eats for `FeedSeconds` ±25%, then rests
+  for `SleepSeconds` ±25%. If caught by a predator it is hidden and its movement stopped (`HandlePredated`),
+  then it respawns at its home point after **45 s** (`PredationRespawnSeconds`).
 - **Predator**: looks for prey within 6000 cm, chases and lunges; also chases a player within its sense radius.
-  A lunge that connects deals 12 damage. It returns to wander when the chase times out.
-- Both species log state transitions for QA; the ecology was observed in harness runs (predator hunts grazer,
-  grazer flees; predator attacks only server-side).
+  A lunge that connects deals 12 damage. After a kill it turns to the carcass and enters `Feed` before moving
+  on; with nothing to hunt it completes a patrol leg and enters `Sleep`. A player inside its sense radius wakes
+  a sleeping predator, which switches straight to `Chase`.
+- Both species log state transitions for QA (`LF Ecology: <creature> <From> -> <To> (nearest player ...)`).
+  Verified 2026-12-28: a standalone headless server produced 14 Feed/Sleep transitions in ~75 s (including
+  `Chase -> Feed` after a real kill) and a 2-client 100 s harness run produced 49 transitions with all 26
+  gates passing (see `AUDITS/2026-12-28-creature-feed-sleep-cycle.md`).
 
 ## Not implemented / planned
 
 - No neutral wildlife, rare creatures, territorial behaviour, pack/herd group AI, reproduction, dynamic spawning,
-  creature progression or environmental (weather/time) responses.
+  creature progression or environmental (weather/time) responses. Feeding and sleeping are activity-driven, not
+  day-night or weather driven; the states are server-only and not yet replicated for animation.
 - No creature sounds, vocalisations, locomotion or attack animation.
 - No Behaviour Trees/Utility AI yet — the current implementation is a lightweight tick-driven state machine
   (intentionally cheap for server performance); BT/StateTree can replace it per species without changing the
