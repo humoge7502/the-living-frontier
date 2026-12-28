@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 2026-12-29 - HUD objectives: Aether Beacon line (T-115)
+- The HUD objectives list (already covering gather / scanner / survey / build / chart 3 / build 3 / level 5) gains an **Aether Beacon** line: `[ ] Build an Aether Beacon with [Shift+B] (5 Ferrite)` until this player owns a standing construction-complete `Beacon` (counted by iterating the replicated `ALFStructure` actors and matching `GetOwnerId()` to `ULFPersistenceComponent::MakeCharacterId` of the viewer's player-state name), then `[x] Build an Aether Beacon with [Shift+B]`. This is the first objective line that teaches the beacon verb. Read-only presentation, host and clients agree.
+- Verified: Win64 build (exe 03:10:28); 2-client 100 s harness **26/26 gates PASS**, authority **17 passed / 0 failed**, demolish probe PASS. Not asserted: rendered objective pixels / the tick state. Evidence: `Documentation/AUDITS/2026-12-29-hud-beacon-objective.md`.
 ## 2026-12-29 - Sound volume setting and the missing build sound (T-114)
 - `FLFClientSettings` gained `SfxVolume` (0..1, default 1, Low 0.35): clamp (NaN -> default), labels ("Muted" / "N%"), `[LFAudio] SfxVolume` stored in `GameUserSettings.ini`. `LFSettingsWidget` has a **SOUND VOLUME** section with `Sound: Off`, `Sound: Low (35%)`, `Sound: Full (100%)` and calls the new `ULFGameHUDWidget::ApplySfxVolumeNow()` so the looping ambience changes immediately.
 - The previously unused `S_Build` asset is now wired: the HUD plays it when the replicated `GetStructuresBuilt()` count rises (mirroring the harvest tick, so host and clients both hear it). Harvest, discovery chime, scan ping and denied sounds play at `GetSfxVolume()` (skipped when muted); ambience spawn volume scales too.

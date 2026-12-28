@@ -216,6 +216,8 @@ void ULFGameHUDWidget::NativeConstruct()
 	DiscoveryChimeSound = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/S_DiscoveryChime.S_DiscoveryChime"));
 	HarvestSound = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/S_Harvest.S_Harvest"));
 	BuildSound = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/S_Build.S_Build"));
+	HurtSound = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/S_Hurt.S_Hurt"));
+	CraftSound = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/S_Craft.S_Craft"));
 	AmbienceSound = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/S_Ambience.S_Ambience"));
 	if (AmbienceSound)
 	{
@@ -368,6 +370,7 @@ void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 	// clients silent). A restored or reset count is never treated as a harvest.
 	{
 		const int32 FerriteNow = Character->GetResourceCount(TEXT("FerriteShard"));
+		const int32 FerriteBefore = FerriteCountSeen;
 		if (FerriteCountSeen >= 0 && FerriteNow > FerriteCountSeen && HarvestSound)
 		{
 			const float SfxVolume = FLFClientSettings::GetSfxVolume();
@@ -377,6 +380,27 @@ void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 			}
 		}
 		FerriteCountSeen = FerriteNow;
+
+		// Craft tick: a Field Medkit appearing while Ferrite Shard fell is the workbench recipe
+		// (2 ferrite -> 1 medkit), not a supply-terminal purchase (which spends credits), and the
+		// Survey Scanner turning online is the other crafted item. Both are shared replicated state.
+		{
+			const int32 MedkitNow = Character->GetResourceCount(TEXT("Medkit"));
+			const bool bCraftedMedkit = MedkitCountSeen >= 0 && MedkitNow > MedkitCountSeen
+				&& FerriteBefore >= 0 && FerriteNow < FerriteBefore;
+			const int32 ScannerNow = Character->HasScanner() ? 1 : 0;
+			const bool bNewScanner = ScannerSeen == 0 && ScannerNow == 1;
+			if ((bCraftedMedkit || bNewScanner) && CraftSound)
+			{
+				const float CraftVolume = FLFClientSettings::GetSfxVolume();
+				if (CraftVolume > 0.f)
+				{
+					UGameplayStatics::PlaySound2D(this, CraftSound, CraftVolume);
+				}
+			}
+			MedkitCountSeen = MedkitNow;
+			ScannerSeen = ScannerNow;
+		}
 	}
 	// Build tick: the replicated structures-built count rising means a structure completed. Hanging
 	// the sound off this shared count (as the harvest tick does) lets the host and every client
@@ -405,6 +429,11 @@ void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 		if (HealthSeen >= 0 && HealthNow < HealthSeen)
 		{
 			HealthFlashRemaining = 0.35f;
+			const float HurtVolume = FLFClientSettings::GetSfxVolume();
+			if (HurtSound && HurtVolume > 0.f)
+			{
+				UGameplayStatics::PlaySound2D(this, HurtSound, HurtVolume);
+			}
 		}
 		HealthSeen = HealthNow;
 
@@ -561,6 +590,25 @@ void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 			: TEXT("[ ] Craft the Survey Scanner (workbench, 3 Ferrite)\n");
 		Obj += Charted >= 1 ? TEXT("[x] Survey a site with [F]\n") : TEXT("[ ] Survey a site with [F]\n");
 		Obj += Built >= 1 ? TEXT("[x] Build a structure with [B]\n") : TEXT("[ ] Build a structure with [B]\n");
+		// Aether Beacon objective: counted from the replicated structures this player owns, so the
+		// checklist ticks the moment the beacon is built (host and clients agree).
+		int32 OwnBeacons = 0;
+		if (UWorld* ObjWorld = Character->GetWorld())
+		{
+			const FString ObjOwnerId = ULFPersistenceComponent::MakeCharacterId(
+				Character->GetPlayerState() ? Character->GetPlayerState()->GetPlayerName() : Character->GetName());
+			for (TActorIterator<ALFStructure> It(ObjWorld); It; ++It)
+			{
+				if (*It && It->IsConstructionComplete() && It->GetStructureType() == ELFStructureType::Beacon
+					&& It->GetOwnerId() == ObjOwnerId)
+				{
+					++OwnBeacons;
+				}
+			}
+		}
+		Obj += OwnBeacons >= 1
+			? TEXT("[x] Build an Aether Beacon with [Shift+B]\n")
+			: TEXT("[ ] Build an Aether Beacon with [Shift+B] (5 Ferrite)\n");
 
 		// Longer-term milestones: derived from the same replicated state, so host and clients agree.
 		const int32 Level = Character->GetProgressionLevel();
