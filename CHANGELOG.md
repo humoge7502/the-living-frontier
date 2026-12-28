@@ -476,3 +476,8 @@ akama_world_smoke.mjs 17/17.
   (`Documentation/AUDITS/2026-12-28-salvage-rush-event.md`). Details:
   `Documentation/AUDITS/2026-12-28-salvage-rush.md`.
 - Not persisted (schedule restarts each load), no harness gate for the rotation.
+
+## 2026-12-28 - Frontier Contracts mission panel (L) and probe gate (T-068)
+- ULFMissionWidget (all-C++ UMG, key L): lists the four missions with DONE / ACTIVE / LOCKED state, objective, live progress from replicated counters and the credit/XP reward; pure reader of the replicated mission state.
+- ALFPlayerController: ToggleMission/OpenMission/CloseMission/IsMissionPanelOpen bound to L; other panels close it and Escape closes it. ALFAutoTestReporter adds a simulated-L-key client probe (InputKey -> BindKey -> ToggleMission) asserted open then closed at 31/32/33 s; harness has a new Mission panel open/close gate.
+- Verified: editor + game builds Succeeded; 2-client harness 100 s -> 25/25 gates PASS with the mission probe PASS on both clients; server log shows LF restored 3 completed mission(s) for a returning character. Audit: Documentation/AUDITS/2026-12-28-mission-panel.md.
