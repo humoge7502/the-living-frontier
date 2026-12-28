@@ -3,11 +3,16 @@
 Original persistent-world sci-fi exploration / survival / civilization-building game.
 **"A world that remembers."** Player actions change regions, ecosystems and settlements persistently.
 
-> Status: **Phase 2 in progress — multiplayer foundation.** A blockout vertical slice is playable and
-> runs as a listen server with server-authoritative inventory/crafting; two clients are verified.
-> There is no dedicated-server target and no persistence yet. See `CURRENT_STATUS.md` and
-> `Documentation/KNOWN_ISSUES.md` for exactly what is and is not done.
-> Honest scope: PC vertical slice first → small multiplayer → persistent world → scale by measurement.
+> Status: **playable persistent multiplayer vertical slice (blockout visuals).** A listen-server
+> session with server-authoritative inventory, crafting, building, trading, chat, missions, world
+> events and persistence runs with 2, 5 and 10 real clients (26/26 harness gates, authority 11/0,
+> 2026-12-28); accounts sign in through Nakama and characters, discoveries, missions and the world
+> document persist. Visuals, animation and audio are still placeholder/limited (see KNOWN_ISSUES).
+> There is **no dedicated-server target** in the installed engine (KI-007) and the packaged build has
+> not been tested on a clean machine - not production-ready. See `CURRENT_STATUS.md`,
+> `Documentation/KNOWN_ISSUES.md` and `Documentation/RELEASE_CHECKLIST.md` for exactly what is and is
+> not done. Build/run/test/package commands: [BUILD_AND_RUN.md](BUILD_AND_RUN.md).
+> Honest scope: PC vertical slice first -> small multiplayer -> persistent world -> scale by measurement.
 > We do **not** attempt a simultaneous global photoreal MMO. Architecture is designed to scale into one.
 
 ## Stack (free-first)
@@ -72,7 +77,16 @@ job in `.github/workflows/ci.yml`):
 node Tests/run_backend_suites.mjs --world
 ```
 
-## Install checklist (0/13 done → tracked in CURRENT_STATUS.md)
+## Build and run the game
+
+Engine build, running the game and the multiplayer harness, backend suites, packaging and CI are
+documented in [BUILD_AND_RUN.md](BUILD_AND_RUN.md). The short version for a local build:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File Tools\build-tools\build.ps1
+```
+
+## Install checklist (tool status is tracked in CURRENT_STATUS.md; originally 0/13) → tracked in CURRENT_STATUS.md)
 
 ```powershell
 winget install --id BlenderFoundation.Blender -e
