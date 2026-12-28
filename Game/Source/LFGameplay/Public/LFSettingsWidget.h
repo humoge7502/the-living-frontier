@@ -35,6 +35,8 @@ private:
 	UFUNCTION() void OnHighClicked();
 	UFUNCTION() void OnCloseClicked();
 	UFUNCTION() void OnQuitClicked();
+	UFUNCTION() void OnHudNormalClicked();
+	UFUNCTION() void OnHudLargeClicked();
 
 	/** Applies one of the engine's overall scalability levels and saves it. */
 	void ApplyQuality(int32 Level);
@@ -44,6 +46,10 @@ private:
 
 	UPROPERTY() TObjectPtr<UBorder> Panel;
 	UPROPERTY() TObjectPtr<UTextBlock> QualityText;
+	UPROPERTY() TObjectPtr<UTextBlock> HudScaleText;
+
+	/** Shows the HUD size stored in [LFAccessibility] HudScale. */
+	void RefreshHudScaleLabel();
 
 	bool bPanelOpen = false;
 };

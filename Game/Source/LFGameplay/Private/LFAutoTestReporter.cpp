@@ -13,7 +13,9 @@
 #include "RHIGlobals.h"
 #include "LFDiscoverySite.h"
 #include "LFChatRelay.h"
+#include "LFGameHUDWidget.h"
 #include "LFGameplay.h"
+#include "LFLandingHUD.h"
 #include "LFPlayerController.h"
 #include "LFPersistenceComponent.h"
 #include "LFResourceNode.h"
@@ -714,6 +716,57 @@ void ALFAutoTestReporter::Tick(float DeltaSeconds)
 					{
 						UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest CLIENT: SETTLEMENT PROBE FAILED - settlement panel did not close."));
 					}
+				}
+			}
+		}
+		// Accessibility probe: the settings' HUD-size option writes [LFAccessibility] HudScale and the
+		// HUD widget applies it to its render transform; drive it 1.0 -> 1.3 -> 1.0 and read the
+		// applied scale back from the live HUD widget.
+		if (HudScaleProbeStage < 3)
+		{
+			HudScaleProbeElapsed += DeltaSeconds;
+			ULFGameHUDWidget* HudWidget = nullptr;
+			if (APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0))
+			{
+				if (ALFLandingHUD* Hud = Cast<ALFLandingHUD>(PC->GetHUD()))
+				{
+					HudWidget = Hud->GetHUDWidget();
+				}
+			}
+			if (HudScaleProbeStage == 0 && HudScaleProbeElapsed >= 28.f)
+			{
+				HudScaleProbeStage = 1;
+				ULFGameHUDWidget::SetHudScale(1.3f);
+				if (HudWidget) { HudWidget->ApplyHudScaleNow(); }
+			}
+			else if (HudScaleProbeStage == 1 && HudScaleProbeElapsed >= 29.f)
+			{
+				HudScaleProbeStage = 2;
+				if (!HudWidget)
+				{
+					UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest CLIENT: HUD SCALE PROBE FAILED - no live HUD widget."));
+				}
+				else if (FMath::IsNearlyEqual(HudWidget->GetAppliedHudScale(), 1.3f, 0.01f))
+				{
+					UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest CLIENT: hud scale probe PASS - large HUD applied (render scale %.2f)."), HudWidget->GetAppliedHudScale());
+				}
+				else
+				{
+					UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest CLIENT: HUD SCALE PROBE FAILED - large HUD not applied (render scale %.2f)."), HudWidget->GetAppliedHudScale());
+				}
+				ULFGameHUDWidget::SetHudScale(1.0f);
+				if (HudWidget) { HudWidget->ApplyHudScaleNow(); }
+			}
+			else if (HudScaleProbeStage == 2 && HudScaleProbeElapsed >= 30.f)
+			{
+				HudScaleProbeStage = 3;
+				if (HudWidget && FMath::IsNearlyEqual(HudWidget->GetAppliedHudScale(), 1.0f, 0.01f))
+				{
+					UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest CLIENT: hud scale probe PASS - HUD size restored (render scale %.2f)."), HudWidget->GetAppliedHudScale());
+				}
+				else
+				{
+					UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest CLIENT: HUD SCALE PROBE FAILED - HUD size not restored."));
 				}
 			}
 		}

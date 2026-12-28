@@ -19,7 +19,18 @@ public:
 	/** True while the discovery archive is open. Toggled by the Journal input action. */
 	void ToggleArchive();
 
+	/** Accessibility: HUD scale stored in GameUserSettings.ini under [LFAccessibility] HudScale. */
+	static float GetHudScale();
+	static void SetHudScale(float NewScale);
+	/** The scale last applied to this widget's render transform (accessibility probe). */
+	float GetAppliedHudScale() const { return AppliedHudScale; }
+	/** Reads the stored scale and applies it to this widget's render transform (settings + probe). */
+	void ApplyHudScaleNow();
+
 private:
+	/** Render scale currently applied to the HUD (1.0 = normal, 1.3 = large). */
+	float AppliedHudScale = 1.f;
+	void ApplyHudScaleIfChanged();
 	/**
 	 * Rebuilds the archive body from the character's persisted journal.
 	 *

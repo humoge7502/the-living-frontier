@@ -413,6 +413,15 @@ $results['Settlement panel open/close'] = [pscustomobject]@{
              elseif ($settleFail) { 'SETTLEMENT PROBE FAILED - see client logs' }
              else { 'settlement probe did not report' }
 }
+$hudScaleLarge = Select-String -InputObject $clientAll -Pattern 'hud scale probe PASS - large HUD applied' -Quiet
+$hudScaleRestored = Select-String -InputObject $clientAll -Pattern 'hud scale probe PASS - HUD size restored' -Quiet
+$hudScaleFail = Select-String -InputObject $clientAll -Pattern 'HUD SCALE PROBE FAILED' -Quiet
+$results['HUD scale accessibility'] = [pscustomobject]@{
+    Pass = ($hudScaleLarge -and $hudScaleRestored -and -not $hudScaleFail)
+    Detail = if ($hudScaleLarge -and $hudScaleRestored) { 'hud scale probe PASS - 1.3 applied then restored on both clients' }
+             elseif ($hudScaleFail) { 'HUD SCALE PROBE FAILED - see client logs' }
+             else { 'hud scale probe did not report' }
+}
 $results['Crafting panel open/close'] = [pscustomobject]@{
     Pass = ($craftOpenPass -and $craftClosePass -and -not $craftFail)
     Detail = if ($craftOpenPass -and $craftClosePass) { 'crafting probe PASS - opened and closed on both clients' }

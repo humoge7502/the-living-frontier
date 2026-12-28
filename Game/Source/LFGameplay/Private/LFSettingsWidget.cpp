@@ -9,6 +9,8 @@
 #include "Components/VerticalBox.h"
 #include "GameFramework/GameUserSettings.h"
 #include "Kismet/KismetSystemLibrary.h"
+#include "LFGameHUDWidget.h"
+#include "LFLandingHUD.h"
 #include "LFPlayerController.h"
 
 void ULFSettingsWidget::NativeConstruct()
@@ -74,6 +76,12 @@ void ULFSettingsWidget::NativeConstruct()
 	MediumButton->OnClicked.AddDynamic(this, &ULFSettingsWidget::OnMediumClicked);
 	UButton* HighButton = AddButton(TEXT("High"));
 	HighButton->OnClicked.AddDynamic(this, &ULFSettingsWidget::OnHighClicked);
+	AddText(TEXT("ACCESSIBILITY"), 13, FLinearColor(0.95f, 0.9f, 0.55f));
+	HudScaleText = AddText(FString(), 12, FLinearColor(0.8f, 0.95f, 0.85f));
+	UButton* HudNormalButton = AddButton(TEXT("HUD size: Normal"));
+	HudNormalButton->OnClicked.AddDynamic(this, &ULFSettingsWidget::OnHudNormalClicked);
+	UButton* HudLargeButton = AddButton(TEXT("HUD size: Large"));
+	HudLargeButton->OnClicked.AddDynamic(this, &ULFSettingsWidget::OnHudLargeClicked);
 	UButton* CloseButton = AddButton(TEXT("Close (Esc)"));
 	CloseButton->OnClicked.AddDynamic(this, &ULFSettingsWidget::OnCloseClicked);
 	UButton* QuitButton = AddButton(TEXT("Quit to desktop"));
@@ -88,6 +96,7 @@ void ULFSettingsWidget::SetPanelOpen(bool bOpen)
 	if (bOpen)
 	{
 		RefreshQualityLabel();
+		RefreshHudScaleLabel();
 	}
 	SetVisibility(bOpen ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 }
@@ -138,4 +147,28 @@ void ULFSettingsWidget::OnCloseClicked()
 void ULFSettingsWidget::OnQuitClicked()
 {
 	UKismetSystemLibrary::QuitGame(this, GetOwningPlayer(), EQuitPreference::Quit, false);
+}
+
+void ULFSettingsWidget::RefreshHudScaleLabel()
+{
+	if (!HudScaleText)
+	{
+		return;
+	}
+	const float Scale = ULFGameHUDWidget::GetHudScale();
+	HudScaleText->SetText(FText::FromString(FString::Printf(TEXT("Current HUD size: %.2fx"), Scale)));
+}
+
+void ULFSettingsWidget::OnHudNormalClicked()
+{
+	ULFGameHUDWidget::SetHudScale(1.0f);
+	if (ALFPlayerController* PC = Cast<ALFPlayerController>(GetOwningPlayer())) { if (ALFLandingHUD* Hud = Cast<ALFLandingHUD>(PC->GetHUD())) { if (ULFGameHUDWidget* W = Hud->GetHUDWidget()) { W->ApplyHudScaleNow(); } } }
+	RefreshHudScaleLabel();
+}
+
+void ULFSettingsWidget::OnHudLargeClicked()
+{
+	ULFGameHUDWidget::SetHudScale(1.3f);
+	if (ALFPlayerController* PC = Cast<ALFPlayerController>(GetOwningPlayer())) { if (ALFLandingHUD* Hud = Cast<ALFLandingHUD>(PC->GetHUD())) { if (ULFGameHUDWidget* W = Hud->GetHUDWidget()) { W->ApplyHudScaleNow(); } } }
+	RefreshHudScaleLabel();
 }

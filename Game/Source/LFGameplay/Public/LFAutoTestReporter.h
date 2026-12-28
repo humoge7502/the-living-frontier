@@ -395,6 +395,10 @@ private:
 	float SettlementProbeElapsed = 0.f;
 	int32 SettlementProbeStage = 0;
 
+	/** Client-side accessibility probe: HUD scale 1.0 -> 1.3 -> 1.0 applied to the live HUD widget. */
+	float HudScaleProbeElapsed = 0.f;
+	int32 HudScaleProbeStage = 0;
+
 	float TickAccumulator = 0.f;
 
 	/**

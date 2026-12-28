@@ -9,6 +9,7 @@
 #include "Components/VerticalBox.h"
 #include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
+#include "Misc/ConfigCacheIni.h"
 #include "LFAutoTestReporter.h"
 #include "LFDiscoverySite.h"
 #include "LFPersistenceComponent.h"
@@ -34,6 +35,43 @@ namespace
 	}
 }
 
+float ULFGameHUDWidget::GetHudScale()
+{
+	float Scale = 1.f;
+	if (GConfig)
+	{
+		GConfig->GetFloat(TEXT("LFAccessibility"), TEXT("HudScale"), Scale, GGameUserSettingsIni);
+	}
+	return FMath::Clamp(Scale, 0.75f, 2.f);
+}
+
+void ULFGameHUDWidget::SetHudScale(float NewScale)
+{
+	const float Clamped = FMath::Clamp(NewScale, 0.75f, 2.f);
+	if (GConfig)
+	{
+		GConfig->SetFloat(TEXT("LFAccessibility"), TEXT("HudScale"), Clamped, GGameUserSettingsIni);
+		GConfig->Flush(false, GGameUserSettingsIni);
+	}
+}
+
+void ULFGameHUDWidget::ApplyHudScaleNow()
+{
+	AppliedHudScale = GetHudScale();
+	SetRenderTransformPivot(FVector2D(0.f, 0.f));
+	SetRenderScale(FVector2D(AppliedHudScale, AppliedHudScale));
+}
+
+void ULFGameHUDWidget::ApplyHudScaleIfChanged()
+{
+	const float Wanted = GetHudScale();
+	if (!FMath::IsNearlyEqual(Wanted, AppliedHudScale))
+	{
+		AppliedHudScale = Wanted;
+		SetRenderTransformPivot(FVector2D(0.f, 0.f));
+		SetRenderScale(FVector2D(Wanted, Wanted));
+	}
+}
 void ULFGameHUDWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
@@ -297,6 +335,8 @@ void ULFGameHUDWidget::RefreshArchive(ALivingFrontierCharacter* Character)
 void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
 	Super::NativeTick(MyGeometry, InDeltaTime);
+
+	ApplyHudScaleIfChanged();
 
 	ALivingFrontierCharacter* Character = Cast<ALivingFrontierCharacter>(GetOwningPlayerPawn());
 	if (!Character)

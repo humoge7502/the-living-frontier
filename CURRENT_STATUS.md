@@ -350,3 +350,12 @@ Supersedes the snapshots above.
 - The accept/cancel trade wire probes now pass their armed client explicitly to
   `HandleOfferRequest` (nearest-player race exposed by the first run).
 - Not asserted: the rendered text or screenshots.
+## 2026-12-28 - accessibility: HUD size option (T-060)
+
+- Settings gained an ACCESSIBILITY section with "HUD size: Normal" (1.0x) and "HUD size: Large"
+  (1.3x); the value lives in GameUserSettings.ini `[LFAccessibility] HudScale` and is applied to the
+  live HUD widget's render transform (applied directly on change; tick polling is a fallback).
+- Harness baseline is now 24/24 gates (2 clients, 100 s): the 23 above plus "HUD scale
+  accessibility" (probe reads render scale 1.30 applied then 1.00 restored on both clients).
+  Evidence: `Documentation/AUDITS/2026-12-28-hud-scale-accessibility-r2.md`.
+- Not asserted: the actual on-screen visual size (no screenshot).

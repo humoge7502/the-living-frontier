@@ -398,3 +398,16 @@ akama_world_smoke.mjs 17/17.
   Evidence: `Documentation/AUDITS/2026-12-28-settlement-panel-2client-r2.md` (r1 report is the
   trade-accept-wire failure that exposed the missing explicit partner).
 - Not asserted: the rendered settlement text, or a screenshot.
+## 2026-12-28 - accessibility: HUD size option (Normal / Large)
+- New Settings ACCESSIBILITY section: current HUD size label + "HUD size: Normal" (1.0x) and
+  "HUD size: Large" (1.3x). The scale is stored in the per-user GameUserSettings.ini under
+  `[LFAccessibility] HudScale` via `GConfig` (`ULFGameHUDWidget::GetHudScale/SetHudScale`) and
+  applied to the live HUD widget's render transform (`ApplyHudScaleNow`, pivot top-left).
+- The HUD widget also polls for a changed scale in NativeTick (fallback); in the headless harness
+  that tick path did not take effect (r1 probe: applied scale stayed 1.00), so the settings
+  handlers and the probe apply the scale directly to the HUD widget.
+- Verified: 2-client harness 100 s -> 24/24 gates PASS; new gate "HUD scale accessibility" reads
+  `large HUD applied (render scale 1.30)` then `HUD size restored (render scale 1.00)` on both
+  clients. Evidence: `Documentation/AUDITS/2026-12-28-hud-scale-accessibility-r2.md` (r1: the
+  tick-only failure). Authority checks 9 passed / 0 failed.
+- Not asserted: the actual on-screen visual size (no screenshot).
