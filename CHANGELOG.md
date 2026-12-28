@@ -156,3 +156,10 @@ akama_world_smoke.mjs 17/17.
   passed; log shows chase -> flee -> "caught by a predator ... respawning in 45s" -> "respawned ...
   after predation", and nearest player switching to a client pawn). Write-up:
   `Documentation/AUDITS/2026-12-27-creature-ecology-pass.md`.
+
+
+## 2026-12-28 - reconnect probe: clients get a new identity per connection (KI-030)
+- New `Tools/build-tools/reconnect_test.ps1`: join -> kill client -> join again, reads identities and persistence lines from the server log.
+- Result: first client `Krishna-A6D1398545DA` (new character, saved seq 1) -> reconnect `Krishna-73D94B9B421C` (new character again).
+  Gate C "disconnect and reconnect restore player state" is NOT met for clients; host identity stays stable. Root cause: account bridge keyed
+  on the per-connection generated display name (KI-018). `?Name=` in the travel URL is ignored by the engine. Recorded as KI-030 / T-042.

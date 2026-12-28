@@ -27,6 +27,8 @@ that closed them. Severity: Blocker = stops the phase Â· Major = degrades it �
 
 | KI-027 | **Client->server demolish wire probe is intermittent.** It failed twice in a row (`probe armed but the structure was not removed`, 7 of 8 gates) and then passed on a re-run with the same binaries (11/11, `2026-12-27-demolish-recheck.md`). In both failing runs the client fired 4 `DemolishStructure()` shots and the structure was only removed by the probe's own cleanup. Cause not diagnosed: the trade probe chain is scheduled only after the demolish probe settles (line 1244), and no demolition/trace code changed since the last passing run. Not the HUD harvest-sound hook (same binaries pass and fail). | Minor (test harness) | Open - flaky |
 
+| KI-030 | **A reconnecting CLIENT gets a new identity and therefore a new character.** The engine assigns every client connection `<ComputerName>-<GUID>` (observed `Krishna-A6D1398545DA`, then `Krishna-73D94B9B421C` after a disconnect + reconnect); the dev account bridge derives the Nakama account and character id from the PlayerState display name (KI-018), so the reconnected client is treated as a brand-new character (`Persistence ready for char_Krishna-73D94B9B421C (new character)`) and its earlier progress is never loaded. The host is stable (`Krishna-81EB8CE19089` in every run). Passing `?Name=` in the client travel URL is ignored by the engine. Probe: `Tools/build-tools/reconnect_test.ps1`; evidence `2026-12-28-reconnect-probe.md` / `2026-12-28-reconnect-finding.md`. Root fix = stable account-backed identity (KI-018) sent to the server instead of the display name. | Major (Gate C) | Open - reconnect does not restore client state |
+
 ## Resolved
 
 | # | Issue | Closed by |
