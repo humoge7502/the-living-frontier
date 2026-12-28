@@ -9,6 +9,7 @@
 #include "Components/VerticalBox.h"
 #include "GameFramework/GameUserSettings.h"
 #include "Kismet/KismetSystemLibrary.h"
+#include "LFClientSettings.h"
 #include "LFGameHUDWidget.h"
 #include "LFLandingHUD.h"
 #include "LFPlayerController.h"
@@ -82,6 +83,14 @@ void ULFSettingsWidget::NativeConstruct()
 	HudNormalButton->OnClicked.AddDynamic(this, &ULFSettingsWidget::OnHudNormalClicked);
 	UButton* HudLargeButton = AddButton(TEXT("HUD size: Large"));
 	HudLargeButton->OnClicked.AddDynamic(this, &ULFSettingsWidget::OnHudLargeClicked);
+	AddText(TEXT("LOOK SENSITIVITY"), 13, FLinearColor(0.95f, 0.9f, 0.55f));
+	LookSensitivityText = AddText(FString(), 12, FLinearColor(0.8f, 0.95f, 0.85f));
+	UButton* LookSlowButton = AddButton(TEXT("Look speed: Slow (0.5x)"));
+	LookSlowButton->OnClicked.AddDynamic(this, &ULFSettingsWidget::OnLookSlowClicked);
+	UButton* LookNormalButton = AddButton(TEXT("Look speed: Normal (1.0x)"));
+	LookNormalButton->OnClicked.AddDynamic(this, &ULFSettingsWidget::OnLookNormalClicked);
+	UButton* LookFastButton = AddButton(TEXT("Look speed: Fast (1.75x)"));
+	LookFastButton->OnClicked.AddDynamic(this, &ULFSettingsWidget::OnLookFastClicked);
 	UButton* CloseButton = AddButton(TEXT("Close (Esc)"));
 	CloseButton->OnClicked.AddDynamic(this, &ULFSettingsWidget::OnCloseClicked);
 	UButton* QuitButton = AddButton(TEXT("Quit to desktop"));
@@ -97,6 +106,7 @@ void ULFSettingsWidget::SetPanelOpen(bool bOpen)
 	{
 		RefreshQualityLabel();
 		RefreshHudScaleLabel();
+		RefreshLookSensitivityLabel();
 	}
 	SetVisibility(bOpen ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 }
@@ -172,3 +182,23 @@ void ULFSettingsWidget::OnHudLargeClicked()
 	if (ALFPlayerController* PC = Cast<ALFPlayerController>(GetOwningPlayer())) { if (ALFLandingHUD* Hud = Cast<ALFLandingHUD>(PC->GetHUD())) { if (ULFGameHUDWidget* W = Hud->GetHUDWidget()) { W->ApplyHudScaleNow(); } } }
 	RefreshHudScaleLabel();
 }
+
+void ULFSettingsWidget::RefreshLookSensitivityLabel()
+{
+	if (!LookSensitivityText)
+	{
+		return;
+	}
+	LookSensitivityText->SetText(FText::FromString(FString::Printf(TEXT("Current look speed: %s"),
+		*FLFClientSettings::DescribeLookSensitivity(FLFClientSettings::GetLookSensitivity()))));
+}
+
+void ULFSettingsWidget::ApplyLookSensitivity(float NewSensitivity)
+{
+	FLFClientSettings::SetLookSensitivity(NewSensitivity);
+	RefreshLookSensitivityLabel();
+}
+
+void ULFSettingsWidget::OnLookSlowClicked() { ApplyLookSensitivity(FLFClientSettings::SlowLookSensitivity); }
+void ULFSettingsWidget::OnLookNormalClicked() { ApplyLookSensitivity(FLFClientSettings::DefaultLookSensitivity); }
+void ULFSettingsWidget::OnLookFastClicked() { ApplyLookSensitivity(FLFClientSettings::FastLookSensitivity); }

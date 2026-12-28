@@ -12,6 +12,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "LFAutoTestReporter.h"
 #include "LFChatRelay.h"
+#include "LFClientSettings.h"
 #include "LFDiscoverySite.h"
 #include "LFGameHUDWidget.h"
 #include "LFGameplay.h"
@@ -206,12 +207,14 @@ void ALivingFrontierCharacter::MoveRight(float Value)
 
 void ALivingFrontierCharacter::TurnAtRate(float Value)
 {
-	AddControllerYawInput(Value * 2.2f);
+	// The base look speed (2.2) scaled by the local player's LookSensitivity setting
+	// ([LFAccessibility] LookSensitivity; default 1.0 -> 2.2). Client-side presentation only.
+	AddControllerYawInput(Value * FLFClientSettings::GetLookMultiplierFor(FLFClientSettings::GetLookSensitivity()));
 }
 
 void ALivingFrontierCharacter::LookUpAtRate(float Value)
 {
-	AddControllerPitchInput(Value * 2.2f);
+	AddControllerPitchInput(Value * FLFClientSettings::GetLookMultiplierFor(FLFClientSettings::GetLookSensitivity()));
 }
 
 void ALivingFrontierCharacter::BeginSprint()

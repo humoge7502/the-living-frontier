@@ -39,11 +39,11 @@ Never disable tests to go green; never hide warnings without documented justific
 
 ## Unreal automation tests
 
-Three Nakama contract tests and two chat-mute tests run in the Unreal Automation Framework under the group `LivingFrontier` (`LivingFrontier.Networking.*` and `LivingFrontier.Chat.*`). Run them headless with the editor commandlet:
+Three Nakama contract tests, two chat-mute tests and one client-settings test run in the Unreal Automation Framework under the group `LivingFrontier` (`LivingFrontier.Networking.*` and `LivingFrontier.Chat.*`). Run them headless with the editor commandlet:
 
 ```powershell
 & 'C:\Users\shubh\Epic Games\UE_5.7\Engine\Binaries\Win64\UnrealEditor-Cmd.exe' 'C:\Users\shubh\game\Game\LivingFrontier.uproject' -ExecCmds="Automation RunTests LivingFrontier; Quit" -unattended -nullrhi -nosplash -nopause -log -abslog=C:\Users\shubh\game\.git\automation.log
 ```
 
-Look for `Test Completed. Result={Success}` lines. 2026-12-28: **5/5 pass** (3 Networking + 2 Chat). The tests cover pure serialisation/verdict parsing and the client-local chat mute parser + transcript filter; they do not run a game session.
+Look for `Test Completed. Result={Success}` lines. 2026-12-29: **6/6 pass** (3 Networking + 2 Chat + 1 Client look-sensitivity). The tests cover pure serialisation/verdict parsing, the client-local chat mute parser + transcript filter and the look-sensitivity clamping/multiplier/label/persistence helpers; they do not run a game session.
 
