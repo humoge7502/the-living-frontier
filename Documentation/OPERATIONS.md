@@ -51,6 +51,7 @@ server/client logs (baseline 2026-12-28: 26/26 PASS, authority 11/0). Other scri
    server reloads the stored document and re-saves automatically. Persistent rejection is a defect to record in KNOWN_ISSUES.md.
 4. If data is corrupt: stop Nakama, restore the last dump, restart, verify with `lf_load_character` / `lf_load_world`.
 5. Rotate any exposed credential and record the incident in CURRENT_STATUS.md and KNOWN_ISSUES.md.
+6. To remove an abusive line from the chat archive, call the backend RPC `lf_chat_delete` with `{ \"seq\": <n> }` as the world-server account (it removes that one archived line, keeps the seq counter monotonic, and logs `lf_chat_delete removed seq N` in the Nakama log). This is archive-only: connected clients keep their in-memory transcript until the relay rotates or the server restarts, and `ops_report.mjs` can confirm the archive afterwards. See `AUDITS/2026-12-28-chat-moderation-delete.md`.
 
 ## Security and credentials
 

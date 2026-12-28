@@ -143,6 +143,47 @@ async function main() {
       playerLoad?.ok === false && playerLoad?.error === 'forbidden',
     `${JSON.stringify(playerAppend)} ${JSON.stringify(playerLoad)}`);
 
+  // --- Moderation (lf_chat_delete): world-server only, removes one archived line by seq and
+  // never reissues the deleted sequence number.
+  const playerDelete = await player.call('lf_chat_delete', { seq: baseSeq + 1 });
+  check('a normal player account is refused chat moderation (forbidden)',
+    playerDelete?.ok === false && playerDelete?.error === 'forbidden', JSON.stringify(playerDelete));
+
+  const badSeqZero = await world.call('lf_chat_delete', { seq: 0 });
+  const badSeqNeg = await world.call('lf_chat_delete', { seq: -1 });
+  const badSeqType = await world.call('lf_chat_delete', { seq: 'abc' });
+  const badSeqMissing = await world.call('lf_chat_delete', {});
+  check('invalid delete sequences are refused (0, negative, non-integer, missing)',
+    badSeqZero?.error === 'invalid_chat_seq' && badSeqNeg?.error === 'invalid_chat_seq' &&
+      badSeqType?.error === 'invalid_chat_seq' && badSeqMissing?.error === 'invalid_chat_seq',
+    `${JSON.stringify(badSeqZero)} ${JSON.stringify(badSeqNeg)} ${JSON.stringify(badSeqType)} ${JSON.stringify(badSeqMissing)}`);
+
+  const del1 = await world.call('lf_chat_delete', { seq: baseSeq + 1 });
+  check('the world server can delete an archived line by its sequence number',
+    del1?.ok === true && del1?.removed === true && del1?.count === 0 && del1?.seq === baseSeq + 1,
+    JSON.stringify(del1));
+
+  const afterDelete = await world.call('lf_chat_load', {});
+  check('the deleted line is gone from the archive and the seq counter is preserved',
+    afterDelete?.ok === true && afterDelete.messages?.length === 0 && afterDelete.seq === baseSeq + 1,
+    JSON.stringify(afterDelete));
+
+  const marker2 = 'chat-smoke-after-delete-' + hex(6);
+  const app2 = await world.call('lf_chat_append', { speaker: 'SmokePilot', text: marker2 });
+  check('a later append continues the sequence and the deleted seq is not reissued',
+    app2?.ok === true && app2?.seq === baseSeq + 2, JSON.stringify(app2));
+
+  const delGone = await world.call('lf_chat_delete', { seq: baseSeq + 1 });
+  check('deleting an already-deleted / unknown sequence answers ok with removed false',
+    delGone?.ok === true && delGone?.removed === false && delGone?.count === 1 && delGone?.seq === baseSeq + 2,
+    JSON.stringify(delGone));
+
+  const latest = await world.call('lf_chat_load', { limit: 1 });
+  check('the post-delete archive holds only the new line',
+    latest?.ok === true && latest.messages?.length === 1 && latest.messages[0].text === marker2 &&
+      latest.messages[0].seq === baseSeq + 2,
+    JSON.stringify(latest?.messages));
+
   const unauth = await fetch(`${BASE}/v2/rpc/lf_chat_load`, { method: 'POST', body: '{}' });
   check('HTTP RPC without authentication returns 401', unauth.status === 401, `status ${unauth.status}`);
 

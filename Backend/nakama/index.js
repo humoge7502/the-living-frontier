@@ -785,11 +785,12 @@ var health = function (ctx, logger, nk, payload) {
     return JSON.stringify({
         ok: true,
         module: 'livingfrontier-persistence',
-        version: 5,
+        version: 6,
         collection: COLLECTION,
         ledger: LEDGER_COLLECTION,
         trades: TRADE_COLLECTION,
-        chat: CHAT_COLLECTION
+        chat: CHAT_COLLECTION,
+        chatModeration: true
     });
 };
 
@@ -895,6 +896,59 @@ var chatAppend = function (ctx, logger, nk, payload) {
         return JSON.stringify(fail('conflict', 'concurrent chat archive write; retry'));
     }
     return JSON.stringify({ ok: true, seq: seq, count: messages.length });
+};
+
+/**
+ * lf_chat_delete
+ * Body: { seq: positive integer }. Removes ONE archived line by its sequence number. The
+ * archive's monotonic seq counter is deliberately NOT lowered: the next append keeps counting
+ * up, so a deleted sequence number can never be reissued to a different message (the relay's
+ * AcceptedCount and clients rely on seq being monotonic). Returns { ok, removed, seq, count };
+ * removing a seq that is already gone (or never existed) answers ok with removed:false.
+ * Only the game server's account may moderate the archive; normal players are refused.
+ */
+var chatDelete = function (ctx, logger, nk, payload) {
+    if (!isWorldServerAccount(ctx, nk)) {
+        return JSON.stringify(fail('forbidden', 'only the world server may moderate the chat archive'));
+    }
+    var parsed;
+    try { parsed = JSON.parse(payload); } catch (e) {
+        return JSON.stringify(fail('invalid_json', 'payload is not valid JSON'));
+    }
+    if (!parsed || typeof parsed !== 'object') {
+        return JSON.stringify(fail('invalid_payload', 'payload must be a JSON object'));
+    }
+    if (!isIntegerInRange(parsed.seq, 1, 1000000000)) {
+        return JSON.stringify(fail('invalid_chat_seq', 'seq must be a positive integer'));
+    }
+    var existing = readChatArchive(nk);
+    var value = existing && existing.value ? existing.value : {};
+    var messages = Array.isArray(value.messages) ? value.messages.slice() : [];
+    var seq = typeof value.seq === 'number' ? value.seq : 0;
+    var index = -1;
+    for (var i = 0; i < messages.length; i++) {
+        if (messages[i] && messages[i].seq === parsed.seq) { index = i; break; }
+    }
+    if (index < 0) {
+        return JSON.stringify({ ok: true, removed: false, seq: seq, count: messages.length });
+    }
+    messages.splice(index, 1);
+    try {
+        nk.storageWrite([{
+            collection: CHAT_COLLECTION,
+            key: CHAT_KEY,
+            userId: SYSTEM_USER_ID,
+            value: { seq: seq, messages: messages },
+            permissionRead: 1,
+            permissionWrite: 0,
+            version: existing ? existing.version : '*'
+        }]);
+    } catch (e) {
+        logger.warn('lf_chat_delete conflict: %s', e);
+        return JSON.stringify(fail('conflict', 'concurrent chat archive write; retry'));
+    }
+    logger.info('lf_chat_delete removed seq %d from the chat archive (%d line(s) left)', parsed.seq, messages.length);
+    return JSON.stringify({ ok: true, removed: true, seq: seq, count: messages.length });
 };
 
 /**
@@ -1442,5 +1496,6 @@ function InitModule(ctx, logger, nk, initializer) {
     initializer.registerRpc('lf_load_world', loadWorld);
     initializer.registerRpc('lf_chat_load', chatLoad);
     initializer.registerRpc('lf_chat_append', chatAppend);
-    logger.info('THE LIVING FRONTIER persistence module loaded (v4: +world structures).');
+    initializer.registerRpc('lf_chat_delete', chatDelete);
+    logger.info('THE LIVING FRONTIER persistence module loaded (v6: +chat archive and chat moderation).');
 }
