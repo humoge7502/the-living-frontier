@@ -375,3 +375,8 @@ akama_world_smoke.mjs 17/17.
 - Verified: 2-client harness 100 s -> 22/22 gates PASS; authority checks 9 passed / 0 failed.
   Evidence: `Documentation/AUDITS/2026-12-28-character-sheet-2client.md`.
 - Not asserted: the rendered sheet text, or a screenshot.
+
+## 2026-12-28 - deterministic harvest-probe aim; -lfquitafter in any session (T-058)
+- ALFAutoTestReporter: replicated RpcProbeAimPoint set by ArmRpcProbe; the client aims its own controller and pawn at the node from its eye every tick while the probe is armed, so the ServerMove view rotation the server traces with is aimed (removes the residual first-shot none after the eye-based aim fix).
+- ALivingFrontierGameMode::BeginPlay: -lfquitafter is set up before the -lfautotest early return, so normal standalone / listen / visualqa sessions can exit gracefully too.
+- Verified: 2-client harness all 23 gates PASS (replication 122/122, authority 9/9, probe first shot hit 1.25 s after arming); normal standalone with -lfquitafter=9 exited 0 with the graceful-exit log. Audit: Documentation/AUDITS/2026-12-28-probe-aim-determinism.md.
