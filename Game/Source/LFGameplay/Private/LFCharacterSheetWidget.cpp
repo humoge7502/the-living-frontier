@@ -49,6 +49,8 @@ void ULFCharacterSheetWidget::NativeConstruct()
 	StatsText = AddText(FString(), 13, FLinearColor(0.86f, 0.92f, 0.96f));
 	AddText(TEXT("EQUIPMENT"), 13, FLinearColor(0.95f, 0.9f, 0.55f));
 	EquipmentText = AddText(FString(), 12, FLinearColor(0.86f, 0.92f, 0.96f));
+	AddText(TEXT("CONSUMABLES"), 13, FLinearColor(0.95f, 0.9f, 0.55f));
+	ConsumablesText = AddText(FString(), 12, FLinearColor(0.86f, 0.92f, 0.96f));
 
 	SetVisibility(ESlateVisibility::Collapsed);
 }
@@ -74,7 +76,7 @@ void ULFCharacterSheetWidget::NativeTick(const FGeometry& MyGeometry, float InDe
 
 void ULFCharacterSheetWidget::Refresh(ALivingFrontierCharacter* Character)
 {
-	if (!StatsText || !EquipmentText)
+	if (!StatsText || !EquipmentText || !ConsumablesText)
 	{
 		return;
 	}
@@ -83,6 +85,7 @@ void ULFCharacterSheetWidget::Refresh(ALivingFrontierCharacter* Character)
 	{
 		StatsText->SetText(FText::FromString(TEXT("No local character yet.")));
 		EquipmentText->SetText(FText::FromString(TEXT("-")));
+		ConsumablesText->SetText(FText::FromString(TEXT("-")));
 		return;
 	}
 
@@ -103,4 +106,8 @@ void ULFCharacterSheetWidget::Refresh(ALivingFrontierCharacter* Character)
 	EquipmentText->SetText(FText::FromString(Character->HasScanner()
 		? TEXT("Survey Scanner  -  extends interact / scan reach to 6.5 m")
 		: TEXT("(no equipment crafted yet - the Survey Scanner needs 3 Ferrite Shard at a workbench)")));
+
+	ConsumablesText->SetText(FText::FromString(FString::Printf(
+		TEXT("Field Medkit: %d / 5  -  press H to heal 40 health (craft: 2 Ferrite Shard at a workbench)"),
+		Character->GetResourceCount(FName(TEXT("Medkit"))))));
 }

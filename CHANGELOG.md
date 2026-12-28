@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 2026-12-28 - character sheet shows carried Field Medkits (T-093)
+- `ULFCharacterSheetWidget` adds a CONSUMABLES section: `Field Medkit: N / 5 - press H to heal 40
+  health (craft: 2 Ferrite Shard at a workbench)`, read from the replicated inventory each tick.
+- Verified: Win64 build; 2-client 100 s harness 26/26 gates PASS, authority 11/0. Not asserted:
+  rendered panel pixels. Evidence: `Documentation/AUDITS/2026-12-28-character-sheet-consumables.md`.
+
 ## 2026-12-28 - HUD world-event countdown (T-092)
 - `ALFWorldEventDirector` replicates `BloomRemaining`, `SalvageRemaining` and `NextBloomInSeconds`
   and exposes `GetSalvageRemaining()` / `GetNextEventIn()`. The HUD event line now shows

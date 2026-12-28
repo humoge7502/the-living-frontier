@@ -486,3 +486,8 @@ Supersedes the snapshots above.
   `(N s left)` while Aether Bloom / Salvage Rush runs and `NEXT WORLD EVENT in N s` between events.
   Verified: Win64 build; 2-client 100 s harness 26/26 gates PASS, authority 11/0. Not asserted:
   rendered HUD pixels. Evidence: `Documentation/AUDITS/2026-12-28-world-event-countdown-hud.md`.
+## 2026-12-28 - character sheet CONSUMABLES section (T-093)
+- The K sheet now lists carried Field Medkits (`Field Medkit: N / 5 - press H to heal 40`), read
+  from replicated inventory. Verified: Win64 build; 2-client 100 s harness 26/26 gates PASS,
+  authority 11/0. Not asserted: rendered pixels. Evidence:
+  `Documentation/AUDITS/2026-12-28-character-sheet-consumables.md`.

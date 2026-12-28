@@ -35,6 +35,7 @@ private:
 	UPROPERTY() TObjectPtr<UBorder> Panel;
 	UPROPERTY() TObjectPtr<UTextBlock> StatsText;
 	UPROPERTY() TObjectPtr<UTextBlock> EquipmentText;
+	UPROPERTY() TObjectPtr<UTextBlock> ConsumablesText;
 
 	bool bPanelOpen = false;
 };
