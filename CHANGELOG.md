@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 2026-12-28 - required production docs completed (T-078)
+- Added the six required documents that were missing from `Documentation/`: `ACCESSIBILITY.md`,
+  `PLATFORM_SUPPORT.md`, `OPERATIONS.md`, `RELEASE_CHECKLIST.md`, `CHARACTER_BIBLE.md`,
+  `CREATURE_BIBLE.md`. Every statement is taken from the current code/tests; gaps are listed as
+  gaps (no input remapping/controller/colour-blind modes; PC-only; production not enabled;
+  dedicated server blocked by KI-007; release verdict NOT RELEASE-READY). Docs only.
+
 ## 2026-12-28 - world events announce themselves in chat (T-076)
 - `ALFChatRelay::AnnounceSystem` publishes a server-owned `FRONTIER` line into the replicated chat
   transcript (normalised and bounded; no player attribution, no rate-limit bucket). The world-event

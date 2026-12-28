@@ -432,3 +432,9 @@ Supersedes the snapshots above.
   chat announcement" gate; authority 10/0. Server log: `LF Chat: [SYSTEM] Salvage Rush is
   underway - 43 s remaining.` and `... has ended`. Evidence:
   `Documentation/AUDITS/2026-12-28-world-event-chat-announcements-r2.md`.
+## 2026-12-28 - required production docs completed (T-078)
+- Added the missing required documents: `ACCESSIBILITY.md`, `PLATFORM_SUPPORT.md`,
+  `OPERATIONS.md`, `RELEASE_CHECKLIST.md`, `CHARACTER_BIBLE.md`, `CREATURE_BIBLE.md`.
+  Content is code-verified and marks gaps truthfully (no remapping/controller/colour-blind
+  presets; PC-only; no production deployment; dedicated server blocked by KI-007;
+  release verdict: NOT RELEASE-READY). Docs only; no code changed.

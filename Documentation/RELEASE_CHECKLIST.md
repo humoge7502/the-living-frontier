@@ -1,0 +1,52 @@
+# RELEASE CHECKLIST — THE LIVING FRONTIER
+
+**Current verdict: NOT RELEASE-READY.** This is a single-region (Landing Basin) vertical slice at mixed/blockout
+art fidelity with verified multiplayer authority, persistence, trade integrity, missions, world events and a text-driven
+C++ UMG interface. The checklist below maps the definition-of-finished-game requirements to evidence and to what is open.
+
+## Definition of finished game — status at 2026-12-28
+
+| # | Requirement | Status | Evidence / gap |
+|---|---|---|---|
+| 1 | Playable startup → meaningful loop | **Partially verified** | Main menu sign-in/pilot select, gather (E), scan (F), craft Survey Scanner, build/demolish (B/X), objectives, missions, trade, chat, world events; verified by 2-client harness (26 gates). |
+| 2 | Production-quality art/presentation | **NOT MET** | Player is an engine cube, creatures/structures mostly blockout primitives (KI-011); no animation, placeholder audio. |
+| 3 | Explore, interact, gather, craft, progress, objectives | **Verified in slice** | Harness probes + authority checks 1–11; missions smoke suite; world-event rotation; discovery journal. |
+| 4 | World and player data persist | **Verified** | Character persistence suites, world persistence + restart audit, economy revision guard, world-event schedule restore. |
+| 5 | Multiple real clients / authoritative server | **Verified (listen server)** | 2 clients × 100 s harness 26/26; 5-client 100 s regression 25/25 (`5f83442`, T-071); 10-client run recorded 2026-12-27. Dedicated server target blocked (KI-007). |
+| 6 | Social and multiplayer services | **Partial** | Chat relay (in-memory 8 lines + backend archive WIP), trade escrow, reconnect tested, social panel lists players. No parties/guilds/friends/PMs/moderation. |
+| 7 | Secure, transaction-safe economy | **Verified core** | Server-authoritative credits/inventory, idempotency keys, sequence + economyRevision guards (T-074), atomic trade escrow, backend suite 136 checks incl. 13 stale-save checks. No market/vendor sink yet. |
+| 8 | Recover from failures without corrupting data | **Partial** | Nakama restart recovery tests pass; no full Postgres restore drill or server crash-recovery automation. |
+| 9 | Functional, integration, security, performance testing | **Partial** | 6 backend suites (136 checks), 26-gate multiplayer harness, reconnect/world-restart scripts, security tests. No sustained performance/load report for >10 clients; real-renderer startup crash intermittent (KI-031). |
+| 10 | Original sound, animation, VFX, UI, narrative | **Partial** | Synthesized placeholder audio hooks (T-032), text UI, Frontier Contracts mission chain and discovery lore. No animation or real VFX. |
+| 11 | PC release build installs, launches, plays | **Partial** | Packaged Windows candidate built and smoke-verified (T-069/T-075 reports); no installer or clean-machine install test. |
+| 12 | Additional platforms marked only after validation | **Not claimed** | PC only. See PLATFORM_SUPPORT.md. |
+| 13 | Docs, licences, deployment, backups, release artifacts | **Partial** | Docs set being completed (ACCESSIBILITY, PLATFORM_SUPPORT, OPERATIONS, RELEASE_CHECKLIST, CHARACTER_BIBLE, CREATURE_BIBLE added 2026-12-28); ASSET_LICENCES exists; no release artifact tag/remote. |
+| 14 | Limitations explicitly documented | **Met** | KNOWN_ISSUES.md (open/resolved), CHANGELOG.md, CURRENT_STATUS.md. |
+
+## Release-candidate checklist (to complete before tagging)
+
+- [ ] Win64 Development build compiles cleanly on a fresh checkout.
+- [ ] `node Tests/run_backend_suites.mjs` — all suites PASS.
+- [ ] 2-client harness 100 s — every gate PASS; no unexpected `Save rejected`/`economy_conflict` beyond the designed reload path.
+- [ ] 5-client (and higher as hardware allows) harness regression PASS.
+- [ ] Packaged `Dist/Windows` build launches, connects to the backend, and plays the loop.
+- [ ] Install test on a clean machine.
+- [ ] Dedicated-server target built (blocked: KI-007 engine platform) or explicitly waived.
+- [ ] Art/audio/animation replacement for placeholders completed (KI-011).
+- [ ] Real-renderer stability confirmed over repeated launches (KI-031).
+- [ ] Backup/restore drill performed and recorded.
+- [ ] `Documentation/ASSET_LICENCES.md`, required docs set current; KNOWN_ISSUES reviewed.
+- [ ] Release notes + version tag + rollback plan; no production deploy without owner approval.
+
+## Known blockers / caveats
+
+- KI-007 dedicated server (launcher engine lacks Win64 Server platform).
+- KI-011 placeholder art, no animation; synthesized audio not audibly verified.
+- KI-031 intermittent startup access violation in dxilconv.dll with the real renderer.
+- KI-028 chat is a single global channel; archive persistence was being added separately.
+- Remote publishing not performed: no GitHub remote / credentials are configured; nothing has been pushed.
+
+## Rollback
+
+Keep the previous packaged candidate and a database dump per candidate; to roll back, stop the game server, restore the
+database dump from the previous candidate, deploy the previous `Dist/Windows` build, and record the rollback in CHANGELOG.md.
