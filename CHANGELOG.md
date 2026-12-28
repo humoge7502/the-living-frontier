@@ -491,3 +491,8 @@ akama_world_smoke.mjs 17/17.
   paragraph now reflects the implemented persistence, account identity, missions, trading, chat,
   world events, settlement registry and the 24-gate harness (KI-007 dedicated server still open).
 - Docs only, no code change; encoding preserved (UTF-8, no BOM).
+
+## 2026-12-28 - packaged candidate refreshed with the mission chain, mission panel, Salvage Rush and HUD milestones (T-069)
+- Repackaged Dist\Windows from the 15:21:25 Game exe (pak 15:37:29; RunUAT BUILD SUCCESSFUL). Previous package kept as Dist\Windows_2026-12-28_1415_prev.
+- Packaged verification: -lfaccounttest PASS (fresh account -> create Pathfinder char_36ad0ff2da4a -> load seq 1 -> save seq 2); -lfautotest authority 9/0, First Light and Foothold completed with rewards, build checks A-D pass (4/0; struct_6127_1910_448 built at a legal site), demolish 3/0, world restored 4 structures / 10 settlements seq 1518 -> saved seq 1520; -lfvisualqa 5 fresh 640x480 screenshots with RequestExit(0) (pixel stats non-degenerate; images not viewed).
+- Audit: Documentation/AUDITS/2026-12-28-packaged-refresh-missions.md.
