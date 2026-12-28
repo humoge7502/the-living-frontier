@@ -7,6 +7,7 @@
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "LFGrazer.h"
+#include "LFPlayerController.h"
 #include "TimerManager.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "LFAI.h"
@@ -214,6 +215,17 @@ APawn* ALFCreature::FindNearestPlayerPawn(float& OutDistance) const
 			if (!Candidate)
 			{
 				continue;
+			}
+			// A player reading the front-end menu (standalone launch) has not entered the world yet.
+			// The menu overlays a live world, so without this the wildlife could wound or kill the
+			// player while they are still signing in or choosing a pilot (observed: health 100 -> 16
+			// in one minute with the menu open). Such a player is not a valid target.
+			if (const ALFPlayerController* LFPC = Cast<ALFPlayerController>(PC))
+			{
+				if (LFPC->IsMainMenuOpen())
+				{
+					continue;
+				}
 			}
 			const float Sq = FVector::DistSquared(Here, Candidate->GetActorLocation());
 			if (Sq < BestSq)
