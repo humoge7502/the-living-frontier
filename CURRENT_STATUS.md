@@ -466,3 +466,8 @@ Supersedes the snapshots above.
   checks 11 passed / 0 failed, 26/26 gates PASS including demolish. r1 (`...-five-client-join-wait.md`)
   joined 5/5 after 83 s but the demolish gate failed; r2 PASS. Evidence:
   `Documentation/AUDITS/2026-12-28-five-client-join-wait-r2.md`. Supersedes T-085's not-passed result.
+## 2026-12-28 - 10-client 100 s scaling regression PASS (T-088)
+- 10 of 10 clients joined after a 16 s startup wait; each saw 157-158 server ticks; authority
+  checks 11 passed / 0 failed; 26/26 harness gates PASS. Evidence:
+  `Documentation/AUDITS/2026-12-28-ten-client-scaling.md`. Listener-server scale on one 24 GB
+  machine; no claim beyond 10 clients.

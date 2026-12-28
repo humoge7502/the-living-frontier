@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 2026-12-28 - 10-client 100 s scaling regression on the current build (T-088)
+- With the T-087 join-wait and demolish-probe fixes, 10 real clients joined (10/10 welcomed after
+  a 16 s wait), each saw 157-158 server ticks, authority checks 11 passed / 0 failed, and all 26
+  harness gates PASS (wire probes, panels, chat, world-event announcement).
+- Evidence: `Documentation/AUDITS/2026-12-28-ten-client-scaling.md`. Listener-server scale on one
+  24 GB machine; no claim beyond 10 clients.
+
 ## 2026-12-28 - 5-client harness reliability: join wait + demolish probe retry until settled (T-087)
 - `Tools/build-tools/multiplayer_harness.ps1` now waits (up to 180 s, polling every client log for
   "Welcomed by server") for all clients to join before the timed session starts. A cold 5th client
