@@ -29,6 +29,32 @@ jobs:
           fi
           echo "secret scan OK"
 
+  backend-integration:
+    name: Backend integration (Nakama + Postgres)
+    # Runs the real backend suites against an ephemeral local compose stack (placeholder dev
+    # secrets from .env.example only). The world suite asserts a fresh world document, so it is
+    # run here (fresh volume) and not by the default local runner.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Start the dev stack (ephemeral, placeholder secrets only)
+        run: |
+          cp .env.example .env
+          docker compose up -d --wait
+          docker compose ps
+      - name: Run integration and security suites
+        run: node Tests/run_backend_suites.mjs --world
+      - name: Backend logs on failure
+        if: failure()
+        run: docker compose logs --tail=120 nakama || true
+      - name: Tear down
+        if: always()
+        run: docker compose down -v
+
   unreal-build:
     name: Unreal build (self-hosted runner with UE 5.7 + VS2022)
     # Runs only on a self-hosted Windows runner that has the engine installed;

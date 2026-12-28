@@ -55,6 +55,23 @@ docker compose ps                  # expect healthy
 # Nakama console: http://127.0.0.1:7351  (credentials in .env)
 ```
 
+## Backend tests
+
+With the local stack running, one command runs the backend suites that are safe on a shared dev
+world (throwaway accounts only):
+
+```powershell
+node Tests/run_backend_suites.mjs
+```
+
+`--world` also runs the world-persistence suite; it expects a fresh world document, so use it only
+on a disposable stack (CI runs it against an ephemeral compose stack via the `backend-integration`
+job in `.github/workflows/ci.yml`):
+
+```powershell
+node Tests/run_backend_suites.mjs --world
+```
+
 ## Install checklist (0/13 done → tracked in CURRENT_STATUS.md)
 
 ```powershell

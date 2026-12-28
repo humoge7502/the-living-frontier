@@ -358,3 +358,9 @@ akama_world_smoke.mjs 17/17.
 - Verified: 2-client harness 100 s -> 21/21 gates PASS
   (`Documentation/AUDITS/2026-12-28-social-panel-2client.md`), authority checks 9 passed / 0 failed.
 - Not asserted: the rendered roster text, or any friend/party/guild behaviour (none exists yet).
+
+## 2026-12-28 - backend suites in CI and a one-command runner (T-055)
+- Tests/run_backend_suites.mjs: runs persistence/economy/trade/characters/authorization (112 checks) by default; --world adds the world suite (25 checks) for a fresh or disposable stack.
+- .github/workflows/ci.yml: new backend-integration job (ubuntu-latest, Node 22) starts the compose stack with placeholder dev env, waits for health, runs the suites with --world, prints Nakama logs on failure and always tears down with down -v.
+- README: Backend tests subsection.
+- Verified locally: dev stack 5/5 suites PASS; fresh isolated compose stack (alternate ports, new volume) 6/6 suites PASS = 137 checks including the world suite starting from an absent world document. Audit: Documentation/AUDITS/2026-12-28-backend-ci.md.
