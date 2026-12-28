@@ -127,3 +127,68 @@ Snapshot written 2026-12-27 (session with limited remaining context).
 - Still open: no character creation / character selection / account screen; production-quality art
   and animation; no GPU frame-time measurement; KI-007 dedicated server (launcher engine);
   KI-027 intermittent demolish probe; reconnection test script in progress by the other agent.
+## Session addendum (2026-12-28, continuation — HEAD `9fae8ea`)
+
+Snapshot after a long autonomous session; earlier sections above are still valid background.
+
+### Commits landed this session (oldest first)
+
+`7a16f78` creature ecology (movement fix, nearest-player, predator/prey, respawn) · `8da5856` KI-024 collision
+hull rebuild (revealed 100x collision) · `b2d8fb7` packaging script · `943ed69` main-menu docs (main menu itself
+by the other agent `024d210`) · `3b47382` stable local identity (KI-030) · `a715dfa` repackaged · `0ed9110`
+real-renderer perf · `65883b4` Aether Bloom world event (T-045) · `9c9f304` EndPlay world-save flush (T-046) ·
+`fd5d523` backend load probe (T-047) · `294117c` world RPC access control (KI-032, T-048) · `80299b6` harness
+verification of that guard · `9fae8ea` authorization probe (T-049).
+
+### What is now true (evidence in Documentation/AUDITS/)
+
+- **KI-024** (clients spawned at Z~96,900): root cause was 100x oversized auto-generated convex collision on the
+  imported meshes; `Art/Source/fix_collision.py` rebuilds simple boxes, recooked. Clients spawn at Z=250.
+  `BuildTools/probe_playerstart.py` proves PlayerStart is (0,0,250) yaw 35. `2026-12-27-ki-024-collision-root-cause.md`.
+- **Stable identity (KI-030)**: `ULFLocalPlayer::GetNickname` returns a persisted `Pilot-<8 hex>` id from
+  GameUserSettings; reconnect probe 8/8 (`2026-12-28-reconnect-after-identity-fix.md`). `-lfephemeralidentity`
+  restores per-connection names for the multi-process harness.
+- **World persistence**: settlements stored as own records + dedupe by id + pre-load save queue
+  (`2026-12-27-settlement-persistence.md`); graceful-shutdown EndPlay flush (`2026-12-28-world-save-on-shutdown.md`)
+  with `-lfquitafter=<s>` test hook; world doc seq ~1390-1400 in Postgres.
+- **Creature ecology**: `bRunPhysicsWithNoController` (they never moved before), nearest-player targeting,
+  predator hunts grazers (PreySenseRadius 6000), grazer flee, predation respawn 45 s;
+  `LF Ecology:` log lines (`2026-12-27-creature-ecology-pass.md`).
+- **Dynamic event**: `ALFWorldEventDirector` (Aether Bloom: x2 Ferrite yield for 45 s, first at 45 s, every 150 s,
+  replicated flag, HUD line). `-lfeventdelay=<s>` test hook. Evidence 2026-12-28-world-event-aether-bloom.md.
+- **Security**: world RPCs (`lf_save_world/lf_load_world`) restricted to the world-server account (KI-032);
+  authorization probe 8/8 (`Tests/Security/nakama_authorization_probe.mjs`).
+- **Performance**: real-renderer PERF windows (RTX 5050, 1280x720, one host, 70 s): avg 3.2-4.6 ms (220-310 fps),
+  p95 4.1-5.8 ms, one >33 ms frame in window 1 only. PERF label now uses GUsingNullRHI. KI-031: intermittent
+  `dxilconv.dll` PSO-precompile crash at real-renderer startup (seen once, next run fine).
+- **QA tooling added**: `Tests/Performance/nakama_load_test.mjs` (100 users x 10 RPC = 1000/1000 ok, p50 9.8 ms,
+  p95 71 ms); `Tests/Security/nakama_authorization_probe.mjs`; `Tools/build-tools/reconnect_test.ps1`;
+  `Art/Source/fix_collision.py`; `Tools/probe_playerstart.py`, `probe_collision*.py`.
+- **Packaged build**: `Dist/Windows` refreshed after the identity/menu/ecology commits (a715dfa) via
+  `Tools/build-tools/package_windows.ps1`; headless self-test PASS, `-lfvisualqa` 5 PNGs exit 0; pixel stats
+  unchanged from previous package. Dev config only - no installer, no clean-machine test.
+- Harness baseline: 17-19 gates depending on the other agent's latest additions; my runs: 17/17 PASS (identity
+  commit), 19 gates PASS (Aether Bloom), 17/17 PASS + 1 flake run (after world RPC guard).
+
+### Still open (priority order suggestion)
+
+1. KI-027-family **intermittent harvest/demolish RPC probe** (`LF ServerInteract ... resolved target 'none'`
+   right after the probe teleports the client pawn to a node); run 1 after the ACL change failed there, run 2 passed.
+2. KI-018 **account-backed identity / real login** (dev email bridge; world account password is a shared dev password).
+3. Character creation / selection, account screen; menu buttons not clicked through the UButton path.
+4. KI-011 / T-032: placeholder art quality, animations nonexistent, audio not audible-verified.
+5. KI-007 dedicated server (launcher engine lacks Win64 Server) - external blocker.
+6. KI-031 intermittent real-renderer PSO-precompile crash in dxilconv.dll.
+7. No CI job runs the backend integration suites (ci.yml only does compose/secret checks; Unreal build job is if: false).
+8. World-event schedule not persisted; HUD text not visually inspected; only one event type.
+
+### Working notes for the next session
+
+- A second agent commits in the same tree: re-check `git status`/`git log` before any edit; stage only your own
+  files/hunks. It is often running a harness (LivingFrontier.exe locks the link) - wait for 0 processes before Build.bat.
+- `-lfautotest` clients: the harness passes `-lfephemeralidentity` (added this session) - keep it in both server and client args.
+- Build: `cmd /c '"C:\Users\shubh\Epic Games\UE_5.7\Engine\Build\BatchFiles\Build.bat" LivingFrontier Win64 Development -Project="C:\Users\shubh\game\Game\LivingFrontier.uproject" -WaitMutex -NoHotReload'`
+- Harness: `powershell.exe -NoProfile -ExecutionPolicy Bypass -File Tools\build-tools\multiplayer_harness.ps1 -ClientCount 2 -RunSeconds 100 -ReportPath "...md"`
+- After changing backend JS: `docker compose restart nakama` then wait for healthy; syntax check `node --check Backend/nakama/index.js`.
+- World document backup/restore via Postgres value::text (see `.git/world_backup_before_test.json` and `.git/restore_world2.mjs` pattern: authenticate as world_main, seq=current+1).
+- Run reconnect probe: `powershell -File Tools\build-tools\reconnect_test.ps1 -ReportPath ...`.
