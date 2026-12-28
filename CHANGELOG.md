@@ -299,3 +299,18 @@ akama_world_smoke.mjs 17/17.
 - Verified: clean 2-client harness 100 s -> 19/19 gates PASS
   (`2026-12-28-ki033-depleted-node-probe-3.md`), including harvest RPC, demolish, trade check and
   all four wire probes. KI-033 moved to Resolved.
+## 2026-12-28 - crafting panel (C) with recipe status and a Craft button (T-050)
+- New all-C++ UMG `ULFCraftingWidget`: shows the one landing-basin recipe (Survey Scanner,
+  3 x Ferrite Shard), live affordability/owned status, a Craft button (enabled when affordable)
+  and a Close button. Opened/closed with C or Escape; the other panels close it and it closes them.
+- The Craft button calls the new `ALivingFrontierCharacter::RequestCraftScanner()`: on a client it
+  sends `ServerCraftScanner`; the server finds the nearest workbench within reach and runs the
+  production `ALFWorkbench::TryCraftScanner` transaction (same cost/ownership checks as pressing E).
+- Probe: simulated C key tap through `APlayerController::InputKey -> BindKey(EKeys::C) ->
+  ToggleCrafting`, checked on the next input tick. New harness gate "Crafting panel open/close".
+- Verified: clean 2-client harness 100 s -> 20/20 gates PASS
+  (`Documentation/AUDITS/2026-12-28-crafting-panel-2client.md`).
+- Not asserted: the Craft button click path / a client-originated craft success, or a screenshot.
+- Note: the PlayerController wiring of this feature was committed with the other agent's
+  37e475b (account-backed identity front end); the widget, character RPC, probe, gate and docs are
+  in this commit.

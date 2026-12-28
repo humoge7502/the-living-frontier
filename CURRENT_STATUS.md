@@ -297,3 +297,13 @@ Supersedes the snapshots above.
   takes an optional `ExplicitPartner` (harness only) and `ArmTradeSelfCheck` passes its partner.
 - Verified: clean 2-client harness 100 s -> 19/19 gates PASS
   (`2026-12-28-ki033-depleted-node-probe-3.md`). KI-033 is Resolved in KNOWN_ISSUES.
+## 2026-12-28 - crafting panel (T-050)
+
+- **Crafting panel added (C).** `ULFCraftingWidget` (all-C++ UMG) shows the Survey Scanner recipe
+  (3 x Ferrite Shard), affordability/owned status and a Craft button that calls
+  `ALivingFrontierCharacter::RequestCraftScanner()`; the server finds the nearest workbench within
+  reach and runs the production `ALFWorkbench::TryCraftScanner` transaction.
+- **Harness baseline is now 20/20 gates** (2 clients, 100 s): the 19 above plus "Crafting panel
+  open/close", the probe dispatching a simulated C key through `InputKey -> BindKey`.
+  Evidence: `Documentation/AUDITS/2026-12-28-crafting-panel-2client.md`.
+- Not asserted: the Craft button click path (no client-originated craft success log) or a screenshot.

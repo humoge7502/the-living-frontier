@@ -5,6 +5,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerState.h"
 #include "GameFramework/SpringArmComponent.h"
@@ -670,6 +671,54 @@ void ALivingFrontierCharacter::ServerSetSprinting_Implementation(bool bWantsSpri
 
 	bSprinting = false;
 	GetCharacterMovement()->MaxWalkSpeed = WalkSpeed;
+}
+
+void ALivingFrontierCharacter::RequestCraftScanner()
+{
+	if (HasAuthority())
+	{
+		TryCraftScannerNearby();
+		return;
+	}
+	ServerCraftScanner();
+}
+
+bool ALivingFrontierCharacter::ServerCraftScanner_Validate()
+{
+	// No payload: the server finds the workbench itself, exactly like ServerInteract.
+	return true;
+}
+
+void ALivingFrontierCharacter::ServerCraftScanner_Implementation()
+{
+	TryCraftScannerNearby();
+}
+
+void ALivingFrontierCharacter::TryCraftScannerNearby()
+{
+	if (!HasAuthority() || !GetWorld())
+	{
+		return;
+	}
+
+	// The player clicked a button in the crafting panel rather than aiming at the bench, so find
+	// the nearest workbench within reach here. The actual craft is still the production transaction
+	// ALFWorkbench::TryCraftScanner (it re-checks the cost and the already-owned flag).
+	ALFWorkbench* Best = nullptr;
+	float BestDist = InteractRangeCm + 100.f;
+	for (TActorIterator<ALFWorkbench> It(GetWorld()); It; ++It)
+	{
+		const float Dist = FVector::Dist(It->GetActorLocation(), GetActorLocation());
+		if (Dist <= BestDist)
+		{
+			BestDist = Dist;
+			Best = *It;
+		}
+	}
+	if (Best)
+	{
+		Best->TryCraftScanner(this);
+	}
 }
 
 bool ALivingFrontierCharacter::TryDemolishTarget(AActor* Target)

@@ -63,7 +63,7 @@ void ULFSettingsWidget::NativeConstruct()
 	AddText(TEXT("CONTROLS"), 13, FLinearColor(0.95f, 0.9f, 0.55f));
 	AddText(TEXT("WASD move   |   Mouse look   |   Shift sprint   |   Space jump"), 12, FLinearColor(0.86f, 0.92f, 0.96f));
 	AddText(TEXT("E interact   |   F scan   |   B build   |   X demolish"), 12, FLinearColor(0.86f, 0.92f, 0.96f));
-	AddText(TEXT("I inventory   |   M map   |   J archive   |   T trade   |   Enter chat   |   Esc settings"), 12, FLinearColor(0.86f, 0.92f, 0.96f));
+	AddText(TEXT("I inventory   |   M map   |   C crafting   |   J archive   |   T trade   |   Enter chat   |   Esc settings"), 12, FLinearColor(0.86f, 0.92f, 0.96f));
 
 	AddText(TEXT("GRAPHICS QUALITY"), 13, FLinearColor(0.95f, 0.9f, 0.55f));
 	QualityText = AddText(FString(), 12, FLinearColor(0.8f, 0.95f, 0.85f));

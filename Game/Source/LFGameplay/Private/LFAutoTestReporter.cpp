@@ -507,6 +507,54 @@ void ALFAutoTestReporter::Tick(float DeltaSeconds)
 			}
 		}
 
+		// Crafting panel probe: a simulated C key tap through the real input path
+		// (InputKey -> BindKey(EKeys::C) -> ToggleCrafting), checked on the next input tick.
+		if (CraftProbeStage < 3)
+		{
+			CraftProbeElapsed += DeltaSeconds;
+			if (CraftProbeStage == 0 && CraftProbeElapsed >= 16.f)
+			{
+				CraftProbeStage = 1;
+				if (ALFPlayerController* PC = Cast<ALFPlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
+				{
+					PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::C, IE_Pressed, 1.f));
+					PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::C, IE_Released, 0.f));
+				}
+			}
+			else if (CraftProbeStage == 1 && CraftProbeElapsed >= 17.f)
+			{
+				CraftProbeStage = 2;
+				if (ALFPlayerController* PC = Cast<ALFPlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
+				{
+					if (PC->IsCraftingPanelOpen())
+					{
+						UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest CLIENT: crafting probe PASS - crafting panel opened."));
+					}
+					else
+					{
+						UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest CLIENT: CRAFTING PROBE FAILED - crafting panel did not open."));
+					}
+					PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::C, IE_Pressed, 1.f));
+					PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::C, IE_Released, 0.f));
+				}
+			}
+			else if (CraftProbeStage == 2 && CraftProbeElapsed >= 18.f)
+			{
+				CraftProbeStage = 3;
+				if (ALFPlayerController* PC = Cast<ALFPlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
+				{
+					if (!PC->IsCraftingPanelOpen())
+					{
+						UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest CLIENT: crafting probe PASS - crafting panel closed."));
+					}
+					else
+					{
+						UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest CLIENT: CRAFTING PROBE FAILED - crafting panel did not close."));
+					}
+				}
+			}
+		}
+
 		TickAccumulator += DeltaSeconds;
 		if (TickAccumulator >= 1.f)
 		{

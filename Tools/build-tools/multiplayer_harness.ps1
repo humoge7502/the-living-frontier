@@ -383,6 +383,16 @@ $results['Map panel open/close'] = [pscustomobject]@{
              else { 'map probe did not report' }
 }
 
+$craftOpenPass = Select-String -InputObject $clientAll -Pattern 'crafting probe PASS - crafting panel opened' -Quiet
+$craftClosePass = Select-String -InputObject $clientAll -Pattern 'crafting probe PASS - crafting panel closed' -Quiet
+$craftFail = Select-String -InputObject $clientAll -Pattern 'CRAFTING PROBE FAILED' -Quiet
+$results['Crafting panel open/close'] = [pscustomobject]@{
+    Pass = ($craftOpenPass -and $craftClosePass -and -not $craftFail)
+    Detail = if ($craftOpenPass -and $craftClosePass) { 'crafting probe PASS - opened and closed on both clients' }
+             elseif ($craftFail) { 'CRAFTING PROBE FAILED - see client logs' }
+             else { 'crafting probe did not report' }
+}
+
 # --- Report ---
 Write-Host ""
 Write-Host "== RESULTS ==" -ForegroundColor Cyan

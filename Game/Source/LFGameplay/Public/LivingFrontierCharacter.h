@@ -214,6 +214,13 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "LF|Movement")
 	void RequestSprint(bool bWantsSprint);
 
+	/**
+	 * Player-facing craft verb (crafting panel): the server finds a workbench within reach and
+	 * runs the real craft - the same production transaction interacting with the bench uses.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "LF|Crafting")
+	void RequestCraftScanner();
+
 protected:
 	void MoveForward(float Value);
 	void MoveRight(float Value);
@@ -255,6 +262,13 @@ protected:
 	 */
 	UFUNCTION(Server, Reliable, WithValidation)
 	void ServerSetSprinting(bool bWantsSprint);
+
+	/** Client -> server craft request. Carries no target: the server finds a nearby workbench. */
+	UFUNCTION(Server, Reliable, WithValidation)
+	void ServerCraftScanner();
+
+	/** Server-only. Nearest workbench within reach, then ALFWorkbench::TryCraftScanner. */
+	void TryCraftScannerNearby();
 
 	UFUNCTION()
 	void OnRep_Inventory();
