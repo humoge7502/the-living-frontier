@@ -333,6 +333,13 @@ private:
 	int32 SettingsProbePassed = 0;
 	int32 SettingsProbeFailed = 0;
 
+	/**
+	 * Client-side inventory-panel probe: opens the panel through the controller and confirms the
+	 * widget reports open, then closes it the same way. Stage 0 = not started, 1 = opened, 2 = done.
+	 */
+	float InventoryProbeElapsed = 0.f;
+	int32 InventoryProbeStage = 0;
+
 	float TickAccumulator = 0.f;
 
 	/**

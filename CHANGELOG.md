@@ -180,3 +180,17 @@ akama_world_smoke.mjs 17/17.
 - Package headless -lfautotest: LF identity 'Pilot-B1661987' created (own Saved config), spawn Z=250, position guard PASS,
   authority 7 passed, world restored 7 structures + 4 settlements, no menu (as expected). -lfvisualqa exit 0, 5 fresh PNGs,
   pixel stats identical to the previous package. Evidence: Documentation/AUDITS/2026-12-28-packaged-refresh.md.
+
+## 2026-12-28 - inventory & field-record panel (T-043)
+- New all-C++ UMG `ULFInventoryWidget` (`LFInventoryWidget.h/.cpp`): reads the replicated inventory
+  stacks (via the new read-only `ALivingFrontierCharacter::GetInventory()`), credits, level/XP and
+  Survey Scanner state. Reader only - the server still owns every value.
+- `ALFPlayerController`: `ToggleInventory/OpenInventory/CloseInventory`; the I key is bound directly
+  with `BindKey(EKeys::I)` (no Input.ini change, so the cooked run picks it up without a recook).
+  Escape closes the inventory before late-opening settings; opening chat or the inventory closes
+  the other open panels (trade/settings).
+- Probe: the autotest client opens and closes the panel through the controller and logs
+  `inventory probe PASS ...`. New harness gate "Inventory panel open/close".
+- Verified: 2-client harness 100 s -> 18/18 gates PASS, including the new gate on both clients.
+  Evidence: `Documentation/AUDITS/2026-12-28-inventory-panel-2client.md`.
+- Not asserted: I-key dispatch (probe uses the controller API), the rendered text content, screenshots.

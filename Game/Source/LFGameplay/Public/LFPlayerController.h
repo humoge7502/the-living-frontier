@@ -8,6 +8,7 @@ class ULFTradeWidget;
 class ULFChatWidget;
 class ULFSettingsWidget;
 class ULFMainMenuWidget;
+class ULFInventoryWidget;
 
 /**
  * Project player controller. Its only addition over APlayerController is the trading panel:
@@ -54,6 +55,12 @@ public:
 	void CloseMainMenu();
 	bool IsMainMenuOpen() const;
 
+	/** Inventory panel (I): opens or closes the local inventory / field-record reader. */
+	void ToggleInventory();
+	void OpenInventory();
+	void CloseInventory();
+	bool IsInventoryPanelOpen() const;
+
 private:
 	UPROPERTY()
 	TObjectPtr<ULFTradeWidget> TradeWidget;
@@ -66,4 +73,7 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<ULFMainMenuWidget> MainMenuWidget;
+
+	UPROPERTY()
+	TObjectPtr<ULFInventoryWidget> InventoryWidget;
 };

@@ -82,7 +82,7 @@ void ULFMainMenuWidget::NativeConstruct()
 	QuitButton->OnClicked.AddDynamic(this, &ULFMainMenuWidget::OnQuitClicked);
 
 	AddText(TEXT("WASD move | Mouse look | Shift sprint | E interact | F scan | B build | X demolish"), 10, FLinearColor(0.6f, 0.68f, 0.74f));
-	AddText(TEXT("J archive | T trade | Enter chat | Esc settings"), 10, FLinearColor(0.6f, 0.68f, 0.74f));
+	AddText(TEXT("I inventory | J archive | T trade | Enter chat | Esc settings"), 10, FLinearColor(0.6f, 0.68f, 0.74f));
 
 	// Start closed; ALFPlayerController::OpenMainMenu calls SetMenuOpen(true) once it has set
 	// the input mode and cursor.

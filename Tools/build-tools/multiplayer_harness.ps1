@@ -363,6 +363,16 @@ $results['Main menu open/close'] = [pscustomobject]@{
              else { 'main menu probe did not report' }
 }
 
+$inventoryOpenPass = Select-String -InputObject $clientAll -Pattern 'inventory probe PASS - inventory panel opened' -Quiet
+$inventoryClosePass = Select-String -InputObject $clientAll -Pattern 'inventory probe PASS - inventory panel closed' -Quiet
+$inventoryFail = Select-String -InputObject $clientAll -Pattern 'INVENTORY PROBE FAILED' -Quiet
+$results['Inventory panel open/close'] = [pscustomobject]@{
+    Pass = ($inventoryOpenPass -and $inventoryClosePass -and -not $inventoryFail)
+    Detail = if ($inventoryOpenPass -and $inventoryClosePass) { 'inventory probe PASS - opened and closed on both clients' }
+             elseif ($inventoryFail) { 'INVENTORY PROBE FAILED - see client logs' }
+             else { 'inventory probe did not report' }
+}
+
 # --- Report ---
 Write-Host ""
 Write-Host "== RESULTS ==" -ForegroundColor Cyan

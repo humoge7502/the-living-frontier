@@ -51,6 +51,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "LF|Inventory")
 	int32 GetResourceCount(FName ResourceId) const;
 
+	/** Read-only view of the replicated stacks for UI (inventory panel). */
+	const TArray<FLFInventoryEntry>& GetInventory() const { return Inventory; }
+
 	/** Spends resources if affordable. Returns false (no mutation) when short. */
 	UFUNCTION(BlueprintCallable, Category = "LF|Inventory")
 	bool RemoveResource(FName ResourceId, int32 Count);

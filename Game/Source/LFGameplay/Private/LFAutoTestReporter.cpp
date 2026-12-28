@@ -404,6 +404,45 @@ void ALFAutoTestReporter::Tick(float DeltaSeconds)
 			}
 		}
 
+		// Inventory panel probe: open, then close, through the controller's own API. This does not
+		// dispatch the I key; it proves the widget is created, shows itself and hides again.
+		if (InventoryProbeStage < 2)
+		{
+			InventoryProbeElapsed += DeltaSeconds;
+			if (InventoryProbeStage == 0 && InventoryProbeElapsed >= 10.f)
+			{
+				InventoryProbeStage = 1;
+				if (ALFPlayerController* PC = Cast<ALFPlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
+				{
+					PC->OpenInventory();
+					if (PC->IsInventoryPanelOpen())
+					{
+						UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest CLIENT: inventory probe PASS - inventory panel opened."));
+					}
+					else
+					{
+						UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest CLIENT: INVENTORY PROBE FAILED - inventory panel did not open."));
+					}
+				}
+			}
+			else if (InventoryProbeStage == 1 && InventoryProbeElapsed >= 11.f)
+			{
+				InventoryProbeStage = 2;
+				if (ALFPlayerController* PC = Cast<ALFPlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
+				{
+					PC->CloseInventory();
+					if (!PC->IsInventoryPanelOpen())
+					{
+						UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest CLIENT: inventory probe PASS - inventory panel closed."));
+					}
+					else
+					{
+						UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest CLIENT: INVENTORY PROBE FAILED - inventory panel did not close."));
+					}
+				}
+			}
+		}
+
 		TickAccumulator += DeltaSeconds;
 		if (TickAccumulator >= 1.f)
 		{

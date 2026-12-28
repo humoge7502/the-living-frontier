@@ -3,6 +3,7 @@
 #include "Components/InputComponent.h"
 #include "InputCoreTypes.h"
 #include "LFChatWidget.h"
+#include "LFInventoryWidget.h"
 #include "LFMainMenuWidget.h"
 #include "LFSettingsWidget.h"
 #include "LFTradeWidget.h"
@@ -52,6 +53,9 @@ void ALFPlayerController::SetupInputComponent()
 		InputComponent->BindAction(TEXT("Trade"), IE_Pressed, this, &ALFPlayerController::ToggleTrade);
 		InputComponent->BindAction(TEXT("Chat"), IE_Pressed, this, &ALFPlayerController::ToggleChat);
 		InputComponent->BindAction(TEXT("ChatEscape"), IE_Pressed, this, &ALFPlayerController::HandleEscape);
+		// Inventory has no Input.ini mapping; bind the key directly so the panel also works in the
+		// cooked run (a config-driven remappable action can replace this later).
+		InputComponent->BindKey(EKeys::I, IE_Pressed, this, &ALFPlayerController::ToggleInventory);
 	}
 }
 
@@ -137,6 +141,10 @@ void ALFPlayerController::ToggleChat()
 	{
 		CloseSettings();
 	}
+	if (InventoryWidget && InventoryWidget->IsPanelOpen())
+	{
+		CloseInventory();
+	}
 	OpenChat();
 }
 
@@ -205,6 +213,11 @@ void ALFPlayerController::HandleEscape()
 	if (TradeWidget && TradeWidget->IsPanelOpen())
 	{
 		CloseTrade();
+		return;
+	}
+	if (InventoryWidget && InventoryWidget->IsPanelOpen())
+	{
+		CloseInventory();
 		return;
 	}
 	OpenSettings();
@@ -312,4 +325,79 @@ void ALFPlayerController::CloseMainMenu()
 bool ALFPlayerController::IsMainMenuOpen() const
 {
 	return MainMenuWidget && MainMenuWidget->IsMenuOpen();
+}
+
+void ALFPlayerController::ToggleInventory()
+{
+	if (!IsLocalController())
+	{
+		return;
+	}
+
+	if (InventoryWidget && InventoryWidget->IsPanelOpen())
+	{
+		CloseInventory();
+		return;
+	}
+	if (ChatWidget && ChatWidget->IsChatOpen())
+	{
+		CloseChat();
+	}
+	if (TradeWidget && TradeWidget->IsPanelOpen())
+	{
+		CloseTrade();
+	}
+	if (SettingsWidget && SettingsWidget->IsPanelOpen())
+	{
+		CloseSettings();
+	}
+	OpenInventory();
+}
+
+void ALFPlayerController::OpenInventory()
+{
+	if (!IsLocalController())
+	{
+		return;
+	}
+
+	if (!InventoryWidget)
+	{
+		InventoryWidget = CreateWidget<ULFInventoryWidget>(this, ULFInventoryWidget::StaticClass());
+		if (InventoryWidget)
+		{
+			InventoryWidget->AddToViewport(17);
+		}
+	}
+	if (!InventoryWidget)
+	{
+		return;
+	}
+
+	InventoryWidget->SetPanelOpen(true);
+	bShowMouseCursor = true;
+
+	FInputModeGameAndUI Mode;
+	Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+	Mode.SetHideCursorDuringCapture(false);
+	Mode.SetWidgetToFocus(InventoryWidget->TakeWidget());
+	SetInputMode(Mode);
+}
+
+void ALFPlayerController::CloseInventory()
+{
+	if (InventoryWidget)
+	{
+		InventoryWidget->SetPanelOpen(false);
+	}
+	if (IsLocalController())
+	{
+		bShowMouseCursor = false;
+		SetInputMode(FInputModeGameOnly());
+	}
+}
+
+bool ALFPlayerController::IsInventoryPanelOpen() const
+{
+	return InventoryWidget && InventoryWidget->IsPanelOpen();
 }

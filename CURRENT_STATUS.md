@@ -247,3 +247,12 @@ Supersedes the snapshots above.
   account-backed identity/authentication; character creation/selection; menu/settings buttons not
   input-tested; KI-027 intermittent demolish probe; no GPU frame-time measurement; placeholder-quality
   art/animation; no production audio.
+## 2026-12-28 - inventory & field-record panel (T-043)
+
+- **Inventory panel added (T-043).** `ULFInventoryWidget` (all-C++ UMG) lists the replicated inventory
+  stacks, credits, level/XP and Survey Scanner state; opened with I (bound directly via
+  `BindKey(EKeys::I)`), closed with I or Escape; opening chat or the inventory closes the other
+  open panels (trade/settings). The server stays authoritative - the panel is a reader.
+- **Harness baseline is now 18/18 gates** (2 clients, 100 s): the 17 above plus "Inventory panel
+  open/close" (probe passed on both clients). Evidence: `Documentation/AUDITS/2026-12-28-inventory-panel-2client.md`.
+- Not asserted: I-key dispatch (the probe uses the controller API), the rendered text content, or a screenshot.
