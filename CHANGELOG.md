@@ -1,5 +1,7 @@
 # CHANGELOG
 
+## 2026-12-29 - known issue KI-035: intermittent trade-wire probe failure (T-105)
+- Recorded the intermittent `Client->server trade RPC` wire-probe failure first seen in T-104 run 1: 2-client harness 20/26 on exe 00:21:33 (`TRADE WIRE PROBE FAILED ... insufficient_credits: balance 0 is below the offered 1` from a client character; accept/cancel/chat/sprint gates skipped), e2e trade + authority check 16 + all panel probes passing, immediate re-run 26/26 on the same exe, not reproduced since. Root cause undetermined; suspicion noted in `KNOWN_ISSUES.md` (replicated `TradeWireStep` makes every client fire `ServerRequestTrade(1, 0)` while the probe armed only one). Docs only; no code change.
 ## 2026-12-29 - Frontier Supply Terminal: the first currency sink (T-104)
 - New replicated kiosk actor `ALFVendorTerminal` spawned beside the basin workbench (420, 180, 55): Interact (E) while aiming at it buys one **Field Medkit for 30 credits**, capped at 5 carried (`MedkitPrice` / `MaxMedkits` on the actor). `TryBuyMedkit` refuses at the carried cap or when `SpendCredits` fails (no mutation on refusal), then adds the Medkit. It runs through the existing server-only, range-checked `TryInteractWith` path - the client only sends the existing ServerInteract request, there is no client-authored price or quantity.
 - HUD prompt: `[E] Buy Field Medkit (30 credits, N/5 carried)`. This is the credits -> item direction of the economy (until now every transaction paid credits to the player).
