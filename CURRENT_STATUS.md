@@ -395,3 +395,8 @@ Supersedes the snapshots above.
 - Evidence: standalone runs logged the rotation and `Salvage Rush doubled the harvest credits ...
   to 10` (base 5); standard harness 24/24 gates PASS. Details:
   `Documentation/AUDITS/2026-12-28-salvage-rush.md`.
+## 2026-12-28 - documentation hygiene (KNOWN_ISSUES / PRODUCTION_ROADMAP)
+
+- KNOWN_ISSUES: fully resolved items moved out of the "Open" table into Resolved (15 open, 18
+  resolved); partially resolved items stay open. PRODUCTION_ROADMAP's stale "nothing persists yet"
+  status paragraph updated to the current implementation. Docs only.

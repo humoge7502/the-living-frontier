@@ -16,5 +16,5 @@ Each phase ships a functioning, testable deliverable. No phase-skipping; no mass
 
 Current phase: **2** — multiplayer foundation, partially met. The authority and replication layer is
 verified with a real listen server and two clients; the dedicated-server target is blocked by the
-Launcher installed build (KI-007) and nothing persists yet (KI-009). See `CURRENT_STATUS.md`.
+Launcher installed build (KI-007). Persistence (characters, inventory, progression, world documents), account-backed identity with pilot creation/selection, missions, trading, chat, world events, settlement registry and a 24-gate two-client harness are implemented - see `CURRENT_STATUS.md`.
 Phase 1 is functionally complete but not exit-complete: the art, audio and performance gates are open.

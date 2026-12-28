@@ -481,3 +481,13 @@ akama_world_smoke.mjs 17/17.
 - ULFMissionWidget (all-C++ UMG, key L): lists the four missions with DONE / ACTIVE / LOCKED state, objective, live progress from replicated counters and the credit/XP reward; pure reader of the replicated mission state.
 - ALFPlayerController: ToggleMission/OpenMission/CloseMission/IsMissionPanelOpen bound to L; other panels close it and Escape closes it. ALFAutoTestReporter adds a simulated-L-key client probe (InputKey -> BindKey -> ToggleMission) asserted open then closed at 31/32/33 s; harness has a new Mission panel open/close gate.
 - Verified: editor + game builds Succeeded; 2-client harness 100 s -> 25/25 gates PASS with the mission probe PASS on both clients; server log shows LF restored 3 completed mission(s) for a returning character. Audit: Documentation/AUDITS/2026-12-28-mission-panel.md.
+
+## 2026-12-28 - documentation hygiene: KNOWN_ISSUES and PRODUCTION_ROADMAP
+- `Documentation/KNOWN_ISSUES.md` claimed "Open issues only" but kept fully resolved items
+  (KI-008, KI-009, KI-022, KI-024, KI-029, KI-030, KI-032) in the open table. They were moved to
+  the Resolved table with their closure text; partially resolved items (KI-018, KI-020, KI-025,
+  KI-026) stay open. 15 open / 18 resolved rows.
+- `Documentation/PRODUCTION_ROADMAP.md` still said "nothing persists yet (KI-009)"; the status
+  paragraph now reflects the implemented persistence, account identity, missions, trading, chat,
+  world events, settlement registry and the 24-gate harness (KI-007 dedicated server still open).
+- Docs only, no code change; encoding preserved (UTF-8, no BOM).
