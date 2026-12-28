@@ -61,6 +61,9 @@ accept, cancel refunds), `insufficient_items` for both offer and accept, and res
   (`ALFVendorTerminal::TryBuyMedkit`): `SpendCredits` refuses with no mutation when short, the cap is checked
   first, and the client only sends the existing ServerInteract request - there is no client-authored price,
   quantity or target. HUD prompt: `[E] Buy Field Medkit (30 credits, N/5 carried)`.
+- **Ferrite cache kiosk** - the second kiosk at (420, -180, 55): Interact (E) buys **5 Ferrite Shard for 20
+  credits** (`ALFVendorTerminal::bSellsFerrite`, `FerritePrice` 20, `FerriteAmount` 5). Same server-authoritative
+  path as the medkit kiosk (`TryBuyFerrite`: `SpendCredits` refuses with no mutation when short).
 - This is the credits -> item direction of the economy. Before it, every transaction paid credits to the
   player; the terminal is the first sink.
 ## Progression

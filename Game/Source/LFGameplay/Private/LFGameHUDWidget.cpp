@@ -567,8 +567,10 @@ void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 	}
 	else if (const ALFVendorTerminal* Vendor = Cast<ALFVendorTerminal>(Target))
 	{
-		Prompt = FString::Printf(TEXT("[E] Buy Field Medkit (%d credits, %d/%d carried)"),
-			Vendor->MedkitPrice, Character->GetResourceCount(FName(TEXT("Medkit"))), Vendor->MaxMedkits);
+		Prompt = Vendor->bSellsFerrite
+			? FString::Printf(TEXT("[E] Buy Ferrite cache (%d Ferrite Shard for %d credits)"), Vendor->FerriteAmount, Vendor->FerritePrice)
+			: FString::Printf(TEXT("[E] Buy Field Medkit (%d credits, %d/%d carried)"),
+				Vendor->MedkitPrice, Character->GetResourceCount(FName(TEXT("Medkit"))), Vendor->MaxMedkits);
 	}
 
 	// Survey prompt takes precedence over the hand-interact prompt: if the player is looking at

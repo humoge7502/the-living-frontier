@@ -4,6 +4,7 @@
 #include "Engine/StaticMesh.h"
 #include "LivingFrontierCharacter.h"
 #include "Materials/MaterialInterface.h"
+#include "Net/UnrealNetwork.h"
 #include "UObject/ConstructorHelpers.h"
 
 ALFVendorTerminal::ALFVendorTerminal()
@@ -54,6 +55,15 @@ ALFVendorTerminal::ALFVendorTerminal()
 	}
 }
 
+void ALFVendorTerminal::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+
+	// The kiosk variant decides what it sells and what the HUD prompt shows, so it must replicate;
+	// the prices are class defaults on both sides and stay un-replicated.
+	DOREPLIFETIME(ALFVendorTerminal, bSellsFerrite);
+}
+
 bool ALFVendorTerminal::TryBuyMedkit(ALivingFrontierCharacter* Buyer)
 {
 	if (!HasAuthority() || !Buyer)
@@ -93,4 +103,41 @@ bool ALFVendorTerminal::TryBuyMedkit(ALivingFrontierCharacter* Buyer)
 			FString::Printf(TEXT("Bought a Field Medkit for %d credits."), MedkitPrice));
 	}
 	return true;
+}
+
+bool ALFVendorTerminal::TryBuyFerrite(ALivingFrontierCharacter* Buyer)
+{
+	if (!HasAuthority() || !Buyer)
+	{
+		return false;
+	}
+
+	// SpendCredits refuses with no mutation when the buyer is short, so the cache cannot be granted
+	// for less than FerritePrice and a double interaction cannot overdraw the balance.
+	if (!Buyer->SpendCredits(FerritePrice))
+	{
+		if (GEngine)
+		{
+			GEngine->AddOnScreenDebugMessage(-1, 3.f, FColor::Red,
+				FString::Printf(TEXT("Need %d credits for a Ferrite cache (have %d)."), FerritePrice, Buyer->GetCredits()));
+		}
+		return false;
+	}
+
+	Buyer->AddResource(TEXT("FerriteShard"), FerriteAmount);
+	UE_LOG(LogTemp, Log, TEXT("LF Vendor: %s bought %d Ferrite Shard from \x27%s\x27 for %d credits."),
+		*Buyer->GetName(), FerriteAmount, *GetName(), FerritePrice);
+	if (GEngine)
+	{
+		GEngine->AddOnScreenDebugMessage(-1, 3.f, FColor::Green,
+			FString::Printf(TEXT("Bought %d Ferrite Shard for %d credits."), FerriteAmount, FerritePrice));
+	}
+	return true;
+}
+
+bool ALFVendorTerminal::TryBuy(ALivingFrontierCharacter* Buyer)
+{
+	// The interaction path calls this so the kiosk variant (replicated) decides the transaction;
+	// there is no client-authored item choice.
+	return bSellsFerrite ? TryBuyFerrite(Buyer) : TryBuyMedkit(Buyer);
 }

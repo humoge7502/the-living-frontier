@@ -124,6 +124,15 @@ void ALFBlockoutGenerator::BeginPlay()
 		if (ALFVendorTerminal* Vendor = World->SpawnActor<ALFVendorTerminal>(ALFVendorTerminal::StaticClass(), VendorT, VendorParams))
 		{
 			SetSpawnedLabel(Vendor, TEXT("LF_Vendor"));
+
+			// Second kiosk on the other side of the workbench: a Ferrite cache (5 Ferrite Shard for 20
+			// credits). Same actor class; bSellsFerrite selects the item (replicated for the HUD prompt).
+			if (ALFVendorTerminal* CacheVendor = World->SpawnActor<ALFVendorTerminal>(ALFVendorTerminal::StaticClass(),
+				FTransform(FRotator(0.f, 180.f, 0.f), FVector(420.f, -180.f, 55.f), FVector::OneVector), VendorParams))
+			{
+				CacheVendor->bSellsFerrite = true;
+				SetSpawnedLabel(CacheVendor, TEXT("LF_Vendor_Ferrite"));
+			}
 		}
 	}
 		if (ALFWorkbench* Bench = World->SpawnActor<ALFWorkbench>(ALFWorkbench::StaticClass(), BenchT, Params))

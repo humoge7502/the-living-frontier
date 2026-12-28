@@ -360,7 +360,7 @@ bool ALivingFrontierCharacter::TryInteractWith(AActor* Target)
 	}
 	if (ALFVendorTerminal* Vendor = Cast<ALFVendorTerminal>(Target))
 	{
-		return Vendor->TryBuyMedkit(this);
+		return Vendor->TryBuy(this);
 	}
 	return false;
 }

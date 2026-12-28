@@ -1344,8 +1344,13 @@ void ALFAutoTestReporter::RunAuthoritySelfCheck()
 		ALFVendorTerminal* Vendor = nullptr;
 		for (TActorIterator<ALFVendorTerminal> It(GetWorld()); It; ++It)
 		{
-			Vendor = *It;
-			break;
+			// The medkit kiosk only: the Ferrite cache kiosk is the same class with bSellsFerrite set
+			// (check 18). Picking the first vendor of either kind would test the wrong item here.
+			if (*It && !(*It)->bSellsFerrite)
+			{
+				Vendor = *It;
+				break;
+			}
 		}
 
 		bool bVendorBought = false;
@@ -1428,8 +1433,13 @@ void ALFAutoTestReporter::RunAuthoritySelfCheck()
 		ALFVendorTerminal* CapVendor = nullptr;
 		for (TActorIterator<ALFVendorTerminal> It(GetWorld()); It; ++It)
 		{
-			CapVendor = *It;
-			break;
+			// The medkit kiosk only: the Ferrite cache kiosk is the same class with bSellsFerrite set
+			// (check 18). Picking the first vendor of either kind would test the wrong item here.
+			if (*It && !(*It)->bSellsFerrite)
+			{
+				CapVendor = *It;
+				break;
+			}
 		}
 		bool bCapRefused = false;
 		bool bCapNoCharge = false;
@@ -1495,6 +1505,82 @@ void ALFAutoTestReporter::RunAuthoritySelfCheck()
 			UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: AUTHORITY CHECK 17 FAILED - vendor=%d refused=%d noCharge=%d noMedkit=%d (credits %d, medkits %d)."),
 				CapVendor ? 1 : 0, bCapRefused ? 1 : 0, bCapNoCharge ? 1 : 0, bCapNoMedkit ? 1 : 0,
 				CapCreditsBefore, CapMedkitsBefore);
+		}
+	}
+
+	// Check 18: Ferrite cache kiosk - the second sink. Interacting with the bSellsFerrite terminal
+	// spends FerritePrice credits and adds FerriteAmount Ferrite Shard; the wallet and inventory
+	// are restored afterwards.
+	{
+		ALFVendorTerminal* CacheVendor = nullptr;
+		for (TActorIterator<ALFVendorTerminal> It(GetWorld()); It; ++It)
+		{
+			if (*It && (*It)->bSellsFerrite)
+			{
+				CacheVendor = *It;
+				break;
+			}
+		}
+		bool bCacheBought = false;
+		bool bCacheCharged = false;
+		bool bCacheAdded = false;
+		int32 CachePaidFrom = 0;
+		int32 CacheCreditsAfter = 0;
+		int32 CacheFerriteBefore = 0;
+		int32 CacheFerriteAfter = 0;
+		int32 CachePrice = 0;
+		int32 CacheAmount = 0;
+		if (CacheVendor)
+		{
+			const FVector SavedLocation = Pawn->GetActorLocation();
+			Pawn->SetActorLocation(CacheVendor->GetActorLocation() + FVector(0.f, 200.f, 100.f), false, nullptr, ETeleportType::TeleportPhysics);
+			CachePrice = CacheVendor->FerritePrice;
+			CacheAmount = CacheVendor->FerriteAmount;
+			const int32 CreditsStart = Pawn->GetCredits();
+			const int32 FerriteStart = Pawn->GetResourceCount(TEXT("FerriteShard"));
+			if (CreditsStart < CachePrice)
+			{
+				Pawn->AddCredits(CachePrice - CreditsStart);
+			}
+			CachePaidFrom = Pawn->GetCredits();
+			CacheFerriteBefore = Pawn->GetResourceCount(TEXT("FerriteShard"));
+
+			const bool bBought = Pawn->TryInteractWith(CacheVendor);
+			CacheCreditsAfter = Pawn->GetCredits();
+			CacheFerriteAfter = Pawn->GetResourceCount(TEXT("FerriteShard"));
+			bCacheBought = bBought;
+			bCacheCharged = CacheCreditsAfter == CachePaidFrom - CachePrice;
+			bCacheAdded = CacheFerriteAfter == CacheFerriteBefore + CacheAmount;
+
+			// Undo exactly: the cache was only bought, remove it again; restore the wallet to
+			// CreditsStart and the pawn to where it stood.
+			if (bBought && CacheFerriteAfter > FerriteStart)
+			{
+				Pawn->RemoveResource(TEXT("FerriteShard"), CacheFerriteAfter - FerriteStart);
+			}
+			const int32 CreditsNow = Pawn->GetCredits();
+			if (CreditsNow > CreditsStart)
+			{
+				Pawn->SpendCredits(CreditsNow - CreditsStart);
+			}
+			else if (CreditsNow < CreditsStart)
+			{
+				Pawn->AddCredits(CreditsStart - CreditsNow);
+			}
+			Pawn->SetActorLocation(SavedLocation, false, nullptr, ETeleportType::TeleportPhysics);
+		}
+		if (bCacheBought && bCacheCharged && bCacheAdded)
+		{
+			++AuthorityChecksPassed;
+			UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: authority check 18 pass - Ferrite cache kiosk sold %d Ferrite Shard for %d credits (credits %d -> %d, ferrite %d -> %d)."),
+				CacheAmount, CachePrice, CachePaidFrom, CacheCreditsAfter, CacheFerriteBefore, CacheFerriteAfter);
+		}
+		else
+		{
+			++AuthorityChecksFailed;
+			UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: AUTHORITY CHECK 18 FAILED - cacheVendor=%d bought=%d charged=%d added=%d (credits %d -> %d, ferrite %d -> %d, price %d, amount %d)."),
+				CacheVendor ? 1 : 0, bCacheBought ? 1 : 0, bCacheCharged ? 1 : 0, bCacheAdded ? 1 : 0,
+				CachePaidFrom, CacheCreditsAfter, CacheFerriteBefore, CacheFerriteAfter, CachePrice, CacheAmount);
 		}
 	}
 
