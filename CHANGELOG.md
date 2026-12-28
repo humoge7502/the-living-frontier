@@ -380,3 +380,21 @@ akama_world_smoke.mjs 17/17.
 - ALFAutoTestReporter: replicated RpcProbeAimPoint set by ArmRpcProbe; the client aims its own controller and pawn at the node from its eye every tick while the probe is armed, so the ServerMove view rotation the server traces with is aimed (removes the residual first-shot none after the eye-based aim fix).
 - ALivingFrontierGameMode::BeginPlay: -lfquitafter is set up before the -lfautotest early return, so normal standalone / listen / visualqa sessions can exit gracefully too.
 - Verified: 2-client harness all 23 gates PASS (replication 122/122, authority 9/9, probe first shot hit 1.25 s after arming); normal standalone with -lfquitafter=9 exited 0 with the graceful-exit log. Audit: Documentation/AUDITS/2026-12-28-probe-aim-determinism.md.
+
+## 2026-12-28 - settlement & structures overview panel (N) (T-059)
+- New all-C++ UMG `ULFSettlementWidget`: iterates the replicated `ALFStructure` actors the client
+  receives and shows a structure count + owner summary (local player marked "you") and a sorted
+  list of structures (id - owner - distance from the pawn, "(yours)" for the local player's own).
+  Settlement boundaries/permissions stay server-side; this is a reader of what is replicated.
+- Opened/closed with N or Escape; the other panel toggles close it and it closes them; HUD, menu
+  and settings hints list N. Probe: simulated N key tap through
+  `APlayerController::InputKey -> BindKey(EKeys::N) -> ToggleSettlement`. New harness gate
+  "Settlement panel open/close".
+- Also fixed: the accept/cancel trade **wire** probes called `HandleOfferRequest` without the
+  explicit partner, so the broker's nearest-player rule could offer to the other client (failed run:
+  "the offer went to Krishna-D2EF... not the armed client Krishna-2071..."). They now pass their
+  armed `ClientPawn` explicitly, as `ArmTradeSelfCheck` already did.
+- Verified: 2-client harness 100 s -> 23/23 gates PASS (r2 report); authority checks 9 / 0.
+  Evidence: `Documentation/AUDITS/2026-12-28-settlement-panel-2client-r2.md` (r1 report is the
+  trade-accept-wire failure that exposed the missing explicit partner).
+- Not asserted: the rendered settlement text, or a screenshot.

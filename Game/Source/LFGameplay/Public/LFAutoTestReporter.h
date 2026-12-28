@@ -391,6 +391,10 @@ private:
 	float CharSheetProbeElapsed = 0.f;
 	int32 CharSheetProbeStage = 0;
 
+	/** Client-side settlement-panel probe: simulated N key tap, open then closed check. Stage 0..3. */
+	float SettlementProbeElapsed = 0.f;
+	int32 SettlementProbeStage = 0;
+
 	float TickAccumulator = 0.f;
 
 	/**

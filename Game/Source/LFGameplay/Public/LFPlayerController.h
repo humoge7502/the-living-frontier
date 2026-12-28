@@ -14,6 +14,7 @@ class ULFMapWidget;
 class ULFCraftingWidget;
 class ULFSocialWidget;
 class ULFCharacterSheetWidget;
+class ULFSettlementWidget;
 
 /**
  * Project player controller. Its only addition over APlayerController is the trading panel:
@@ -90,6 +91,12 @@ public:
 	void CloseCharacterSheet();
 	bool IsCharacterSheetOpen() const;
 
+	/** Settlement / structures panel (N): opens or closes the local structures overview. */
+	void ToggleSettlement();
+	void OpenSettlement();
+	void CloseSettlement();
+	bool IsSettlementPanelOpen() const;
+
 	/**
 	 * Account session handed from the signed-in front-end to the game server. The local
 	 * controller reads ULFAccountSubsystem and provides the Nakama session token, the account id
@@ -153,6 +160,9 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<ULFCharacterSheetWidget> CharacterSheetWidget;
+
+	UPROPERTY()
+	TObjectPtr<ULFSettlementWidget> SettlementWidget;
 
 	bool bHasAccountSession = false;
 	FString AccountSessionToken;

@@ -12,6 +12,7 @@
 #include "LFMainMenuWidget.h"
 #include "LFPersistenceComponent.h"
 #include "LFSettingsWidget.h"
+#include "LFSettlementWidget.h"
 #include "LFSocialWidget.h"
 #include "LFTradeWidget.h"
 #include "LivingFrontierCharacter.h"
@@ -352,6 +353,7 @@ void ALFPlayerController::SetupInputComponent()
 		InputComponent->BindKey(EKeys::C, IE_Pressed, this, &ALFPlayerController::ToggleCrafting);
 		InputComponent->BindKey(EKeys::O, IE_Pressed, this, &ALFPlayerController::ToggleSocial);
 		InputComponent->BindKey(EKeys::K, IE_Pressed, this, &ALFPlayerController::ToggleCharacterSheet);
+		InputComponent->BindKey(EKeys::N, IE_Pressed, this, &ALFPlayerController::ToggleSettlement);
 	}
 }
 
@@ -457,6 +459,10 @@ void ALFPlayerController::ToggleChat()
 	{
 		CloseCharacterSheet();
 	}
+	if (SettlementWidget && SettlementWidget->IsPanelOpen())
+	{
+		CloseSettlement();
+	}
 	OpenChat();
 }
 
@@ -550,6 +556,11 @@ void ALFPlayerController::HandleEscape()
 	if (CharacterSheetWidget && CharacterSheetWidget->IsPanelOpen())
 	{
 		CloseCharacterSheet();
+		return;
+	}
+	if (SettlementWidget && SettlementWidget->IsPanelOpen())
+	{
+		CloseSettlement();
 		return;
 	}
 	OpenSettings();
@@ -695,6 +706,10 @@ void ALFPlayerController::ToggleInventory()
 	{
 		CloseCharacterSheet();
 	}
+	if (SettlementWidget && SettlementWidget->IsPanelOpen())
+	{
+		CloseSettlement();
+	}
 	OpenInventory();
 }
 
@@ -785,6 +800,10 @@ void ALFPlayerController::ToggleMap()
 	if (CharacterSheetWidget && CharacterSheetWidget->IsPanelOpen())
 	{
 		CloseCharacterSheet();
+	}
+	if (SettlementWidget && SettlementWidget->IsPanelOpen())
+	{
+		CloseSettlement();
 	}
 	OpenMap();
 }
@@ -877,6 +896,10 @@ void ALFPlayerController::ToggleCrafting()
 	{
 		CloseCharacterSheet();
 	}
+	if (SettlementWidget && SettlementWidget->IsPanelOpen())
+	{
+		CloseSettlement();
+	}
 	OpenCrafting();
 }
 
@@ -967,6 +990,10 @@ void ALFPlayerController::ToggleSocial()
 	if (CharacterSheetWidget && CharacterSheetWidget->IsPanelOpen())
 	{
 		CloseCharacterSheet();
+	}
+	if (SettlementWidget && SettlementWidget->IsPanelOpen())
+	{
+		CloseSettlement();
 	}
 	OpenSocial();
 }
@@ -1108,4 +1135,99 @@ void ALFPlayerController::CloseCharacterSheet()
 bool ALFPlayerController::IsCharacterSheetOpen() const
 {
 	return CharacterSheetWidget && CharacterSheetWidget->IsPanelOpen();
+}
+
+void ALFPlayerController::ToggleSettlement()
+{
+	if (!IsLocalController())
+	{
+		return;
+	}
+
+	if (SettlementWidget && SettlementWidget->IsPanelOpen())
+	{
+		CloseSettlement();
+		return;
+	}
+	if (ChatWidget && ChatWidget->IsChatOpen())
+	{
+		CloseChat();
+	}
+	if (TradeWidget && TradeWidget->IsPanelOpen())
+	{
+		CloseTrade();
+	}
+	if (SettingsWidget && SettingsWidget->IsPanelOpen())
+	{
+		CloseSettings();
+	}
+	if (InventoryWidget && InventoryWidget->IsPanelOpen())
+	{
+		CloseInventory();
+	}
+	if (MapWidget && MapWidget->IsPanelOpen())
+	{
+		CloseMap();
+	}
+	if (CraftingWidget && CraftingWidget->IsPanelOpen())
+	{
+		CloseCrafting();
+	}
+	if (SocialWidget && SocialWidget->IsPanelOpen())
+	{
+		CloseSocial();
+	}
+	if (CharacterSheetWidget && CharacterSheetWidget->IsPanelOpen())
+	{
+		CloseCharacterSheet();
+	}
+	OpenSettlement();
+}
+
+void ALFPlayerController::OpenSettlement()
+{
+	if (!IsLocalController())
+	{
+		return;
+	}
+
+	if (!SettlementWidget)
+	{
+		SettlementWidget = CreateWidget<ULFSettlementWidget>(this, ULFSettlementWidget::StaticClass());
+		if (SettlementWidget)
+		{
+			SettlementWidget->AddToViewport(23);
+		}
+	}
+	if (!SettlementWidget)
+	{
+		return;
+	}
+
+	SettlementWidget->SetPanelOpen(true);
+	bShowMouseCursor = true;
+
+	FInputModeGameAndUI Mode;
+	Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+	Mode.SetHideCursorDuringCapture(false);
+	Mode.SetWidgetToFocus(SettlementWidget->TakeWidget());
+	SetInputMode(Mode);
+}
+
+void ALFPlayerController::CloseSettlement()
+{
+	if (SettlementWidget)
+	{
+		SettlementWidget->SetPanelOpen(false);
+	}
+	if (IsLocalController())
+	{
+		bShowMouseCursor = false;
+		SetInputMode(FInputModeGameOnly());
+	}
+}
+
+bool ALFPlayerController::IsSettlementPanelOpen() const
+{
+	return SettlementWidget && SettlementWidget->IsPanelOpen();
 }

@@ -670,6 +670,53 @@ void ALFAutoTestReporter::Tick(float DeltaSeconds)
 				}
 			}
 		}
+		// Settlement / structures probe: simulated N key tap through the real input path
+		// (InputKey -> BindKey(EKeys::N) -> ToggleSettlement), checked on the next input tick.
+		if (SettlementProbeStage < 3)
+		{
+			SettlementProbeElapsed += DeltaSeconds;
+			if (SettlementProbeStage == 0 && SettlementProbeElapsed >= 25.f)
+			{
+				SettlementProbeStage = 1;
+				if (ALFPlayerController* PC = Cast<ALFPlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
+				{
+					PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::N, IE_Pressed, 1.f));
+					PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::N, IE_Released, 0.f));
+				}
+			}
+			else if (SettlementProbeStage == 1 && SettlementProbeElapsed >= 26.f)
+			{
+				SettlementProbeStage = 2;
+				if (ALFPlayerController* PC = Cast<ALFPlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
+				{
+					if (PC->IsSettlementPanelOpen())
+					{
+						UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest CLIENT: settlement probe PASS - settlement panel opened."));
+					}
+					else
+					{
+						UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest CLIENT: SETTLEMENT PROBE FAILED - settlement panel did not open."));
+					}
+					PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::N, IE_Pressed, 1.f));
+					PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::N, IE_Released, 0.f));
+				}
+			}
+			else if (SettlementProbeStage == 2 && SettlementProbeElapsed >= 27.f)
+			{
+				SettlementProbeStage = 3;
+				if (ALFPlayerController* PC = Cast<ALFPlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
+				{
+					if (!PC->IsSettlementPanelOpen())
+					{
+						UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest CLIENT: settlement probe PASS - settlement panel closed."));
+					}
+					else
+					{
+						UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest CLIENT: SETTLEMENT PROBE FAILED - settlement panel did not close."));
+					}
+				}
+			}
+		}
 		TickAccumulator += DeltaSeconds;
 		if (TickAccumulator >= 1.f)
 		{
@@ -2285,7 +2332,7 @@ void ALFAutoTestReporter::ArmTradeAcceptWireProbe()
 	TradeAcceptWirePolls = 0;
 	UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: trade accept wire probe armed - offering 1 credit from '%s' so client '%s' can accept it."),
 		*ReporterCharacterName(Offerer), *ReporterCharacterName(ClientPawn));
-	Session->HandleOfferRequest(TradeWireOffererComponent.Get(), 1, 0);
+	Session->HandleOfferRequest(TradeWireOffererComponent.Get(), 1, 0, ClientPawn);
 	GetWorldTimerManager().SetTimer(TradeCheckTimer, this, &ALFAutoTestReporter::PollTradeAcceptWireProbe, 0.5f, false);
 }
 
@@ -2408,7 +2455,7 @@ void ALFAutoTestReporter::ArmTradeCancelWireProbe()
 	TradeCancelWirePolls = 0;
 	UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: trade cancel wire probe armed - offering 1 credit from '%s' so client '%s' can cancel it."),
 		*ReporterCharacterName(Offerer), *ReporterCharacterName(ClientPawn));
-	Session->HandleOfferRequest(TradeWireOffererComponent.Get(), 1, 0);
+	Session->HandleOfferRequest(TradeWireOffererComponent.Get(), 1, 0, ClientPawn);
 	GetWorldTimerManager().SetTimer(TradeCheckTimer, this, &ALFAutoTestReporter::PollTradeCancelWireProbe, 0.5f, false);
 }
 

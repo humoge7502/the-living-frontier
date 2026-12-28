@@ -340,3 +340,13 @@ Supersedes the snapshots above.
   open/close" via a simulated K key. Evidence:
   `Documentation/AUDITS/2026-12-28-character-sheet-2client.md`.
 - Not asserted: the rendered sheet text or screenshots.
+## 2026-12-28 - settlement & structures overview panel (T-059)
+
+- `ULFSettlementWidget` (all-C++ UMG, key N): count/owner summary + sorted list of the replicated
+  `ALFStructure` actors (id, owner, distance, "yours"). Reader only; settlement rules stay server-side.
+- Harness baseline is now 23/23 gates (2 clients, 100 s): the 22 above plus "Settlement panel
+  open/close" via a simulated N key. Evidence:
+  `Documentation/AUDITS/2026-12-28-settlement-panel-2client-r2.md`.
+- The accept/cancel trade wire probes now pass their armed client explicitly to
+  `HandleOfferRequest` (nearest-player race exposed by the first run).
+- Not asserted: the rendered text or screenshots.

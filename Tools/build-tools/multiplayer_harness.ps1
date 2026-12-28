@@ -404,6 +404,15 @@ $results['Character sheet open/close'] = [pscustomobject]@{
              elseif ($sheetFail) { 'CHARACTER SHEET PROBE FAILED - see client logs' }
              else { 'character sheet probe did not report' }
 }
+$settleOpenPass = Select-String -InputObject $clientAll -Pattern 'settlement probe PASS - settlement panel opened' -Quiet
+$settleClosePass = Select-String -InputObject $clientAll -Pattern 'settlement probe PASS - settlement panel closed' -Quiet
+$settleFail = Select-String -InputObject $clientAll -Pattern 'SETTLEMENT PROBE FAILED' -Quiet
+$results['Settlement panel open/close'] = [pscustomobject]@{
+    Pass = ($settleOpenPass -and $settleClosePass -and -not $settleFail)
+    Detail = if ($settleOpenPass -and $settleClosePass) { 'settlement probe PASS - opened and closed on both clients' }
+             elseif ($settleFail) { 'SETTLEMENT PROBE FAILED - see client logs' }
+             else { 'settlement probe did not report' }
+}
 $results['Crafting panel open/close'] = [pscustomobject]@{
     Pass = ($craftOpenPass -and $craftClosePass -and -not $craftFail)
     Detail = if ($craftOpenPass -and $craftClosePass) { 'crafting probe PASS - opened and closed on both clients' }
