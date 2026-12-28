@@ -9,6 +9,7 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
 #include "Kismet/GameplayStatics.h"
+#include "RHIGlobals.h"
 #include "LFDiscoverySite.h"
 #include "LFChatRelay.h"
 #include "LFGameplay.h"
@@ -502,8 +503,9 @@ void ALFAutoTestReporter::LogPerformanceSummary()
 	// cumulative average. Cumulative stats were dominated by the first frame after map load
 	// (clamped at 400 ms), hiding whether later windows were actually smooth.
 	UE_LOG(LogLFGameplay, Log,
-		TEXT("LFAutoTest %s PERF window (simulation only, -nullrhi): frames %d over %.1fs | avg %.2f ms (%.1f fps) | p50 %.2f | p95 %.2f | max %.2f | over33ms %d | over16ms %d"),
+		TEXT("LFAutoTest %s PERF window (%s): frames %d over %.1fs | avg %.2f ms (%.1f fps) | p50 %.2f | p95 %.2f | max %.2f | over33ms %d | over16ms %d"),
 		HasAuthority() ? TEXT("SERVER") : TEXT("CLIENT"),
+		GUsingNullRHI ? TEXT("simulation only, -nullrhi") : TEXT("real renderer, frame time incl. GPU"),
 		N, PerfElapsedSeconds,
 		Avg, Avg > 0.f ? 1000.f / Avg : 0.f,
 		P50, P95, Max, Over33, Over16);

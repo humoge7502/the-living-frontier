@@ -194,3 +194,12 @@ akama_world_smoke.mjs 17/17.
 - Verified: 2-client harness 100 s -> 18/18 gates PASS, including the new gate on both clients.
   Evidence: `Documentation/AUDITS/2026-12-28-inventory-panel-2client.md`.
 - Not asserted: I-key dispatch (probe uses the controller API), the rendered text content, screenshots.
+
+
+## 2026-12-28 - first real-renderer (GPU) frame-time capture + PERF label fix
+- LFAutoTestReporter PERF window label now reads `real renderer, frame time incl. GPU` vs `simulation only, -nullrhi`
+  (GUsingNullRHI, RHIGlobals.h); LFGameplay.Build.cs gained the RHI private dependency for GRHIGlobals.
+- Real-renderer capture (RTX 5050, 1280x720 windowed, one host, -lfautotest -nosound, 70 s): avg 3.21-4.55 ms
+  (~220-310 fps), p95 4.08-5.84 ms, one >33 ms frame in the first window only. PERFORMANCE.md updated.
+- One run in between crashed at startup in dxilconv.dll (PSO precompile) - recorded as KI-031; next run fine.
+  Evidence: Documentation/AUDITS/2026-12-28-real-renderer-perf.md.

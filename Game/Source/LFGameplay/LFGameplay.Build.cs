@@ -15,6 +15,9 @@ public class LFGameplay : ModuleRules
         // (2026-12-27) - an error that reads like missing code but is purely link visibility.
         PublicDependencyModuleNames.AddRange(new string[] { "Json" });
 
-        PrivateDependencyModuleNames.AddRange(new string[] { "UMG", "Slate", "SlateCore", "LFNetworking" });
+        // RHI: LFAutoTestReporter reads GUsingNullRHI (RHIGlobals.h) to label its PERF window as
+        // simulation-only or real-renderer; the symbol lives in the RHI module and is not exported
+        // through Engine alone (LNK2019 GRHIGlobals without this, 2026-12-28).
+        PrivateDependencyModuleNames.AddRange(new string[] { "UMG", "Slate", "SlateCore", "LFNetworking", "RHI" });
     }
 }

@@ -61,3 +61,25 @@ delta clamp) and the period where the self-checks fire (max 104 ms in window 2).
 windows have **no** frames over 33.3 ms and a p95 of 5.5-10.6 ms. So the "33.6 ms p95" in the
 cumulative baseline was a startup artefact, not a steady-state hitch. Still simulation-only
 (-nullrhi, no rendering/audio), 2 clients, and the window-2 self-check spike is unexplained in detail.
+
+
+## 2026-12-28 — real-renderer frame times (first GPU-in-the-loop capture)
+
+A single listen-host process rendered with D3D12 on the NVIDIA RTX 5050 Laptop GPU
+(adapter 0, 7910 MB, driver 610.91), 1280x720 windowed, `-lfautotest -nosound`, 70 s. The PERF
+window label now distinguishes `simulation only, -nullrhi` from `real renderer, frame time incl. GPU`
+(GUsingNullRHI). Windows, 10 s each:
+
+| Window | frames | avg | p50 | p95 | max | >33 ms |
+|---|---|---|---|---|---|---|
+| 1 | 2794 | 3.58 ms | 3.30 | 5.48 | 60.20 | 1 |
+| 2 | 2836 | 3.53 ms | 3.47 | 4.53 | 8.67 | 0 |
+| 3 | 2957 | 3.38 ms | 3.35 | 4.28 | 5.48 | 0 |
+| 4 | 3114 | 3.21 ms | 3.17 | 4.08 | 6.43 | 0 |
+| 5 | 2285 | 4.38 ms | 4.49 | 5.84 | 8.40 | 0 |
+| 6 | 2196 | 4.55 ms | 4.56 | 5.60 | 7.14 | 0 |
+
+~220-310 fps at 720p, one host, no clients, no audio. One preceding run with the same binary
+crashed at startup in `dxilconv.dll` on a PSO-precompile thread (KI-031); the next run completed
+normally. Limits: single process, 720p windowed, no Insights/GPU-time counter, `-nosound`.
+Evidence: `Documentation/AUDITS/2026-12-28-real-renderer-perf.md` (`perf_real_render3.log`).
