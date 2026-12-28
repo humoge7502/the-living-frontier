@@ -281,3 +281,7 @@ akama_world_smoke.mjs 17/17.
   the inventory and map gates now pass through the key dispatch on both clients.
 - Still intermittent: the harvest RPC probe can fail with a trace miss (`resolved target 'none'`),
   chaining the rest of the list to FAIL; a clean rerun passes. Tracked as KI-033 (open).
+## 2026-12-28 - backend regression run (after KI-032 world RPC guard, at 236c01b)
+- persistence 21/21, economy 18/18, trade 43/43, world 25/25, authorization probe 8/8 - all PASS.
+- World document backed up before the world suite and restored through the world-server account afterwards (seq 1412, 8 structures, 6 settlements).
+  Evidence: Documentation/AUDITS/2026-12-28-backend-regression.md.
