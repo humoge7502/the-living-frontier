@@ -130,6 +130,22 @@ for ($i = 0; $i -lt $ClientCount; $i++) {
     Start-Sleep -Seconds 4  # stagger so each client's join is a distinct server-side event
 }
 
+# Wait for every client to finish engine startup and be welcomed by the server before the
+# timed session begins. On the memory-constrained dev machine (KI-004) a cold 5th client took
+# tens of seconds to initialise, so a fixed "start then sleep RunSeconds" window lost it (T-085,
+# T-086). Polls the same client-log evidence the connection gate uses ("Welcomed by server").
+$JoinWaitSeconds = 180
+$waitStarted = Get-Date
+$welcomedTotal = 0
+while (((Get-Date) - $waitStarted).TotalSeconds -lt $JoinWaitSeconds) {
+    $welcomedTotal = 0
+    foreach ($l in $clientLogs) {
+        if ((Test-Path $l) -and (Select-String -Path $l -Pattern 'Welcomed by server' -Quiet)) { $welcomedTotal++ }
+    }
+    if ($welcomedTotal -ge $ClientCount) { break }
+    Start-Sleep -Seconds 2
+}
+Write-Host ("   {0} of {1} client(s) welcomed after {2:N0}s of startup wait" -f $welcomedTotal, $ClientCount, ((Get-Date) - $waitStarted).TotalSeconds) -ForegroundColor Cyan
 Write-Host "== Running session for $RunSeconds s ==" -ForegroundColor Cyan
 Start-Sleep -Seconds $RunSeconds
 

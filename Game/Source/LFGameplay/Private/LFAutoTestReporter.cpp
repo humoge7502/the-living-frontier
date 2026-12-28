@@ -218,10 +218,12 @@ void ALFAutoTestReporter::Tick(float DeltaSeconds)
 					UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest CLIENT: demolish probe firing DemolishStructure() shot %d (net mode %d)."),
 						DemolishProbeShots, static_cast<int32>(World->GetNetMode()));
 					ClientPawn->DemolishStructure();
-					if (DemolishProbeShots >= 4)
-					{
-						bDemolishProbeFired = true;
-					}
+					// Keep firing for as long as the replicated probe is active: the server clears the flag
+					// the moment the structure is gone (or when its 30 s deadline settles the probe).
+					// Previously this stopped after 4 shots; under a 5-client cold start the first shots
+					// could land before the probe structure had replicated and the probe then timed out
+					// with the client no longer trying (T-086).
+					// (bDemolishProbeFired stays false; bDemolishProbeActive is the stop signal.)
 				}
 			}
 		}

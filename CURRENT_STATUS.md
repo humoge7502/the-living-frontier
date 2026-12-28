@@ -458,3 +458,11 @@ Supersedes the snapshots above.
   so the connected/replication/client-inventory gates fail at 4 of 5. Likely the 24 GB dev machine
   (KI-004; 3.5 GB free observed). 5-client scaling is NOT claimed for the current build. Reports:
   `Documentation/AUDITS/2026-12-28-five-client-regression-medkit(-r2).md`.
+## 2026-12-28 - 5-client harness reliability + PASS (T-087)
+- Harness now waits up to 180 s for every client to be "Welcomed by server" before the timed
+  session; the client demolish probe keeps firing while the replicated probe flag is active
+  (instead of stopping after 4 shots).
+- Verified: 5-client 100 s harness -> 5/5 clients welcomed (13 s wait), ticks 166-169, authority
+  checks 11 passed / 0 failed, 26/26 gates PASS including demolish. r1 (`...-five-client-join-wait.md`)
+  joined 5/5 after 83 s but the demolish gate failed; r2 PASS. Evidence:
+  `Documentation/AUDITS/2026-12-28-five-client-join-wait-r2.md`. Supersedes T-085's not-passed result.

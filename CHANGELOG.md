@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## 2026-12-28 - 5-client harness reliability: join wait + demolish probe retry until settled (T-087)
+- `Tools/build-tools/multiplayer_harness.ps1` now waits (up to 180 s, polling every client log for
+  "Welcomed by server") for all clients to join before the timed session starts. A cold 5th client
+  needed 70-83 s of engine init on the memory-constrained machine (KI-004) and was previously lost.
+- `LFAutoTestReporter` client demolish probe now fires every 1.5 s for as long as the replicated
+  `bDemolishProbeActive` is true instead of stopping after 4 shots; under the 5-client cold start
+  the first shots landed before the probe structure replicated and the probe timed out.
+- Verified: Win64 build; 5-client 100 s harness -> 5/5 joined, ticks 166-169, authority 11/0,
+  26/26 gates PASS including demolish. Evidence: `Documentation/AUDITS/2026-12-28-five-client-join-wait-r2.md`
+  (r1 `...-five-client-join-wait.md`: join-wait 5/5 after 83 s, only demolish gate failed).
+
 ## 2026-12-28 - 5-client regression attempt on current build (T-085)
 - Two 5-client harness runs (100 s and 120 s) on b2f0ca6: server authority 11/0, trade/chat/wire
   probes PASS, demolish PASS in r2; but the 5th client was still in engine startup when the session
