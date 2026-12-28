@@ -1234,6 +1234,14 @@ void ALFAutoTestReporter::ArmRpcProbe()
 		{
 			continue; // node has fallen out of the world; unusable as a probe target
 		}
+		if (It->IsDepleted())
+		{
+			// A depleted node is hidden and collision-disabled until it respawns (ApplyDepletionState).
+			// The sight trace below then hits nothing, and "no hit = clear path" accepted it, so the
+			// probe aimed at empty air and every ServerInteract resolved 'none' (KI-033). Never pick
+			// a node that cannot be harvested.
+			continue;
+		}
 		++NodesConsidered;
 
 		// Try several standpoints around the node rather than one fixed offset. The diagnostic
@@ -1656,7 +1664,10 @@ void ALFAutoTestReporter::ArmTradeSelfCheck()
 	UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: trade check armed - offerer '%s' (%d credits) offers 1 to partner '%s' (%d credits)."),
 		*Offerer->GetName(), TradeCreditsOffererBefore, *Partner->GetName(), TradeCreditsPartnerBefore);
 
-	Session->HandleOfferRequest(TradeOffererComponent.Get(), 1, 0);
+	// Name the partner explicitly: the broker's nearest-player rule can pick the other client
+	// while a freshly joined pawn's own ServerMove is reverting the probe's teleport (seen
+	// 2026-12-28: partner 202B, broker picked FC43, accept then refused as not the named partner).
+	Session->HandleOfferRequest(TradeOffererComponent.Get(), 1, 0, Partner);
 
 	GetWorldTimerManager().SetTimer(TradeCheckTimer, this, &ALFAutoTestReporter::PollTradeSelfCheck, 0.5f, false);
 }

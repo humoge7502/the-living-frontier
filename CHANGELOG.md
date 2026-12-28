@@ -285,3 +285,17 @@ akama_world_smoke.mjs 17/17.
 - persistence 21/21, economy 18/18, trade 43/43, world 25/25, authorization probe 8/8 - all PASS.
 - World document backed up before the world suite and restored through the world-server account afterwards (seq 1412, 8 structures, 6 settlements).
   Evidence: Documentation/AUDITS/2026-12-28-backend-regression.md.
+
+## 2026-12-28 - KI-033 root cause: the probe accepted a depleted node; trade check partner made explicit
+- KI-033 (intermittent harvest probe "resolved target 'none'"): a depleted resource node is hidden
+  and collision-disabled until respawn, and the probe's sight test treated "trace reaches nothing"
+  as a clear path, so it aimed the pawn at a depleted node and every ServerInteract missed.
+  `ArmRpcProbe` now skips nodes with `ALFResourceNode::IsDepleted()`.
+- The end-to-end trade check could still pick the wrong counterparty: the broker's nearest-player
+  rule ran while a freshly joined client's own ServerMove reverted the probe's teleport of the
+  other client (partner 202B, broker picked FC43, accept refused as not the named partner).
+  `ALFTradeSession::HandleOfferRequest` gained an optional `ExplicitPartner` (harness only);
+  `ArmTradeSelfCheck` passes its chosen partner.
+- Verified: clean 2-client harness 100 s -> 19/19 gates PASS
+  (`2026-12-28-ki033-depleted-node-probe-3.md`), including harvest RPC, demolish, trade check and
+  all four wire probes. KI-033 moved to Resolved.

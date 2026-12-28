@@ -34,6 +34,9 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "LF|Resource")
 	int32 MaxCharges = 3;
 
+	/** True while the node is hidden and collision-disabled between depletion and respawn. */
+	bool IsDepleted() const { return ChargesRemaining <= 0; }
+
 	/**
 	 * Credits paid per successful harvest.
 	 *

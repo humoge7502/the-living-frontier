@@ -287,3 +287,13 @@ Supersedes the snapshots above.
   `character_not_found`.
 - Clean 2-client harness 100 s: 19/19 gates PASS. Known open: harvest RPC probe can still
   intermittently fail with `resolved target 'none'` (KI-033, test harness only).
+## 2026-12-28 - KI-033 fixed (depleted-node probe target); trade check uses explicit partner
+
+- The harvest probe's sight test accepted "no hit = clear path", which matched a depleted resource
+  node (hidden, collision disabled until respawn): the probe then aimed at empty air and every
+  ServerInteract resolved `none`. `ArmRpcProbe` now skips `ALFResourceNode::IsDepleted()` nodes.
+- The trade-check broker could pick the wrong counterparty when a freshly joined client's own
+  movement replication reverted the probe's teleport of the other client. `HandleOfferRequest`
+  takes an optional `ExplicitPartner` (harness only) and `ArmTradeSelfCheck` passes its partner.
+- Verified: clean 2-client harness 100 s -> 19/19 gates PASS
+  (`2026-12-28-ki033-depleted-node-probe-3.md`). KI-033 is Resolved in KNOWN_ISSUES.

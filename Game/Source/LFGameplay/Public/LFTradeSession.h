@@ -35,8 +35,14 @@ public:
 	/** The nearest other player worth offering to. Server-only. */
 	static ALivingFrontierCharacter* FindNearbyCounterparty(const UWorld* World, const ALivingFrontierCharacter* Offerer, float MaxRangeCm);
 
-	/** Server-only. Called by a player's persistence component when that player asks to trade. */
-	void HandleOfferRequest(ULFPersistenceComponent* Requester, int32 GiveCredits, int32 RequestCredits);
+	/**
+	 * Server-only. Called by a player's persistence component when that player asks to trade.
+	 * ExplicitPartner is only for the test harness: it names the counterparty directly instead of
+	 * using the nearest-player rule, which can pick the wrong client while its own movement
+	 * replication is still undoing a probe teleport.
+	 */
+	void HandleOfferRequest(ULFPersistenceComponent* Requester, int32 GiveCredits, int32 RequestCredits,
+		ALivingFrontierCharacter* ExplicitPartner = nullptr);
 
 	/** Server-only. Called when the named counterparty accepts the pending offer. */
 	void HandleAcceptRequest(ULFPersistenceComponent* Requester);

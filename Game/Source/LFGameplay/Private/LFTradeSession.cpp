@@ -1,4 +1,4 @@
-﻿#include "LFTradeSession.h"
+#include "LFTradeSession.h"
 
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -96,7 +96,8 @@ void ALFTradeSession::SetMessage(const FString& Message)
 	UE_LOG(LogTemp, Log, TEXT("LF Trade: %s"), *Message);
 }
 
-void ALFTradeSession::HandleOfferRequest(ULFPersistenceComponent* Requester, int32 InGiveCredits, int32 InRequestCredits)
+void ALFTradeSession::HandleOfferRequest(ULFPersistenceComponent* Requester, int32 InGiveCredits, int32 InRequestCredits,
+	ALivingFrontierCharacter* ExplicitPartner)
 {
 	if (!HasAuthority() || !Requester || !GetWorld())
 	{
@@ -130,7 +131,22 @@ void ALFTradeSession::HandleOfferRequest(ULFPersistenceComponent* Requester, int
 		return;
 	}
 
-	ALivingFrontierCharacter* Partner = FindNearbyCounterparty(GetWorld(), Offerer, 2500.f);
+	// ExplicitPartner names the counterparty directly (test harness only), when it is a ready
+	// player other than the offerer. Otherwise use the production nearest-player rule.
+	ALivingFrontierCharacter* Partner = nullptr;
+	if (ExplicitPartner && ExplicitPartner != Offerer)
+	{
+		ULFPersistenceComponent* ExplicitPersistence = ExplicitPartner->GetPersistence();
+		if (ExplicitPersistence && ExplicitPersistence->GetState() == ELFPersistenceState::Ready
+			&& !ExplicitPersistence->GetAccountUserId().IsEmpty())
+		{
+			Partner = ExplicitPartner;
+		}
+	}
+	if (!Partner)
+	{
+		Partner = FindNearbyCounterparty(GetWorld(), Offerer, 2500.f);
+	}
 	if (!Partner || !Partner->GetPersistence())
 	{
 		SetMessage(TEXT("No other connected player is close enough to trade with."));
