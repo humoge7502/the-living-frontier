@@ -307,3 +307,11 @@ Supersedes the snapshots above.
   open/close", the probe dispatching a simulated C key through `InputKey -> BindKey`.
   Evidence: `Documentation/AUDITS/2026-12-28-crafting-panel-2client.md`.
 - Not asserted: the Craft button click path (no client-originated craft success log) or a screenshot.
+## 2026-12-28 - level-up reward: max health grows with level (T-051)
+
+- `GetMaxHealth()` is now 100 + 10 per level above 1 (the old flat `MaxHealth = 100` constant is
+  `BaseMaxHealth` + `HealthPerLevel`); respawn restores to that; the level-up message shows it.
+- New authority self-check 9 passes in the 2-client harness: `level 21 -> 22 raised max health
+  300 -> 310` (8 passed, 0 failed). All 20 gates PASS.
+  Evidence: `Documentation/AUDITS/2026-12-28-level-health-reward.md`.
+- Not asserted: healing on level-up, or a screenshot of the HUD health line.

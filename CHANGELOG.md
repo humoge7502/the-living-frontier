@@ -314,3 +314,14 @@ akama_world_smoke.mjs 17/17.
 - Note: the PlayerController wiring of this feature was committed with the other agent's
   37e475b (account-backed identity front end); the widget, character RPC, probe, gate and docs are
   in this commit.
+## 2026-12-28 - level-up reward: maximum health grows with level (T-051)
+- Progression previously only changed a number. `ALivingFrontierCharacter::GetMaxHealth()` is now
+  `100 + (Level - 1) * 10` (replacing the flat `MaxHealth = 100` constant); `DieAndRespawn`
+  restores to the computed maximum and the level-up message reports the new maximum. The HUD
+  already reads `GetMaxHealth()`, so its health line reflects the larger pool.
+- New server authority self-check 9: awards XP to level up and asserts the maximum health rose by
+  exactly 10 per level. Verified: 2-client harness 100 s -> all 20 gates PASS, authority checks
+  8 passed / 0 failed, log `authority check 9 pass - level 21 -> 22 raised max health 300 -> 310`
+  (`Documentation/AUDITS/2026-12-28-level-health-reward.md`).
+- Not asserted: healing on level-up (current health is unchanged by the reward), or client HUD
+  rendering of the new maximum in a screenshot.

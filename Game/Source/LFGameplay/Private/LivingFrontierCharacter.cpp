@@ -1201,7 +1201,7 @@ void ALivingFrontierCharacter::DieAndRespawn()
 	// A death is currently non-punitive: the character respawns at the basin spawn with full
 	// health, keeping the inventory that persistence has already saved. There is no drop or
 	// corpse system yet, so losing items here would only be an unverified penalty.
-	Health = MaxHealth;
+	Health = GetMaxHealth();
 	SetActorLocation(FVector(0.f, 0.f, 150.f), false, nullptr, ETeleportType::TeleportPhysics);
 	if (UCharacterMovementComponent* Movement = GetCharacterMovement())
 	{
@@ -1257,7 +1257,7 @@ int32 ALivingFrontierCharacter::AwardXp(int32 Amount)
 	if (LevelsGained > 0 && GEngine)
 	{
 		GEngine->AddOnScreenDebugMessage(-1, 5.f, FColor::Green,
-			FString::Printf(TEXT("Level %d reached."), Level));
+			FString::Printf(TEXT("Level %d reached. Max health %d."), Level, GetMaxHealth()));
 	}
 	if (PersistenceComponent)
 	{

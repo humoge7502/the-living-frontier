@@ -836,6 +836,31 @@ void ALFAutoTestReporter::RunAuthoritySelfCheck()
 		}
 	}
 
+	// Check 9: progression reward - each level gained raises the maximum health by 10.
+	{
+		const int32 LevelBefore = Pawn->GetProgressionLevel();
+		const int32 MaxBefore = Pawn->GetMaxHealth();
+		const int32 XpNeeded = Pawn->GetXpToNextLevel();
+		if (XpNeeded > 0)
+		{
+			Pawn->AwardXp(XpNeeded);
+			const int32 LevelAfter = Pawn->GetProgressionLevel();
+			const int32 MaxAfter = Pawn->GetMaxHealth();
+			if (LevelAfter > LevelBefore && MaxAfter == MaxBefore + 10 * (LevelAfter - LevelBefore))
+			{
+				++AuthorityChecksPassed;
+				UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: authority check 9 pass - level %d -> %d raised max health %d -> %d."),
+					LevelBefore, LevelAfter, MaxBefore, MaxAfter);
+			}
+			else
+			{
+				++AuthorityChecksFailed;
+				UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: AUTHORITY CHECK 9 FAILED - level %d -> %d, max health %d -> %d."),
+					LevelBefore, LevelAfter, MaxBefore, MaxAfter);
+			}
+		}
+	}
+
 	UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: authority self-check complete - %d passed, %d failed."), AuthorityChecksPassed, AuthorityChecksFailed);
 }
 

@@ -291,7 +291,8 @@ protected:
 
 	/** Server-authoritative health. Clients read the replicated value only. */
 	int32 GetHealth() const { return Health; }
-	int32 GetMaxHealth() const { return MaxHealth; }
+	/** Current maximum health: base 100 plus +10 for each level above 1 (the level-up reward). */
+	int32 GetMaxHealth() const { return BaseMaxHealth + (Level - 1) * HealthPerLevel; }
 
 	/** Sprint reserve, 0..MaxStamina. Server-owned and replicated; the HUD reads it verbatim. */
 	UFUNCTION(BlueprintCallable, Category = "LF|Survival")
@@ -412,7 +413,9 @@ private:
 	/** Mirrors MAX_DISCOVERIES in Backend/nakama/index.js. */
 	static constexpr int32 MaxDiscoveries = 128;
 
-	static constexpr int32 MaxHealth = 100;
+	static constexpr int32 BaseMaxHealth = 100;
+	/** Extra maximum health granted for every level above 1. */
+	static constexpr int32 HealthPerLevel = 10;
 
 	/** Sprint reserve ceiling. */
 	static constexpr float MaxStamina = 100.f;
