@@ -41,6 +41,7 @@ void ALFAutoTestReporter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	DOREPLIFETIME(ALFAutoTestReporter, ServerHarvests);
 	DOREPLIFETIME(ALFAutoTestReporter, AuthorityChecksPassed);
 	DOREPLIFETIME(ALFAutoTestReporter, AuthorityChecksFailed);
+	DOREPLIFETIME(ALFAutoTestReporter, RpcProbeAimPoint);
 	DOREPLIFETIME(ALFAutoTestReporter, bRpcProbeActive);
 	DOREPLIFETIME(ALFAutoTestReporter, RpcProbePassed);
 	DOREPLIFETIME(ALFAutoTestReporter, RpcProbeFailed);
@@ -154,6 +155,26 @@ void ALFAutoTestReporter::Tick(float DeltaSeconds)
 		// RPC probe: when the server has aimed this client's pawn at a node and armed the probe,
 		// fire the *real* interact verb. This is what sends ServerInteract over the wire; a build
 		// where the RPC never arrives cannot produce the server-side harvest the server checks for.
+		// Aim the local controller at the replicated probe target every tick while armed. The
+		// client's own view rotation is what its ServerMove sends to the server; the server's
+		// KeepProbeAimed alone can be overwritten by that same ServerMove just before the
+		// ServerInteract RPC is processed, which used to make shot 1 resolve 'none' (KI-027 family).
+		if (bRpcProbeActive && !bRpcProbeFired)
+		{
+			if (APlayerController* LocalPC = UGameplayStatics::GetPlayerController(this, 0))
+			{
+				if (ALivingFrontierCharacter* LocalPawn = Cast<ALivingFrontierCharacter>(LocalPC->GetPawn()))
+				{
+					FVector EyeLocation;
+					FRotator EyeRotation;
+					LocalPawn->GetActorEyesViewPoint(EyeLocation, EyeRotation);
+					const FRotator LookAt = (RpcProbeAimPoint - EyeLocation).Rotation();
+					LocalPC->SetControlRotation(LookAt);
+					LocalPawn->SetActorRotation(LookAt);
+				}
+			}
+		}
+
 		if (bRpcProbeActive && !bRpcProbeFired)
 		{
 			if (ALivingFrontierCharacter* ClientPawn = Cast<ALivingFrontierCharacter>(
@@ -1528,6 +1549,7 @@ void ALFAutoTestReporter::ArmRpcProbe()
 	RemotePawn->SetActorRotation(Aim);
 
 	RpcProbeBaseline = ServerHarvests;
+	RpcProbeAimPoint = Node->GetActorLocation();
 	bRpcProbeActive = true;
 	ProbeTargetNode = Node;
 	ProbeController = RemotePC;

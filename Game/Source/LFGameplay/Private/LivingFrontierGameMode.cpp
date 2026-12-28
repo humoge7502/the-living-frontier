@@ -148,6 +148,21 @@ void ALivingFrontierGameMode::BeginPlay()
 			FVector::ZeroVector, FRotator::ZeroRotator, EventParams);
 	}
 
+	// Test hook: -lfquitafter=<seconds> asks the engine to exit gracefully at that time so the
+	// EndPlay flush paths (world save debounce) and menus can be exercised in any server session
+	// (standalone, listen or -lfautotest). It used to sit after the -lfautotest early return, so a
+	// normal session could never use it.
+	float QuitAfterSeconds = 0.f;
+	if (FParse::Value(FCommandLine::Get(), TEXT("lfquitafter="), QuitAfterSeconds) && QuitAfterSeconds > 0.f)
+	{
+		FTimerHandle QuitTimer;
+		GetWorldTimerManager().SetTimer(QuitTimer, FTimerDelegate::CreateWeakLambda(this, [this]()
+		{
+			UE_LOG(LogLFGameplay, Log, TEXT("LF test hook: graceful exit requested by -lfquitafter."));
+			FPlatformMisc::RequestExit(false);
+		}), QuitAfterSeconds, false);
+	}
+
 	if (!FParse::Param(FCommandLine::Get(), TEXT("lfautotest")))
 	{
 		// Visual QA is a separate switch so a play session is never hijacked by a camera fly-through.
@@ -180,16 +195,4 @@ void ALivingFrontierGameMode::BeginPlay()
 			bAllPassed ? TEXT("PASS") : TEXT("FAIL"), bInBounds, bHighRejected, bLowRejected, bNonFiniteRejected);
 	}
 
-	// Test hook: -lfquitafter=<seconds> asks the engine to exit gracefully at that time so the
-	// EndPlay flush paths (world save debounce) can be exercised - a hard kill loses them by design.
-	float QuitAfterSeconds = 0.f;
-	if (FParse::Value(FCommandLine::Get(), TEXT("lfquitafter="), QuitAfterSeconds) && QuitAfterSeconds > 0.f)
-	{
-		FTimerHandle QuitTimer;
-		GetWorldTimerManager().SetTimer(QuitTimer, FTimerDelegate::CreateWeakLambda(this, [this]()
-		{
-			UE_LOG(LogLFGameplay, Log, TEXT("LF test hook: graceful exit requested by -lfquitafter."));
-			FPlatformMisc::RequestExit(false);
-		}), QuitAfterSeconds, false);
-	}
 }

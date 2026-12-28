@@ -51,6 +51,15 @@ public:
 	UPROPERTY(Replicated)
 	bool bRpcProbeActive = false;
 
+	/**
+	 * World location of the node the harvest probe is aimed at. Replicated (before the active flag)
+	 * so the aiming client can turn its own controller toward it every tick: the server's
+	 * SetControlRotation on a remote client's controller is overwritten by the client's next
+	 * ServerMove, which used to make the server-side trace occasionally miss (first shot 'none').
+	 */
+	UPROPERTY(Replicated)
+	FVector RpcProbeAimPoint = FVector::ZeroVector;
+
 	/** 1 once a client-originated ServerInteract has been applied by the server. */
 	UPROPERTY(Replicated)
 	int32 RpcProbePassed = 0;
