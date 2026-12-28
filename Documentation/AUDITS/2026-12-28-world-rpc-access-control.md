@@ -52,3 +52,20 @@ convenience: in a shared deployment every client holds a Nakama token.
 - No rate limiting / audit alerts for repeated forbidden attempts; only a warning log line.
 - The probe and the world suite are read most of the time; the suite writes the world document
   (hence the backup/restore). No automated CI gate runs the probe; this is a manual evidence run.
+
+## Follow-up: end-to-end regression with the guarded backend (same day)
+
+- 2-client, 100 s harness run 1 (`2026-12-28-worldacl-harness-2client.md`, EXIT 1): FAIL at the
+  harvest RPC probe ("probe armed but no harvest arrived" — the remote pawn sat at the standpoint
+  aimed at the node and three `LF ServerInteract ... resolved target 'none'` lines followed), which
+  chained the rest of the probe list to FAIL. This is the known intermittent harvest/demolish probe
+  flake (KI-027 family, the other agent's probe-settling commit e0c5870 was in the binary); the
+  changed code path (world RPCs) is not involved in ServerInteract.
+  Meanwhile the server log showed the world working against the guarded backend:
+  `LF World: restored 8 structure(s) and 6 settlement(s) from the world document (seq 1393)`,
+  `LF World: save accepted by backend (seq 1394 / 1395)`.
+- Run 2 (`2026-12-28-worldacl-harness2-2client.md`, EXIT 0): **Verdict: all checks passed.**
+  `LF World: restored 8 structure(s) and 6 settlement(s) ... (seq 1396)` then
+  `LF World: saved 8 structure(s), 6 settlement(s)` / `save accepted by backend (seq 1397)`.
+  So the game server's world-account credential is accepted by the restricted backend and normal
+  play is unaffected; the run-1 failure is intermittent.
