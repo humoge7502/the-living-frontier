@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 2026-12-28 - 5-client regression attempt on current build (T-085)
+- Two 5-client harness runs (100 s and 120 s) on b2f0ca6: server authority 11/0, trade/chat/wire
+  probes PASS, demolish PASS in r2; but the 5th client was still in engine startup when the session
+  ended (tick 0), so "Clients connected" (4 of 5), replication and the client inventory-refusal gate
+  fail. Consistent with the 24 GB memory-constrained dev machine (KI-004), not a gameplay regression.
+  Reports: `Documentation/AUDITS/2026-12-28-five-client-regression-medkit.md` (r1, also demolish
+  timeout) and `...-r2.md`. 5-client scaling is NOT claimed for the current build until a run passes.
+
 ## 2026-12-28 - truthful docs refresh after Medkit/HUD (T-084)
 - ECONOMY_DESIGN: new Recipes section (Survey Scanner 3 FerriteShard +120 XP; Field Medkit 2
   FerriteShard, heals 40, max 5, +60 XP), XP sources updated, stale "level grants no bonus" now

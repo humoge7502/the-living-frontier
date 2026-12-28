@@ -452,3 +452,9 @@ Supersedes the snapshots above.
 ## 2026-12-28 - truthful docs refresh (T-084)
 - ECONOMY_DESIGN recipes/XP updated for Field Medkit and level bonus; OPERATIONS harness baseline
   authority 11/0. Backend suites re-run: 6 suites / 136 checks PASS. Docs only.
+## 2026-12-28 - 5-client regression attempt (T-085, not passed)
+- Two 5-client runs (100 s, 120 s) on b2f0ca6: authority 11/0 and all server probes PASS (demolish
+  PASS in r2), but the 5th client never finished engine startup inside the session window (tick 0),
+  so the connected/replication/client-inventory gates fail at 4 of 5. Likely the 24 GB dev machine
+  (KI-004; 3.5 GB free observed). 5-client scaling is NOT claimed for the current build. Reports:
+  `Documentation/AUDITS/2026-12-28-five-client-regression-medkit(-r2).md`.
