@@ -325,3 +325,10 @@ akama_world_smoke.mjs 17/17.
   (`Documentation/AUDITS/2026-12-28-level-health-reward.md`).
 - Not asserted: healing on level-up (current health is unchanged by the reward), or client HUD
   rendering of the new maximum in a screenshot.
+
+## 2026-12-28 - account-backed identity, pilot creation and selection (KI-018, T-052)
+- Backend: lf_list_characters (own-account summaries only) and lf_create_character (1-32 char names, unique per account, max 8, server-chosen ids); nakama_characters_smoke.mjs 22/22 PASS.
+- Front end: sign in or create a Nakama account with email + password, pick or create a pilot, sign out; Host/Join/Continue require a selected pilot when signed in (guest/dev path unchanged).
+- Server: ServerProvideAccountSession hands the in-memory session token + selected character to the game server; persistence joins it (AuthenticateWithSession) and loads/saves the account character; sign-out reverts to guest; socket switch deferred a tick (no WebSockets-manager ensure).
+- Wildlife ignores players while the main menu is open (previously a predator wounded an idle player reading the menu).
+- Evidence: headless -lfaccounttest fresh login -> create -> load seq 1 -> save seq 2, same-account second process load seq 2 -> save seq 3, 0 ensures; 2-client harness all 21 gates PASS; 35 s menu-open smoke 0 damage. Audit: Documentation/AUDITS/2026-12-28-account-backend-identity.md.
