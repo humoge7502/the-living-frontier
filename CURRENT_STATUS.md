@@ -382,3 +382,8 @@ Supersedes the snapshots above.
 - `ArmTradeWireProbe` now moves another ready player next to the armed client when the trade
   check has teleported them away (fixes a "no ready counterparty" flake).
 - 24/24 gates PASS. Evidence: `Documentation/AUDITS/2026-12-28-two-more-discovery-sites-r2.md`.
+## 2026-12-28 - HUD milestone objectives (T-065)
+
+- The HUD OBJECTIVES checklist now includes three longer-term milestones (chart 3 sites, build 3
+  structures, reach level 5) derived from replicated state. 24/24 harness gates PASS.
+  Evidence: `Documentation/AUDITS/2026-12-28-hud-milestone-objectives.md`.

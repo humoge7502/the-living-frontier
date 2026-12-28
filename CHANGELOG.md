@@ -449,3 +449,11 @@ akama_world_smoke.mjs 17/17.
 - Verified: 2-client harness 100 s -> 24/24 gates PASS; discovery self-check 3/0 using the new
   `Site_Quiet_Monolith` (journal 9 sites). Evidence:
   `Documentation/AUDITS/2026-12-28-two-more-discovery-sites-r2.md` (r1 = the counterparty failure).
+## 2026-12-28 - HUD milestone objectives (T-065)
+- The HUD OBJECTIVES checklist gained three longer-term milestones after the onboarding four:
+  Chart 3 survey sites (n/3), Build 3 structures (n/3), Reach level 5 (level n), each shown as
+  [x] once reached. All derive from the same replicated character state as the existing lines
+  (GetDiscoveryCount / GetStructuresBuilt / GetProgressionLevel), so host and clients agree.
+- Verified: Win64 build; 2-client harness 100 s -> 24/24 gates PASS (existing gates unaffected).
+  Evidence: `Documentation/AUDITS/2026-12-28-hud-milestone-objectives.md`.
+- Not asserted: the rendered HUD text (no screenshot or text probe).

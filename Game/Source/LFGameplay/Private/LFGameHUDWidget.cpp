@@ -515,6 +515,16 @@ void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 			: TEXT("[ ] Craft the Survey Scanner (workbench, 3 Ferrite)\n");
 		Obj += Charted >= 1 ? TEXT("[x] Survey a site with [F]\n") : TEXT("[ ] Survey a site with [F]\n");
 		Obj += Built >= 1 ? TEXT("[x] Build a structure with [B]\n") : TEXT("[ ] Build a structure with [B]\n");
+
+		// Longer-term milestones: derived from the same replicated state, so host and clients agree.
+		const int32 Level = Character->GetProgressionLevel();
+		Obj += Charted >= 3
+			? TEXT("[x] Chart 3 survey sites\n")
+			: FString::Printf(TEXT("[ ] Chart 3 survey sites (%d/3)\n"), Charted);
+		Obj += Built >= 3
+			? TEXT("[x] Build 3 structures\n")
+			: FString::Printf(TEXT("[ ] Build 3 structures (%d/3)\n"), Built);
+		Obj += Level >= 5 ? TEXT("[x] Reach level 5\n") : FString::Printf(TEXT("[ ] Reach level 5 (level %d)\n"), Level);
 		ObjectivesText->SetText(FText::FromString(Obj));
 	}
 
