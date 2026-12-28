@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 2026-12-29 - map panel distinguishes Aether Beacons from habitats (T-112)
+- `ULFMapWidget::Refresh` now reads the replicated `ALFStructure::GetStructureType()`: `ELFStructureType::Beacon` structures render as a cyan `B` marker and are counted in a new `BeaconCount`; habitats keep the green `S`. The summary line gains `B beacons: %d` and the header hint explains `S = structure, B = Aether Beacon, P = other player`. Read-only presentation; the markers are the same replicated structures the demolish prompt uses.
+- Verified: Win64 build (exe 02:24:57); 2-client 100 s harness **26/26 gates PASS**, authority **16 passed / 0 failed**, Map panel open/close probe PASS on both clients. Not asserted: rendered map pixels. Evidence: `Documentation/AUDITS/2026-12-29-map-beacon-markers.md`.
 ## 2026-12-29 - Chat mute list persists across sessions (T-111)
 - The `/mute` list from T-100 is no longer lost on restart. `ULFChatWidget` gains pure static helpers `SerializeMutedSpeakers` (sorted, newline-separated, trimmed, lower-cased names; blanks and FRONTIER dropped; names capped at 40 chars) and `ParseMutedSpeakers` (tolerant CRLF/blank/space/mixed-case parse, FRONTIER skipped, resets the set). `NativeConstruct` loads `[LFChat] MutedSpeakers` from `GGameUserSettingsIni`; `SubmitCurrentText` saves + flushes it after each local `/` command. Still client-local - nothing sent to the server, relay/archive untouched.
 - New automation test `LivingFrontier.Chat.MutePersistence` (sorted serialisation, round trip, tolerant parsing, empty value handling). Automation: **7/7 pass** (`.git/automation_r107.log`). Builds: Editor 100.49 s / Game 68.72 s `Result: Succeeded` (exe 02:22:25).

@@ -530,3 +530,7 @@ Supersedes the snapshots above.
 ## 2026-12-29 - authority check 17: supply terminal carried-cap refusal (T-110)
 - New authority check 17: the pawn is filled to `MaxMedkits` (5) and given at least 30 credits, then `TryInteractWith(vendor)` is called through the production gate and must return false with the credit balance and the Medkit count unchanged; carried medkits, wallet and position are restored exactly afterwards. Check 16 proves the purchase; this proves the cap refusal spends nothing. Authority count: **16 passed / 0 failed**.
 - Verified: Win64 build (exe 02:03:54); 2-client 100 s harness 26/26 gates PASS; server log `authority check 17 pass - supply terminal refused the purchase at the carried cap with nothing spent (credits 1462, medkits 5).` Not asserted: the insufficient-credits refusal. Evidence: `Documentation/AUDITS/2026-12-29-authority-check-17-vendor-cap.md`.
+
+## 2026-12-29 - map panel distinguishes Aether Beacons from habitats (T-112)
+- The map panel now marks Aether Beacons as cyan `B` markers (habitats stay green `S`), counts beacons in the summary (`B beacons: %d`), and the header hint explains S / B / P. `ULFMapWidget::Refresh` reads the replicated `ALFStructure::GetStructureType()`; read-only presentation.
+- Verified: Win64 build (exe 02:24:57); 2-client 100 s harness 26/26 gates PASS, authority 16/0, Map panel open/close probe PASS. Not asserted: rendered map pixels. Evidence: `Documentation/AUDITS/2026-12-29-map-beacon-markers.md`.

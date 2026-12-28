@@ -66,7 +66,7 @@ void ULFMapWidget::NativeConstruct()
 	};
 
 	AddText(TEXT("SURVEY MAP"), 22, FLinearColor(0.85f, 0.95f, 1.f));
-	AddText(TEXT("M closes this panel. Numbered markers are sites you have charted; YOU is your position."), 10, FLinearColor(0.6f, 0.7f, 0.75f));
+	AddText(TEXT("M closes this panel. Numbered markers are sites you charted; S = structure, B = Aether Beacon, P = other player; YOU is your position."), 10, FLinearColor(0.6f, 0.7f, 0.75f));
 	SummaryText = AddText(FString(), 12, FLinearColor(0.8f, 0.95f, 0.85f));
 
 	// Fixed-size plan: SizeBox gives the CanvasPanel a size, the Border paints the basin field.
@@ -206,14 +206,22 @@ void ULFMapWidget::Refresh(ALivingFrontierCharacter* Character)
 	// Structures (S) and other players (P): replicated actors only, no server query.
 	int32 ObjectIndex = 0;
 	int32 StructureCount = 0;
+	int32 BeaconCount = 0;
 	int32 PlayerCount = 0;
 	for (TActorIterator<ALFStructure> It(World); It; ++It)
 	{
 		if (ObjectIndex >= ObjectLabels.Num()) break;
 		UTextBlock* L = ObjectLabels[ObjectIndex];
 		if (!L) continue;
-		L->SetText(FText::FromString(TEXT("S")));
-		L->SetColorAndOpacity(FSlateColor(FLinearColor(0.6f, 1.f, 0.6f)));
+		// Aether Beacons get their own marker (B, cyan) so the respawn anchors stand out from the
+		// habitats (S, green). Both are replicated ALFStructure state, read-only here.
+		const bool bBeacon = It->GetStructureType() == ELFStructureType::Beacon;
+		if (bBeacon)
+		{
+			++BeaconCount;
+		}
+		L->SetText(FText::FromString(bBeacon ? TEXT("B") : TEXT("S")));
+		L->SetColorAndOpacity(FSlateColor(bBeacon ? FLinearColor(0.35f, 0.85f, 1.f) : FLinearColor(0.6f, 1.f, 0.6f)));
 		L->SetVisibility(ESlateVisibility::HitTestInvisible);
 		if (UCanvasPanelSlot* ObjSlot = Cast<UCanvasPanelSlot>(L->Slot)) { ObjSlot->SetPosition(ProjectToMap(It->GetActorLocation())); }
 		++ObjectIndex; ++StructureCount;
@@ -238,6 +246,6 @@ void ULFMapWidget::Refresh(ALivingFrontierCharacter* Character)
 	}
 	if (SummaryText)
 	{
-		SummaryText->SetText(FText::FromString(FString::Printf(TEXT("Charted: %d of %d sites   |   S structures: %d   |   P other players: %d"), Sites.Num(), TotalSites, StructureCount, PlayerCount)));
+		SummaryText->SetText(FText::FromString(FString::Printf(TEXT("Charted: %d of %d sites   |   S structures: %d   |   B beacons: %d   |   P other players: %d"), Sites.Num(), TotalSites, StructureCount, BeaconCount, PlayerCount)));
 	}
 }
