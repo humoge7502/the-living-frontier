@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 2026-12-28 - 25-client scaling attempt: not reached on this machine (T-090)
+- 25-client 100 s harness: only 15 of 25 clients were welcomed after the full 180 s startup wait;
+  clients 16-25 stayed at tick 0. All server-side checks passed (authority 11/0, wire probes,
+  panels, event chat); only the client-presence gates fail. Consistent with the 24 GB machine's
+  memory limit (KI-004). 25-client scale is NOT claimed. Evidence:
+  `Documentation/AUDITS/2026-12-28-twentyfive-client-scaling.md`.
+
 ## 2026-12-28 - 15-client 100 s scaling regression PASS (T-089)
 - With the T-087 join-wait harness, 15 of 15 real clients joined (57 s startup wait), each client
   saw 336-341 server ticks, authority checks 11 passed / 0 failed, and all 26 harness gates PASS.

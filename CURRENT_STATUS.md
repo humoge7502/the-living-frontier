@@ -476,3 +476,8 @@ Supersedes the snapshots above.
   checks 11 passed / 0 failed; 26/26 harness gates PASS. Evidence:
   `Documentation/AUDITS/2026-12-28-fifteen-client-scaling.md`. Listen server on one 24 GB machine;
   no claim beyond 15 clients.
+## 2026-12-28 - 25-client scaling attempt NOT reached (T-090)
+- 25-client 100 s harness: 15 of 25 clients welcomed after the full 180 s startup wait; clients
+  16-25 tick 0. All server-side checks passed (authority 11/0, wire probes, panels, event chat).
+  Likely the 24 GB machine's memory limit (KI-004). 25-client scale NOT claimed. Evidence:
+  `Documentation/AUDITS/2026-12-28-twentyfive-client-scaling.md`.
