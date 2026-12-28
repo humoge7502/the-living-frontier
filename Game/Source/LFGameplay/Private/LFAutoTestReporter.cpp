@@ -1056,16 +1056,19 @@ void ALFAutoTestReporter::RunAuthoritySelfCheck()
 		const int32 LevelBefore = Pawn->GetProgressionLevel();
 		const int32 MaxBefore = Pawn->GetMaxHealth();
 		const int32 XpNeeded = Pawn->GetXpToNextLevel();
+		const int32 Check9HealthBefore = Pawn->GetHealth();
 		if (XpNeeded > 0)
 		{
 			Pawn->AwardXp(XpNeeded);
 			const int32 LevelAfter = Pawn->GetProgressionLevel();
 			const int32 MaxAfter = Pawn->GetMaxHealth();
-			if (LevelAfter > LevelBefore && MaxAfter == MaxBefore + 10 * (LevelAfter - LevelBefore))
+			const int32 Check9HealthAfter = Pawn->GetHealth();
+			const int32 ExpectedAfter = FMath::Min(MaxAfter, Check9HealthBefore + 10 * (LevelAfter - LevelBefore));
+			if (LevelAfter > LevelBefore && MaxAfter == MaxBefore + 10 * (LevelAfter - LevelBefore) && Check9HealthAfter == ExpectedAfter)
 			{
 				++AuthorityChecksPassed;
-				UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: authority check 9 pass - level %d -> %d raised max health %d -> %d."),
-					LevelBefore, LevelAfter, MaxBefore, MaxAfter);
+				UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: authority check 9 pass - level %d -> %d raised max health %d -> %d and healed %d -> %d."),
+					LevelBefore, LevelAfter, MaxBefore, MaxAfter, Check9HealthBefore, Check9HealthAfter);
 			}
 			else
 			{
@@ -1080,6 +1083,9 @@ void ALFAutoTestReporter::RunAuthoritySelfCheck()
 	if (Pawn->GetHealth() > 0)
 	{
 		Pawn->TakeDamage(20.f, FDamageEvent(), nullptr, Pawn);
+		// Stop the predator from re-damaging the pawn mid-window (it resets the 8 s regen delay);
+		// restored in CheckHealthRegenResult. Uses the engine's standard CanBeDamaged flag.
+		Pawn->SetCanBeDamaged(false);
 		HealthRegenBaselineHealth = Pawn->GetHealth();
 		HealthRegenPawn = Pawn;
 		GetWorldTimerManager().SetTimer(HealthRegenTimer, this, &ALFAutoTestReporter::CheckHealthRegenResult, 14.f, false);
@@ -1096,6 +1102,10 @@ void ALFAutoTestReporter::CheckHealthRegenResult()
 	}
 
 	ALivingFrontierCharacter* Pawn = HealthRegenPawn.Get();
+	if (Pawn)
+	{
+		Pawn->SetCanBeDamaged(true);
+	}
 	bool bPassed = false;
 	FString Detail;
 	if (Pawn)
@@ -1326,11 +1336,45 @@ void ALFAutoTestReporter::RunBuildPersistSelfCheck()
 	// is being verified is that a completed build reaches the world document.
 	Pawn->AddResource(CostId, Defaults->CostAmount + 4);
 
+	// The pawn's position was inherited from the harvest checks, which teleport it next to the
+	// first resource node. In a persistent world that node can be inside another player's
+	// settlement, where the ownership gate correctly refuses the funded build (observed in the
+	// packaged -lfautotest run: "construction transaction declined" inside settlement_-48_45).
+	// Pick a site the builder is allowed to use: first sweep the pawn's facing around, then step
+	// outward in rings. This is test setup only; checks A/B/C still exercise the production gates.
+	FVector BuildSite = Pawn->FindBuildSite();
+	const FString SiteBuilderName = Pawn->GetPlayerState() ? Pawn->GetPlayerState()->GetPlayerName() : FString();
+	const FString SiteBuilderOwnerId = ULFPersistenceComponent::MakeCharacterId(SiteBuilderName);
+	if (Registry && !SiteBuilderOwnerId.IsEmpty())
+	{
+		FString SiteSettlement;
+		for (int32 Turn = 0; Turn < 16 && !Registry->CanBuildAt(BuildSite, SiteBuilderOwnerId, SiteSettlement); ++Turn)
+		{
+			Pawn->SetActorRotation(FRotator(0.f, Pawn->GetActorRotation().Yaw + 22.5f, 0.f));
+			BuildSite = Pawn->FindBuildSite();
+		}
+		for (int32 Ring = 1; Ring <= 8 && !Registry->CanBuildAt(BuildSite, SiteBuilderOwnerId, SiteSettlement); ++Ring)
+		{
+			const FVector Origin = Pawn->GetActorLocation();
+			for (int32 Dir = 0; Dir < 12 && !Registry->CanBuildAt(BuildSite, SiteBuilderOwnerId, SiteSettlement); ++Dir)
+			{
+				const float Angle = (2.f * PI * Dir) / 12.f;
+				const float Radius = Ring * 3000.f;
+				const FVector Candidate = Origin + FVector(FMath::Cos(Angle) * Radius, FMath::Sin(Angle) * Radius, 0.f);
+				Pawn->SetActorLocation(Candidate, false, nullptr, ETeleportType::TeleportPhysics);
+				Pawn->SetActorRotation(FRotator(0.f, FMath::RadiansToDegrees(Angle), 0.f));
+				BuildSite = Pawn->FindBuildSite();
+			}
+		}
+	}
+	UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: build self-check using site %s for owner '%s'."),
+		*BuildSite.ToCompactString(), *SiteBuilderOwnerId);
+
 	BuildStructuresBefore = Registry->GetRestoredStructureCount();
 	BuildSaveSeqBaseline = Registry->GetWorldSaveSeq();
 
 	const int32 BuiltBefore = Pawn->GetStructuresBuilt();
-	AActor* Built = Pawn->TryBuildAt(Pawn->FindBuildSite());
+	AActor* Built = Pawn->TryBuildAt(BuildSite);
 	const int32 BuiltAfter = Pawn->GetStructuresBuilt();
 
 	// Check C (must succeed): the production build verb spawns a structure and counts it.

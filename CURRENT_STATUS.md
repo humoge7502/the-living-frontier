@@ -366,3 +366,11 @@ Supersedes the snapshots above.
 - Demolish self-check G asserts the refund: `demolish check G pass ... (refund 4 ferrite)`,
   demolish self-check 3 passed / 0 failed. Harness 24/24 gates PASS, authority checks 9 / 0.
   Evidence: `Documentation/AUDITS/2026-12-28-dismantle-refund.md`.
+## 2026-12-28 - level-up heal + regen-check isolation (T-062)
+
+- `AwardXp` heals 10 health per level gained (capped at the new max) and the level-up message shows
+  both; authority check 9 asserts the heal.
+- `TakeDamage` honours `CanBeDamaged`; check 10 now disables damage on its pawn for the regen
+  window (a predator hit had reset the 8 s delay in r1 and failed it).
+- 24/24 harness gates PASS, authority checks 9 passed / 0 failed. Evidence:
+  `Documentation/AUDITS/2026-12-28-levelup-heal-r2.md`.

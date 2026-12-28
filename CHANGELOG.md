@@ -421,3 +421,13 @@ akama_world_smoke.mjs 17/17.
   `demolish check G pass - built structure '...' removed by its owner (refund 4 ferrite)`.
 - Verified: 2-client harness 100 s -> 24/24 gates PASS; authority checks 9 / 0; demolish
   self-check 3 passed / 0 failed. Evidence: `Documentation/AUDITS/2026-12-28-dismantle-refund.md`.
+## 2026-12-28 - level-up heals; health-regen check isolated from predators (T-062)
+- `AwardXp` now heals `LevelsGained * HealthPerLevel` (10 per level) when a level is gained, capped
+  at the new `GetMaxHealth()`; the level-up message reports max health and health. Authority
+  self-check 9 asserts it: `level 34 -> 35 raised max health 430 -> 440 and healed 430 -> 440`.
+- `TakeDamage` now honours the engine's `CanBeDamaged` flag (`!CanBeDamaged()` early out). The
+  deferred health-regeneration check 10 sets `SetCanBeDamaged(false)` after its damage and restores
+  it afterwards: an r1 run failed (`health 410 -> 395`) because a predator hit the host mid-window
+  and reset the 8 s regen delay; the isolated r2 run passes (`health 420 -> 440`, max 440).
+- Verified: 2-client harness 100 s -> 24/24 gates PASS; authority checks 9 passed / 0 failed.
+  Evidence: `Documentation/AUDITS/2026-12-28-levelup-heal-r2.md` (r1 = the predator-interference fail).

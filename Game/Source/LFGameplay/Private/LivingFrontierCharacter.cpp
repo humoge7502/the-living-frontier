@@ -1202,7 +1202,7 @@ float ALivingFrontierCharacter::TakeDamage(float DamageAmount, FDamageEvent cons
 {
 	// Server-authoritative: a client cannot damage anyone by calling this - the value is
 	// recomputed and replicated from the server's own copy.
-	if (!HasAuthority() || DamageAmount <= 0.f || Health <= 0)
+	if (!HasAuthority() || DamageAmount <= 0.f || Health <= 0 || !CanBeDamaged())
 	{
 		return 0.f;
 	}
@@ -1279,12 +1279,18 @@ int32 ALivingFrontierCharacter::AwardXp(int32 Amount)
 		++LevelsGained;
 	}
 
+	if (LevelsGained > 0)
+	{
+		// Level-up also heals: one HealthPerLevel point per level gained, capped at the new maximum.
+		Health = FMath::Min(GetMaxHealth(), Health + LevelsGained * HealthPerLevel);
+	}
+
 	OnRep_Progression();
 
 	if (LevelsGained > 0 && GEngine)
 	{
 		GEngine->AddOnScreenDebugMessage(-1, 5.f, FColor::Green,
-			FString::Printf(TEXT("Level %d reached. Max health %d."), Level, GetMaxHealth()));
+			FString::Printf(TEXT("Level %d reached. Max health %d. Health %d."), Level, GetMaxHealth(), Health));
 	}
 	if (PersistenceComponent)
 	{
