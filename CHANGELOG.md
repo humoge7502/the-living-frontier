@@ -411,3 +411,13 @@ akama_world_smoke.mjs 17/17.
   clients. Evidence: `Documentation/AUDITS/2026-12-28-hud-scale-accessibility-r2.md` (r1: the
   tick-only failure). Authority checks 9 passed / 0 failed.
 - Not asserted: the actual on-screen visual size (no screenshot).
+## 2026-12-28 - dismantling a structure refunds half the build cost (T-061)
+- `ALivingFrontierCharacter::TryDemolishTarget` now refunds `CostAmount / 2` of the structure's
+  cost resource (`FerriteShard`) to the owner after a successful `ALFStructure::Demolish`, so a
+  misplaced structure is not a total loss. Refused demolishes (wrong owner / out of range) still
+  refund nothing - the refund runs only on the return value of the production demolish gate.
+- Demolish self-check G now asserts the refund: the owner's FerriteShard must rise by the
+  expected half-cost, and its log line reports it:
+  `demolish check G pass - built structure '...' removed by its owner (refund 4 ferrite)`.
+- Verified: 2-client harness 100 s -> 24/24 gates PASS; authority checks 9 / 0; demolish
+  self-check 3 passed / 0 failed. Evidence: `Documentation/AUDITS/2026-12-28-dismantle-refund.md`.

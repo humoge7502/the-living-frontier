@@ -359,3 +359,10 @@ Supersedes the snapshots above.
   accessibility" (probe reads render scale 1.30 applied then 1.00 restored on both clients).
   Evidence: `Documentation/AUDITS/2026-12-28-hud-scale-accessibility-r2.md`.
 - Not asserted: the actual on-screen visual size (no screenshot).
+## 2026-12-28 - dismantle refund (T-061)
+
+- `TryDemolishTarget` refunds half the build cost (`CostAmount / 2` FerriteShard) to the owner when
+  the production demolish gate succeeds; refused demolishes refund nothing.
+- Demolish self-check G asserts the refund: `demolish check G pass ... (refund 4 ferrite)`,
+  demolish self-check 3 passed / 0 failed. Harness 24/24 gates PASS, authority checks 9 / 0.
+  Evidence: `Documentation/AUDITS/2026-12-28-dismantle-refund.md`.

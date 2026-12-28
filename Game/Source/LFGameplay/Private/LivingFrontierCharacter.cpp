@@ -746,7 +746,15 @@ bool ALivingFrontierCharacter::TryDemolishTarget(AActor* Target)
 	// stable character id, not the display name), never supplied by the client.
 	const FString Name = GetPlayerState() ? GetPlayerState()->GetPlayerName() : GetName();
 	const FString OwnerId = ULFPersistenceComponent::MakeCharacterId(Name);
-	return Structure->Demolish(OwnerId);
+	const FName RefundId = Structure->CostResourceId;
+	const int32 RefundAmount = Structure->CostAmount / 2;
+	const bool bDemolished = Structure->Demolish(OwnerId);
+	if (bDemolished && RefundAmount > 0)
+	{
+		// Dismantling returns half the build cost so a misplaced structure is not a total loss.
+		AddResource(RefundId, RefundAmount);
+	}
+	return bDemolished;
 }
 
 void ALivingFrontierCharacter::BuildStructure()

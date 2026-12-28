@@ -1477,17 +1477,20 @@ void ALFAutoTestReporter::RunDemolishSelfCheck()
 	else
 	{
 		const FString BuiltId = Built->GetStructureId();
+		const int32 FerriteBeforeDemolish = Pawn->GetResourceCount(TEXT("FerriteShard"));
+		const int32 RefundExpected = Built->CostAmount / 2;
 		const bool bBuiltRemoved = Pawn->TryDemolishTarget(Built);
-		if (!bBuiltRemoved || IsValid(Built))
+		const int32 FerriteAfterDemolish = Pawn->GetResourceCount(TEXT("FerriteShard"));
+		if (!bBuiltRemoved || IsValid(Built) || FerriteAfterDemolish != FerriteBeforeDemolish + RefundExpected)
 		{
 			++DemolishChecksFailed;
-			UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: DEMOLISH CHECK G FAILED - owner could not demolish built structure '%s' (returned %s, actor %s)."),
-				*BuiltId, bBuiltRemoved ? TEXT("true") : TEXT("false"), IsValid(Built) ? TEXT("still valid") : TEXT("destroyed"));
+			UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: DEMOLISH CHECK G FAILED - owner could not demolish built structure '%s' (returned %s, actor %s, ferrite %d -> %d, expected +%d)."),
+				*BuiltId, bBuiltRemoved ? TEXT("true") : TEXT("false"), IsValid(Built) ? TEXT("still valid") : TEXT("destroyed"), FerriteBeforeDemolish, FerriteAfterDemolish, RefundExpected);
 		}
 		else
 		{
 			++DemolishChecksPassed;
-			UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: demolish check G pass - built structure '%s' removed by its owner."), *BuiltId);
+			UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: demolish check G pass - built structure '%s' removed by its owner (refund %d ferrite)."), *BuiltId, FerriteAfterDemolish - FerriteBeforeDemolish);
 		}
 	}
 
