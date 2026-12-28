@@ -223,3 +223,18 @@ akama_world_smoke.mjs 17/17.
 - Test hook -lfeventdelay=<seconds>. Evidence: headless run begins/ends lines; -lfeventdelay=3 run: "Aether Bloom doubled the ferrite yield ... to 2" and
   authority check "inventory 4 -> 6"; 2-client harness 100 s 19 gates PASS (2026-12-28-world-event-harness-2client.md).
   Write-up: Documentation/AUDITS/2026-12-28-world-event-aether-bloom.md.
+
+## 2026-12-28 - demolish / harvest wire probe settle immediately (KI-027 reliability)
+- The demolish wire probe used to be judged only by a 14 s deadline timer: it logged PASS/FAIL at
+  deadline time even when the structure had been removed seconds earlier. Under a loaded machine
+  (concurrent cook) the deadline could expire before a slow client's shots and their RPCs arrived,
+  failing a probe whose RPC had in fact worked (KI-027).
+- `CheckRpcProbeHarvest` / `CheckDemolishProbeRemoval` now poll every server tick; `SettleRpcProbe`
+  and `SettleDemolishProbe` log the verdict and clear the timer the moment the effect is observed.
+  Failure deadlines raised to 30 s (harvest was 12 s, demolish 14 s). Probe logic only - no game
+  code changed.
+- Verified: 2-client harness 100 s -> 19/19 gates PASS; server log shows RPC probe PASS 1.6 s after
+  arming and demolish PASS on the same tick the structure was demolished (was 12 s / 14 s deadline).
+  Evidence: `Documentation/AUDITS/2026-12-28-demolish-probe-reliability.md`.
+- Not proven: the original concurrent-cook failure was not reproduced; the change removes the
+  deadline dependence for successful runs and widens the failure margin.

@@ -504,6 +504,11 @@ void ALFAutoTestReporter::Tick(float DeltaSeconds)
 	// Keep the probe pawn pointed at its node for the whole probe window (KI-008).
 	KeepProbeAimed();
 	KeepDemolishProbeAimed();
+	// Settle each probe on the tick its effect is observed; the timers below are only the
+	// failure deadline for a client that never got its shots through (KI-027: under load the
+	// deadline could expire before a slow client's shots and their RPCs had arrived).
+	CheckRpcProbeHarvest();
+	CheckDemolishProbeRemoval();
 }
 
 void ALFAutoTestReporter::LogPerformanceSummary()
@@ -1278,8 +1283,9 @@ void ALFAutoTestReporter::ArmRpcProbe()
 	UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: RPC probe armed for pawn '%s' aimed at node at %s (baseline harvests %d)."),
 		*RemotePawn->GetName(), *Node->GetActorLocation().ToCompactString(), RpcProbeBaseline);
 
-	// Check the outcome at the deadline rather than trusting the client to report success.
-	GetWorldTimerManager().SetTimer(RpcProbeTimer, this, &ALFAutoTestReporter::FailRpcProbeIfNoHarvest, 12.f, false);
+	// The harvest is picked up by CheckRpcProbeHarvest each tick; this timer is only the failure
+	// deadline, raised from 12 s so a loaded machine has time to run the client's shots (KI-027).
+	GetWorldTimerManager().SetTimer(RpcProbeTimer, this, &ALFAutoTestReporter::FailRpcProbeIfNoHarvest, 30.f, false);
 }
 
 void ALFAutoTestReporter::KeepProbeAimed()
@@ -1311,14 +1317,28 @@ void ALFAutoTestReporter::KeepProbeAimed()
 	Pawn->SetActorRotation(Aim);
 }
 
-void ALFAutoTestReporter::FailRpcProbeIfNoHarvest()
+void ALFAutoTestReporter::CheckRpcProbeHarvest()
 {
+	// Poll every server tick: the probe used to be judged only by its deadline timer, so a machine
+	// under load (a concurrent cook) could reach the deadline before a slow client's shots and the
+	// downstream RPCs had all arrived - a test timeout, not a broken wire (KI-027 family).
 	if (!HasAuthority() || !bRpcProbeActive)
 	{
 		return;
 	}
+	if (ServerHarvests > RpcProbeBaseline)
+	{
+		SettleRpcProbe(true);
+	}
+}
 
-	const bool bHarvestArrived = ServerHarvests > RpcProbeBaseline;
+void ALFAutoTestReporter::SettleRpcProbe(bool bHarvestArrived)
+{
+	if (!bRpcProbeActive)
+	{
+		return;
+	}
+
 	if (bHarvestArrived)
 	{
 		++RpcProbePassed;
@@ -1341,6 +1361,15 @@ void ALFAutoTestReporter::FailRpcProbeIfNoHarvest()
 	{
 		ArmDemolishProbe(ProbeController.Get());
 	}
+}
+
+void ALFAutoTestReporter::FailRpcProbeIfNoHarvest()
+{
+	if (!HasAuthority() || !bRpcProbeActive)
+	{
+		return;
+	}
+	SettleRpcProbe(ServerHarvests > RpcProbeBaseline);
 }
 
 void ALFAutoTestReporter::ArmDemolishProbe(APlayerController* RemotePC)
@@ -1399,8 +1428,9 @@ void ALFAutoTestReporter::ArmDemolishProbe(APlayerController* RemotePC)
 	UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: demolish probe armed for pawn '%s': probe structure '%s' at %s owned by '%s'."),
 		*RemotePawn->GetName(), *Probe->GetStructureId(), *Site.ToCompactString(), *OwnerId);
 
-	// The client fires about every 1.5 s; allow several shots before judging it.
-	GetWorldTimerManager().SetTimer(DemolishProbeTimer, this, &ALFAutoTestReporter::FailDemolishProbeIfNoRemoval, 14.f, false);
+	// The client fires about every 1.5 s; CheckDemolishProbeRemoval settles the moment the
+	// structure is gone, so this timer is only the failure deadline for a slow client (KI-027).
+	GetWorldTimerManager().SetTimer(DemolishProbeTimer, this, &ALFAutoTestReporter::FailDemolishProbeIfNoRemoval, 30.f, false);
 }
 
 void ALFAutoTestReporter::KeepDemolishProbeAimed()
@@ -1431,15 +1461,29 @@ void ALFAutoTestReporter::KeepDemolishProbeAimed()
 	Pawn->SetActorRotation(Aim);
 }
 
-void ALFAutoTestReporter::FailDemolishProbeIfNoRemoval()
+void ALFAutoTestReporter::CheckDemolishProbeRemoval()
 {
+	// Poll every server tick and settle the moment the structure is gone, instead of waiting for
+	// the deadline timer to notice. Under load the timer could arrive before a slow client's
+	// shots did, failing a probe whose RPC had in fact worked (KI-027).
 	if (!HasAuthority() || !bDemolishProbeActive)
 	{
 		return;
 	}
+	if (!IsValid(DemolishProbeTarget.Get()))
+	{
+		SettleDemolishProbe(true);
+	}
+}
 
-	AActor* Target = DemolishProbeTarget.Get();
-	if (!IsValid(Target))
+void ALFAutoTestReporter::SettleDemolishProbe(bool bPassed)
+{
+	if (!bDemolishProbeActive)
+	{
+		return;
+	}
+
+	if (bPassed)
 	{
 		++DemolishProbePassed;
 		UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: demolish probe PASS - a client-originated ServerDemolish destroyed the probe structure."));
@@ -1450,7 +1494,7 @@ void ALFAutoTestReporter::FailDemolishProbeIfNoRemoval()
 		UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: DEMOLISH PROBE FAILED - probe structure still standing after a client fired DemolishStructure()."));
 		// Never leak the probe into the saved world on failure; remove it through the same
 		// production gate so the settlement count stays consistent.
-		if (ALFStructure* Probe = Cast<ALFStructure>(Target))
+		if (ALFStructure* Probe = Cast<ALFStructure>(DemolishProbeTarget.Get()))
 		{
 			if (!Probe->Demolish(Probe->GetOwnerId()))
 			{
@@ -1460,9 +1504,19 @@ void ALFAutoTestReporter::FailDemolishProbeIfNoRemoval()
 	}
 
 	bDemolishProbeActive = false;
+	GetWorldTimerManager().ClearTimer(DemolishProbeTimer);
 
 	// The wire probes have finished, so the pawns are free for the end-to-end trade check.
 	GetWorldTimerManager().SetTimer(TradeCheckTimer, this, &ALFAutoTestReporter::ArmTradeSelfCheck, 2.f, false);
+}
+
+void ALFAutoTestReporter::FailDemolishProbeIfNoRemoval()
+{
+	if (!HasAuthority() || !bDemolishProbeActive)
+	{
+		return;
+	}
+	SettleDemolishProbe(!IsValid(DemolishProbeTarget.Get()));
 }
 
 void ALFAutoTestReporter::ArmTradeSelfCheck()

@@ -211,6 +211,12 @@ private:
 	/** Server-only. Fails the probe if no authoritative harvest arrived before the deadline. */
 	void FailRpcProbeIfNoHarvest();
 
+	/** Server-only. Polls the harvest counter every server tick; settles as soon as it rises. */
+	void CheckRpcProbeHarvest();
+
+	/** Server-only. Logs the RPC-probe verdict, then chains the demolish probe on success. */
+	void SettleRpcProbe(bool bHarvestArrived);
+
 	/**
 	 * Server-only. Arms the demolition wire probe for the same remote client: spawns a completed
 	 * structure owned by that client's character id, aims the pawn at it, and waits for the
@@ -223,6 +229,12 @@ private:
 
 	/** Server-only. Decides pass/fail from whether the server's probe structure was destroyed. */
 	void FailDemolishProbeIfNoRemoval();
+
+	/** Server-only. Polls the probe target every server tick; settles as soon as it is gone. */
+	void CheckDemolishProbeRemoval();
+
+	/** Server-only. Logs the demolish-probe verdict, cleans up a failed probe and starts trade. */
+	void SettleDemolishProbe(bool bPassed);
 
 	/**
 	 * Server-only. End-to-end trade check: picks two connected players whose persistence is

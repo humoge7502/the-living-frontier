@@ -267,3 +267,11 @@ Supersedes the snapshots above.
   open/close" (probe passed on both clients). Evidence: `Documentation/AUDITS/2026-12-28-map-panel-2client.md`.
 - Not asserted: M-key dispatch (probe uses the controller API), rendered pixels/screenshots, or
   marker positions.
+## 2026-12-28 - wire probes settle on observation (KI-027 reliability)
+
+- The harvest and demolish RPC probes no longer wait for their deadline timers to log a verdict:
+  `CheckRpcProbeHarvest` / `CheckDemolishProbeRemoval` poll every server tick and settle the moment
+  the harvest/structure change is observed. Failure deadlines raised to 30 s (was 12 s / 14 s).
+  This removes the test-timeout failure mode seen under a concurrent cook (KI-027); the probe
+  logic changed, no game code. Verified 19/19 gates; PASS logged 1.6 s after arming.
+  Evidence: `Documentation/AUDITS/2026-12-28-demolish-probe-reliability.md`.
