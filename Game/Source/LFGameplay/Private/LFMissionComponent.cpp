@@ -37,6 +37,10 @@ const TArray<FLFMissionDef>& ULFMissionComponent::GetMissionDefs()
 		{
 			TEXT("mission_frontier_steward"), TEXT("Frontier Steward"), TEXT("Build 3 structures and reach level 2"), TEXT("mission_cartographer"), 80, 150,
 			[](const ALivingFrontierCharacter* C) { return C && C->GetStructuresBuilt() >= 3 && C->GetProgressionLevel() >= 2; }
+		},
+		{
+			TEXT("mission_long_survey"), TEXT("The Long Survey"), TEXT("Survey 5 discovery sites and reach level 5"), TEXT("mission_frontier_steward"), 100, 200,
+			[](const ALivingFrontierCharacter* C) { return C && C->GetDiscoveryCount() >= 5 && C->GetProgressionLevel() >= 5; }
 		}
 	};
 	return Defs;

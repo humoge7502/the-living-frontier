@@ -113,6 +113,10 @@ void ULFMissionWidget::Refresh(ALivingFrontierCharacter* Character)
 		{
 			Progress = FString::Printf(TEXT("structures built %d/3, level %d/2"), Character->GetStructuresBuilt(), Character->GetProgressionLevel());
 		}
+		else if (Def.Id == TEXT("mission_long_survey"))
+		{
+			Progress = FString::Printf(TEXT("surveyed %d/5 sites, level %d/5"), Character->GetDiscoveryCount(), Character->GetProgressionLevel());
+		}
 
 		FString Line = FString::Printf(TEXT("%s  %s\n     %s\n     %s   |   reward: +%d credits, +%d XP"),
 			Mark, *Def.Title, *Def.Objective, *Progress, Def.RewardCredits, Def.RewardXp);

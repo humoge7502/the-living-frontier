@@ -62,7 +62,11 @@ targeted own structure (half the cost is refunded) · `I` inventory · `M` surve
 - HUD milestone objectives: *Chart 3 survey sites*, *Build 3 structures*, *Reach level 5* — derived from
   replicated state and shown with `[x]`/`[ ]` ticks.
 - Frontier Contracts mission chain (server-authoritative mission state, persisted as `missions` in the
-  character document, one-time rewards).
+  character document, one-time rewards). Five ordered contracts:
+  **First Light** (survey 1 site, +25 cr / +40 XP) -> **Foothold** (build 1 structure, +40 / +60) ->
+  **Cartographer's Ledger** (survey 3 sites, +50 / +100) -> **Frontier Steward** (build 3 structures and
+  reach level 2, +80 / +150) -> **The Long Survey** (survey 5 sites and reach level 5, +100 / +200).
+  The panel (`L`) shows DONE / ACTIVE / LOCKED with live progress for each contract.
 - World events: **Aether Bloom** (ferrite yield ×2, 45 s) and **Salvage Rush** (harvest credits ×2, 45 s)
   alternate; the event and its schedule persist across restarts and are announced in chat as `FRONTIER`.
 
