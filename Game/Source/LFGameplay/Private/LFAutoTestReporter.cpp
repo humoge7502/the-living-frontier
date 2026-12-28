@@ -1416,7 +1416,15 @@ void ALFAutoTestReporter::ArmRpcProbe()
 	// Place the client's pawn in range, then aim its controller straight at the node so the
 	// client-side trace in Interact() hits the node and the RPC is actually sent.
 	RemotePawn->SetActorLocation(StandPoint, false, nullptr, ETeleportType::TeleportPhysics);
-	const FRotator Aim = (Node->GetActorLocation() - StandPoint).Rotation();
+	// Aim from the EYE point, not the pawn's feet. TraceInteractTarget starts at
+	// GetActorEyesViewPoint() = pawn location + BaseEyeHeight (64 cm on a character), so a
+	// direction computed from the actor origin rises one eye height above the node at the 170 cm
+	// probe range and the trace resolves 'none' on smaller deposits. That is the intermittent
+	// "ServerInteract resolved 'none'" failure at a valid standpoint (KI-027 family).
+	FVector AimEyeLocation = StandPoint;
+	FRotator AimEyeRotation = FRotator::ZeroRotator;
+	RemotePawn->GetActorEyesViewPoint(AimEyeLocation, AimEyeRotation);
+	const FRotator Aim = (Node->GetActorLocation() - AimEyeLocation).Rotation();
 	RemotePC->SetControlRotation(Aim);
 
 	// TraceInteractTarget() prefers the camera when it is active and falls back to the pawn's eye
@@ -1462,7 +1470,11 @@ void ALFAutoTestReporter::KeepProbeAimed()
 		return;
 	}
 
-	const FRotator Aim = (Node->GetActorLocation() - Pawn->GetActorLocation()).Rotation();
+	// Match the trace origin (the eyes) as in ArmRpcProbe: aiming from the feet overshoots.
+	FVector AimEyeLocation;
+	FRotator AimEyeRotation;
+	Pawn->GetActorEyesViewPoint(AimEyeLocation, AimEyeRotation);
+	const FRotator Aim = (Node->GetActorLocation() - AimEyeLocation).Rotation();
 	PC->SetControlRotation(Aim);
 	Pawn->SetActorRotation(Aim);
 }
