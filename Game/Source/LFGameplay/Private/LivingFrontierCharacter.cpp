@@ -1472,18 +1472,89 @@ void ALivingFrontierCharacter::DieAndRespawn()
 {
 	const FVector DeathLocation = GetActorLocation();
 
-	// A death is currently non-punitive: the character respawns at the basin spawn with full
-	// health, keeping the inventory that persistence has already saved. There is no drop or
-	// corpse system yet, so losing items here would only be an unverified penalty.
+	// A death is currently non-punitive: the character respawns with full health, keeping the
+	// inventory that persistence has already saved. There is no drop or corpse system yet, so
+	// losing items here would only be an unverified penalty.
+	//
+	// Aether Beacon respawn anchor: the nearest standing beacon this character owns replaces the
+	// basin spawn. That is the beacon's gameplay payoff - a structure that is merely a cheaper hut
+	// is not worth the ferrite. The beacon's centre is its actor location and its 800 cm mast
+	// reaches 400 cm down to the ground, so the pawn is stood 180 cm to the side of the mast (not
+	// inside it) at a ground-traced height, with the basin spawn as the fallback when no owned
+	// beacon stands.
+	FVector RespawnLocation(0.f, 0.f, 150.f);
+	bool bRespawnedAtBeacon = false;
+	const FString OwnerId = ULFPersistenceComponent::MakeCharacterId(
+		GetPlayerState() ? GetPlayerState()->GetPlayerName() : GetName());
+
+	ALFStructure* Anchor = nullptr;
+	float BestDistSq = TNumericLimits<float>::Max();
+	for (TActorIterator<ALFStructure> It(GetWorld()); It; ++It)
+	{
+		ALFStructure* Candidate = *It;
+		if (!Candidate || !Candidate->IsConstructionComplete() || Candidate->GetStructureType() != ELFStructureType::Beacon)
+		{
+			continue;
+		}
+		if (Candidate->GetOwnerId() != OwnerId)
+		{
+			continue;
+		}
+		const float DistSq = FVector::DistSquared(Candidate->GetActorLocation(), DeathLocation);
+		if (DistSq < BestDistSq)
+		{
+			BestDistSq = DistSq;
+			Anchor = Candidate;
+		}
+	}
+
+	if (Anchor)
+	{
+		const FVector Base = Anchor->GetActorLocation() - FVector(0.f, 0.f, 400.f);
+		const FVector Side = Anchor->GetActorRightVector() * 180.f;
+		FVector Stand = Base + Side;
+		if (GetWorld())
+		{
+			// Seat the pawn on the terrain beside the beacon: the base is the mast's ground point,
+			// but a hillside can sit above or below it. The beacon itself is 150 cm wide, so the
+			// 180 cm side offset is clear of its collider and the trace looks at open ground.
+			FHitResult Hit;
+			const FCollisionQueryParams Params(FName(TEXT("BeaconRespawnTrace")), false, this);
+			const FVector Start = Stand + FVector(0.f, 0.f, 300.f);
+			const FVector End = Stand - FVector(0.f, 0.f, 700.f);
+			if (GetWorld()->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility, Params))
+			{
+				Stand.Z = Hit.ImpactPoint.Z;
+			}
+			else
+			{
+				Stand.Z = Base.Z;
+			}
+		}
+		const float HalfHeight = GetCapsuleComponent() ? GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 96.f;
+		RespawnLocation = Stand + FVector(0.f, 0.f, HalfHeight + 2.f);
+		bRespawnedAtBeacon = true;
+	}
+
+	const FVector BasinSpawn(0.f, 0.f, 150.f);
 	Health = GetMaxHealth();
-	SetActorLocation(FVector(0.f, 0.f, 150.f), false, nullptr, ETeleportType::TeleportPhysics);
+	SetActorLocation(RespawnLocation, false, nullptr, ETeleportType::TeleportPhysics);
 	if (UCharacterMovementComponent* Movement = GetCharacterMovement())
 	{
 		Movement->StopMovementImmediately();
 	}
 
-	UE_LOG(LogLFGameplay, Log, TEXT("LF %s died at %s and respawned at the basin spawn (health %d)."),
-		*GetName(), *DeathLocation.ToCompactString(), Health);
+	if (bRespawnedAtBeacon)
+	{
+		UE_LOG(LogLFGameplay, Log, TEXT("LF %s died at %s and respawned at its Aether Beacon '%s' at %s (health %d)."),
+			*GetName(), *DeathLocation.ToCompactString(), *Anchor->GetStructureId(),
+			*RespawnLocation.ToCompactString(), Health);
+	}
+	else
+	{
+		UE_LOG(LogLFGameplay, Log, TEXT("LF %s died at %s and respawned at the basin spawn (health %d)."),
+			*GetName(), *DeathLocation.ToCompactString(), Health);
+	}
 }
 
 int32 ALivingFrontierCharacter::TotalXpForLevel(int32 InLevel)

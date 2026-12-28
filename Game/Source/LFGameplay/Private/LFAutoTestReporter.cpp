@@ -1239,6 +1239,56 @@ void ALFAutoTestReporter::RunAuthoritySelfCheck()
 		}
 	}
 
+	// Check 14: Aether Beacon respawn anchor - dying while owning a standing beacon respawns the
+	// pawn beside it instead of at the basin spawn. The pawn is teleported far away first, so
+	// "near the beacon" cannot pass by accident from where it built the beacon.
+	{
+		const int32 RespawnFerriteBefore = Pawn->GetResourceCount(TEXT("FerriteShard"));
+		Pawn->AddResource(TEXT("FerriteShard"), ALFStructure::GetCostForType(ELFStructureType::Beacon));
+		ALFStructure* Anchor = Cast<ALFStructure>(Pawn->TryBuildAtType(Pawn->FindBuildSite(), ELFStructureType::Beacon));
+		const bool bAnchorBuilt = Anchor && Anchor->IsConstructionComplete()
+			&& Anchor->GetStructureType() == ELFStructureType::Beacon;
+		const FVector AnchorLocation = Anchor ? Anchor->GetActorLocation() : FVector::ZeroVector;
+
+		const FVector FarSpot(5000.f, 5000.f, 400.f);
+		Pawn->SetActorLocation(FarSpot, false, nullptr, ETeleportType::TeleportPhysics);
+		Pawn->TakeDamage(100000.f, FDamageEvent(), nullptr, Pawn);
+		const FVector RespawnedAt = Pawn->GetActorLocation();
+		const float DistToAnchor = FVector::Dist2D(RespawnedAt, AnchorLocation);
+		const bool bNearAnchor = bAnchorBuilt && DistToAnchor < 500.f;
+		const bool bLeftDeathSpot = FVector::Dist2D(RespawnedAt, FarSpot) > 1000.f;
+		const bool bFullHealthAgain = Pawn->GetHealth() == Pawn->GetMaxHealth();
+
+		// Demolish through the production gate (the pawn now stands within reach of the beacon).
+		const bool bAnchorRemoved = Anchor && Pawn->TryDemolishTarget(Anchor);
+
+		// Put the wallet back where the check found it: the beacon spent real ferrite and the
+		// demolition refunds only half, and the later persistence checks expect a stable balance.
+		const int32 RespawnFerriteAfter = Pawn->GetResourceCount(TEXT("FerriteShard"));
+		if (RespawnFerriteAfter > RespawnFerriteBefore)
+		{
+			Pawn->RemoveResource(TEXT("FerriteShard"), RespawnFerriteAfter - RespawnFerriteBefore);
+		}
+		else if (RespawnFerriteAfter < RespawnFerriteBefore)
+		{
+			Pawn->AddResource(TEXT("FerriteShard"), RespawnFerriteBefore - RespawnFerriteAfter);
+		}
+
+		if (bAnchorBuilt && bNearAnchor && bLeftDeathSpot && bFullHealthAgain && bAnchorRemoved)
+		{
+			++AuthorityChecksPassed;
+			UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: authority check 14 pass - respawned %.0f cm from the Aether Beacon instead of the far death spot (health %d)."),
+				DistToAnchor, Pawn->GetHealth());
+		}
+		else
+		{
+			++AuthorityChecksFailed;
+			UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: AUTHORITY CHECK 14 FAILED - built=%d nearBeacon=%d (dist %.0f) leftDeathSpot=%d healthFull=%d anchorRemoved=%d."),
+				bAnchorBuilt ? 1 : 0, bNearAnchor ? 1 : 0, DistToAnchor, bLeftDeathSpot ? 1 : 0,
+				bFullHealthAgain ? 1 : 0, bAnchorRemoved ? 1 : 0);
+		}
+	}
+
 	// Check 10 (deferred): damage the pawn now, verify out-of-combat regeneration later.
 	if (Pawn->GetHealth() > 0)
 	{

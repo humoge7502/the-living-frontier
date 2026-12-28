@@ -90,6 +90,7 @@ and `Restored ... level=2 xp=100` after a restart (`edf0e50`).
   from the rounded placement (x_y_z), so a save/restore round trip cannot accumulate duplicates.
 - `RestoreStructure` pins the restored actor to the recorded position (`Record.Position`); the
   spawn-time root offset (the mesh sits half its height above the site) is not re-applied.
+- **Respawn anchor**: on death a player respawns beside the nearest standing Aether Beacon they own (180 cm to the side of the mast, ground-traced, at its base), instead of the basin spawn (0,0,150). With no owned beacon the basin spawn remains the fallback. Respawn is non-punitive (full health, no item loss).
 
 ## Persistence and integrity
 
