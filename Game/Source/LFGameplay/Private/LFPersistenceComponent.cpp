@@ -8,6 +8,7 @@
 #include "LFBackendConfig.h"
 #include "LFGameplay.h"
 #include "LFNakamaClient.h"
+#include "LFPlayerController.h"
 #include "LFTradeSession.h"
 #include "LivingFrontierCharacter.h"
 #include "Misc/Guid.h"
@@ -178,6 +179,68 @@ void ULFPersistenceComponent::ConnectAndLoad()
 	}
 
 	CharacterId = MakeCharacterId(RawIdentity);
+
+	// A signed-in account presents itself through a nickname starting with "Acct-" (see
+	// ULFLocalPlayer::GetNickname). Its persistence must use the real Nakama session handed to
+	// the controller by ServerProvideAccountSession, never the dev name bridge (KI-018). Wait
+	// for that handoff rather than silently loading a different account's character.
+	ALFPlayerController* LFPC = GetCharacter() ? Cast<ALFPlayerController>(GetCharacter()->GetController()) : nullptr;
+	const bool bAccountLogin = RawIdentity.StartsWith(TEXT("Acct-"));
+	if (LFPC && LFPC->HasAccountSession())
+	{
+		const FString& SelectedId = LFPC->GetSelectedCharacterId();
+		if (SelectedId.IsEmpty())
+		{
+			State = ELFPersistenceState::Failed;
+			StatusText = TEXT("no character selected");
+			UE_LOG(LogLFGameplay, Warning, TEXT("Persistence: account user %s has no selected character; not saving."), *LFPC->GetAccountUserId());
+			return;
+		}
+
+		bUsingAccountSession = true;
+		CharacterId = SelectedId;
+		AccountCharacterName = LFPC->GetSelectedCharacterName();
+
+		const FString BaseUrl = Config->BuildBaseUrl();
+		if (BaseUrl.IsEmpty())
+		{
+			State = ELFPersistenceState::Failed;
+			StatusText = FString::Printf(TEXT("bad backend host '%s'"), *Config->NakamaHost);
+			return;
+		}
+		if (NakamaClient)
+		{
+			NakamaClient->Disconnect();
+		}
+		NakamaClient = NewObject<ULFNakamaClient>(this);
+		NakamaClient->Configure(BaseUrl, Config->NakamaServerKey);
+		State = ELFPersistenceState::Connecting;
+		StatusText = TEXT("joining account session");
+		UE_LOG(LogLFGameplay, Log, TEXT("Persistence: using the signed-in account session for %s (user %s) - character '%s'."),
+			*CharacterId, *LFPC->GetAccountUserId(), *AccountCharacterName);
+		NakamaClient->AuthenticateWithSession(LFPC->GetAccountSessionToken(), LFPC->GetAccountUserId(),
+			FLFNakamaAuthDone::CreateUObject(this, &ULFPersistenceComponent::HandleAuthResult));
+		return;
+	}
+	if (bAccountLogin)
+	{
+		// The server's copy of the controller receives the session over a reliable RPC. Retry
+		// briefly; never fall through to the dev account for an account login.
+		++AccountSessionWaitAttempts;
+		if (AccountSessionWaitAttempts < 40 && GetWorld())
+		{
+			GetWorld()->GetTimerManager().SetTimer(IdentityRetryTimer, this,
+				&ULFPersistenceComponent::ConnectAndLoad, 0.5f, false);
+			State = ELFPersistenceState::Connecting;
+			StatusText = TEXT("waiting for account session");
+			return;
+		}
+		State = ELFPersistenceState::Failed;
+		StatusText = TEXT("account session not received");
+		UE_LOG(LogLFGameplay, Warning, TEXT("Persistence disabled: account session for '%s' never reached the server."), *RawIdentity);
+		return;
+	}
+
 	const FString Email = MakeAccountEmail(RawIdentity, Config->DevEmailDomain);
 
 	if (!NakamaClient)
@@ -203,6 +266,119 @@ void ULFPersistenceComponent::ConnectAndLoad()
 	// the game keeps playing in memory exactly as it did before persistence existed.
 	NakamaClient->AuthenticateAndConnect(Email, Config->DevPassword,
 		FLFNakamaAuthDone::CreateUObject(this, &ULFPersistenceComponent::HandleAuthResult));
+}
+
+void ULFPersistenceComponent::OnAccountSessionAvailable()
+{
+	if (!GetOwner() || !GetOwner()->HasAuthority())
+	{
+		return;
+	}
+	ALFPlayerController* LFPC = GetCharacter() ? Cast<ALFPlayerController>(GetCharacter()->GetController()) : nullptr;
+	if (!LFPC || !LFPC->HasAccountSession())
+	{
+		return;
+	}
+	if (bUsingAccountSession && CharacterId == LFPC->GetSelectedCharacterId()
+		&& State != ELFPersistenceState::Failed)
+	{
+		return; // already connected (or connecting) to this account character
+	}
+
+	// Never tear down the old realtime socket inside a WebSocket callback: the front-end RPC
+	// that triggered this may itself run inside the WebSockets manager tick, and closing a
+	// socket from there mutates the manager's iterated array (ensure "Array has changed during
+	// ranged-for iteration" was observed on the first end-to-end run). Defer the switch.
+	bAccountSessionChangePending = true;
+	State = ELFPersistenceState::Connecting;
+	StatusText = TEXT("switching to account character");
+	if (GetWorld())
+	{
+		GetWorld()->GetTimerManager().SetTimer(AccountSwitchTimer, this,
+			&ULFPersistenceComponent::ApplyAccountSessionChange, 0.05f, false);
+	}
+}
+
+void ULFPersistenceComponent::ApplyAccountSessionChange()
+{
+	bAccountSessionChangePending = false;
+	if (!GetOwner() || !GetOwner()->HasAuthority())
+	{
+		return;
+	}
+	ALFPlayerController* LFPC = GetCharacter() ? Cast<ALFPlayerController>(GetCharacter()->GetController()) : nullptr;
+	if (!LFPC || !LFPC->HasAccountSession())
+	{
+		return;
+	}
+	if (bUsingAccountSession && CharacterId == LFPC->GetSelectedCharacterId()
+		&& State != ELFPersistenceState::Failed)
+	{
+		return;
+	}
+
+	// Switch to the account character. This can happen from "waiting for account session" or
+	// from a guest (dev bridge) connection that started before the menu finished signing in.
+	// Drop the guest connection first so it can never save over the account document; the
+	// incoming account document then replaces the pawn's state.
+	if (ULFNakamaClient* Previous = NakamaClient)
+	{
+		Previous->Disconnect();
+	}
+	NakamaClient = nullptr;
+	bUsingAccountSession = false;
+	bLoadCompleted = false;
+	CharacterId.Reset();
+	AccountCharacterName.Reset();
+	Sequence = 1;
+	LastStoredSequence = 0;
+	bDirty = false;
+	bSaveInFlight = false;
+	SaveRetriesLeft = 1;
+	IdentityAttempts = 0;
+	AccountSessionWaitAttempts = 0;
+	if (GetWorld())
+	{
+		GetWorld()->GetTimerManager().ClearTimer(IdentityRetryTimer);
+	}
+	State = ELFPersistenceState::Connecting;
+	StatusText = TEXT("switching to account character");
+	ConnectAndLoad();
+}
+
+void ULFPersistenceComponent::OnAccountSessionCleared()
+{
+	if (!GetOwner() || !GetOwner()->HasAuthority())
+	{
+		return;
+	}
+	if (!bUsingAccountSession)
+	{
+		return;
+	}
+	if (ULFNakamaClient* Previous = NakamaClient)
+	{
+		Previous->Disconnect();
+	}
+	NakamaClient = nullptr;
+	bUsingAccountSession = false;
+	bLoadCompleted = false;
+	CharacterId.Reset();
+	AccountCharacterName.Reset();
+	Sequence = 1;
+	LastStoredSequence = 0;
+	bDirty = false;
+	bSaveInFlight = false;
+	SaveRetriesLeft = 1;
+	IdentityAttempts = 0;
+	AccountSessionWaitAttempts = 0;
+	if (GetWorld())
+	{
+		GetWorld()->GetTimerManager().ClearTimer(IdentityRetryTimer);
+	}
+	State = ELFPersistenceState::Connecting;
+	StatusText = TEXT("switching to guest character");
+	ConnectAndLoad();
 }
 
 void ULFPersistenceComponent::HandleAuthResult(bool bSuccess, const FString& Error)
@@ -319,7 +495,11 @@ void ULFPersistenceComponent::BuildDocument(FLFNakamaCharacterDoc& OutDoc) const
 	OutDoc.IdempotencyKey = IdempotencyKey;
 	OutDoc.Seq = Sequence;
 	// Backend MAX_NAME is 32; CharacterId can be "char_" + 32 = 37, so truncate to the contract.
-	OutDoc.CharacterName = CharacterId.Left(32);
+	// An account character saves under the display name chosen at creation, not its id.
+	const FString ChosenName = bUsingAccountSession && !AccountCharacterName.IsEmpty()
+		? AccountCharacterName
+		: CharacterId.Left(32);
+	OutDoc.CharacterName = ChosenName.Left(32);
 	OutDoc.Level = Character->GetProgressionLevel();
 	OutDoc.Xp = Character->GetXp();
 	OutDoc.Credits = Character->GetCredits();

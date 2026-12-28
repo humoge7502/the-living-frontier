@@ -36,6 +36,14 @@ public:
 	void AuthenticateAndConnect(const FString& Email, const FString& Password, FLFNakamaAuthDone OnDone);
 
 	/**
+	 * Opens the realtime socket using a session token that was obtained elsewhere (the front-end
+	 * account screen authenticates over HTTP once, then the game server joins that same session).
+	 * Does not contact the authentication endpoint and does not need the password.
+	 * InUserId may be empty; it is then read from the token's "uid" claim.
+	 */
+	void AuthenticateWithSession(const FString& InToken, const FString& InUserId, FLFNakamaAuthDone OnDone);
+
+	/**
 	 * Sends an RPC. Callbacks fire on the game thread. Safe to call only once authenticated;
 	 * otherwise the callback fires with bTransportOk=false and an explanatory payload.
 	 */
@@ -73,6 +81,7 @@ public:
 	 * accepts. Read-only; nothing may write it.
 	 */
 	const FString& GetUserId() const { return UserId; }
+	const FString& GetAuthToken() const { return AuthToken; }
 
 	/** Exposed for tests: the exact JSON this client would send for a document. */
 	static FString SerializeCharacterDoc(const FLFNakamaCharacterDoc& Doc);

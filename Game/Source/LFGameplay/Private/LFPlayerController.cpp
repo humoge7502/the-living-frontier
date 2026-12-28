@@ -2,14 +2,20 @@
 
 #include "Components/InputComponent.h"
 #include "InputCoreTypes.h"
+#include "LFAccountSubsystem.h"
 #include "LFChatWidget.h"
+#include "LFCraftingWidget.h"
 #include "LFInventoryWidget.h"
+#include "LFGameplay.h"
 #include "LFMapWidget.h"
 #include "LFMainMenuWidget.h"
+#include "LFPersistenceComponent.h"
 #include "LFSettingsWidget.h"
 #include "LFTradeWidget.h"
+#include "LivingFrontierCharacter.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
+#include "HAL/PlatformMisc.h"
 
 ALFPlayerController::ALFPlayerController()
 {
@@ -24,6 +30,20 @@ void ALFPlayerController::BeginPlay()
 	{
 		return;
 	}
+
+	FString AccountTestCredentials;
+	if (FParse::Value(FCommandLine::Get(), TEXT("lfaccounttest="), AccountTestCredentials) && !AccountTestCredentials.IsEmpty())
+	{
+		// Headless end-to-end account check: bypass the menu and drive the real sign-in / pilot
+		// selection / session handoff / persistence path with a throwaway account.
+		RunAccountSelfTest(AccountTestCredentials);
+		return;
+	}
+
+	// Hand the signed-in account session (if any) to the server copy of this controller. The
+	// menu is opened below for real standalone sessions; the account itself was signed in before
+	// the level travel and lives on the GameInstance subsystem.
+	TryProvideAccountSession();
 
 	// Automated runs drive the world directly (the harness never clicks a menu); show the front-end
 	// overlay only for real sessions.
@@ -45,6 +65,275 @@ void ALFPlayerController::BeginPlay()
 	OpenMainMenu();
 }
 
+void ALFPlayerController::AccountSelfTestReport(const FString& Stage, bool bPass)
+{
+	if (bPass)
+	{
+		UE_LOG(LogLFGameplay, Log, TEXT("LF AccountTest: PASS %s"), *Stage);
+	}
+	else
+	{
+		UE_LOG(LogLFGameplay, Error, TEXT("LF AccountTest: FAIL %s"), *Stage);
+	}
+}
+
+void ALFPlayerController::RunAccountSelfTest(const FString& Credentials)
+{
+	bAccountSelfTest = true;
+	AccountSelfTestStage = 1;
+	FString Email = Credentials;
+	FString Password;
+	Credentials.Split(TEXT(":"), &Email, &Password);
+	ULFAccountSubsystem* Account = ULFAccountSubsystem::Get(this);
+	if (!Account || Email.IsEmpty() || Password.IsEmpty())
+	{
+		AccountSelfTestReport(TEXT("account subsystem / credentials"), false);
+		return;
+	}
+	UE_LOG(LogLFGameplay, Log, TEXT("LF AccountTest: signing in as '%s' (stage 1)."), *Email);
+	TWeakObjectPtr<ALFPlayerController> WeakThis(this);
+	Account->SignIn(Email, Password, [WeakThis](bool bOk, const FString& Error)
+	{
+		ALFPlayerController* Self = WeakThis.Get();
+		if (!Self)
+		{
+			return;
+		}
+		Self->AccountSelfTestReport(FString::Printf(TEXT("sign-in (%s)"), *Error), bOk);
+		if (!bOk)
+		{
+			return;
+		}
+		ULFAccountSubsystem* SignedIn = ULFAccountSubsystem::Get(Self);
+		if (!SignedIn)
+		{
+			return;
+		}
+		SignedIn->RefreshCharacters([WeakThis](bool bListOk, const FString& ListError)
+		{
+			ALFPlayerController* Inner = WeakThis.Get();
+			if (!Inner)
+			{
+				return;
+			}
+			Inner->AccountSelfTestReport(FString::Printf(TEXT("character list (%s)"), *ListError), bListOk);
+			ULFAccountSubsystem* Current = ULFAccountSubsystem::Get(Inner);
+			if (!bListOk || !Current)
+			{
+				return;
+			}
+			UE_LOG(LogLFGameplay, Log, TEXT("LF AccountTest: account %s has %d character(s)."), *Current->GetUserId(), Current->GetCharacters().Num());
+			if (Current->GetCharacters().Num() == 0)
+			{
+				Current->CreateCharacter(TEXT("Pathfinder"), [WeakThis](bool bCreated, const FString& CreateError)
+				{
+					ALFPlayerController* Third = WeakThis.Get();
+					if (!Third)
+					{
+						return;
+					}
+					Third->AccountSelfTestReport(FString::Printf(TEXT("create character (%s)"), *CreateError), bCreated);
+					if (bCreated)
+					{
+						Third->FinishAccountSelfTest();
+					}
+				});
+				return;
+			}
+			if (!Current->HasSelectedCharacter())
+			{
+				Current->SelectCharacter(Current->GetCharacters()[0].CharacterId, Current->GetCharacters()[0].Name);
+			}
+			Inner->FinishAccountSelfTest();
+		});
+	});
+}
+
+void ALFPlayerController::FinishAccountSelfTest()
+{
+	ULFAccountSubsystem* Account = ULFAccountSubsystem::Get(this);
+	if (!Account || !Account->HasSelectedCharacter())
+	{
+		AccountSelfTestReport(TEXT("a pilot is selected"), false);
+		return;
+	}
+	AccountSelfTestExpectedCharacterId = Account->GetSelectedCharacterId();
+	UE_LOG(LogLFGameplay, Log, TEXT("LF AccountTest: selected pilot %s ('%s'), user %s. Handing session to the server ..."),
+		*Account->GetSelectedCharacterId(), *Account->GetSelectedCharacterName(), *Account->GetUserId());
+	AccountSessionSendAttempts = 0;
+	TryProvideAccountSession();
+	if (GetWorld())
+	{
+		GetWorldTimerManager().SetTimer(AccountSessionSendTimer, this, &ALFPlayerController::AccountSelfTestSaveNow, 6.f, false);
+	}
+}
+
+void ALFPlayerController::AccountSelfTestSaveNow()
+{
+	ALivingFrontierCharacter* OwnedCharacter = Cast<ALivingFrontierCharacter>(GetPawn());
+	ULFPersistenceComponent* Persistence = OwnedCharacter ? OwnedCharacter->GetPersistence() : nullptr;
+	if (!Persistence)
+	{
+		AccountSelfTestReport(TEXT("pawn persistence component exists"), false);
+		return;
+	}
+	const bool bReady = Persistence->GetState() == ELFPersistenceState::Ready;
+	const FString CharId = Persistence->GetCharacterId();
+	const bool bCorrectCharacter = CharId == AccountSelfTestExpectedCharacterId;
+	AccountSelfTestReport(FString::Printf(TEXT("persistence ready (%s), status '%s', character '%s' expected '%s'"),
+		*CharId, *Persistence->GetStatusText(), *CharId, *AccountSelfTestExpectedCharacterId),
+		bReady && bCorrectCharacter);
+	if (bReady && bCorrectCharacter)
+	{
+		AccountSelfTestStage = 2;
+		Persistence->SaveNow();
+		if (GetWorld())
+		{
+			GetWorldTimerManager().SetTimer(AccountSessionSendTimer, this, &ALFPlayerController::AccountSelfTestReportFinal, 4.f, false);
+		}
+	}
+	else
+	{
+		AccountSelfTestStage = 99;
+		if (GetWorld())
+		{
+			GetWorldTimerManager().SetTimer(AccountSessionSendTimer, this, &ALFPlayerController::AccountSelfTestQuit, 1.f, false);
+		}
+	}
+}
+
+void ALFPlayerController::AccountSelfTestReportFinal()
+{
+	ALivingFrontierCharacter* OwnedCharacter = Cast<ALivingFrontierCharacter>(GetPawn());
+	ULFPersistenceComponent* Persistence = OwnedCharacter ? OwnedCharacter->GetPersistence() : nullptr;
+	if (!Persistence)
+	{
+		AccountSelfTestReport(TEXT("final persistence report"), false);
+		AccountSelfTestQuit();
+		return;
+	}
+	const int32 Stored = Persistence->GetLastStoredSequence();
+	const bool bPass = Persistence->GetState() == ELFPersistenceState::Ready && Stored >= 2;
+	AccountSelfTestReport(FString::Printf(TEXT("account save landed - stored seq %d, status '%s', character '%s'"),
+		Stored, *Persistence->GetStatusText(), *Persistence->GetCharacterId()), bPass);
+	AccountSelfTestStage = bPass ? 3 : 99;
+	AccountSelfTestQuit();
+}
+
+void ALFPlayerController::AccountSelfTestQuit()
+{
+	UE_LOG(LogLFGameplay, Log, TEXT("LF AccountTest: RESULT %s (character %s)."),
+		AccountSelfTestStage == 3 ? TEXT("PASS") : TEXT("FAIL"), *AccountSelfTestExpectedCharacterId);
+	UE_LOG(LogLFGameplay, Log, TEXT("LF AccountTest: requesting exit after the account test."));
+	FPlatformMisc::RequestExit(false);
+}
+
+void ALFPlayerController::TryProvideAccountSession()
+{
+	ULFAccountSubsystem* Account = ULFAccountSubsystem::Get(this);
+	if (!Account || !Account->IsSignedIn() || !Account->HasSelectedCharacter())
+	{
+		return; // dev bridge / guest path - nothing to send
+	}
+
+	++AccountSessionSendAttempts;
+	const FString& Token = Account->GetAuthToken();
+	if (HasAuthority())
+	{
+		ServerProvideAccountSession_Implementation(Token, Account->GetUserId(), Account->GetEmail(),
+			Account->GetSelectedCharacterId(), Account->GetSelectedCharacterName());
+		return;
+	}
+
+	ServerProvideAccountSession(Token, Account->GetUserId(), Account->GetEmail(),
+		Account->GetSelectedCharacterId(), Account->GetSelectedCharacterName());
+
+	// The first message can race the server finishing connection setup; a couple of cheap
+	// repeats (idempotent server-side) make the handoff reliable without blocking the menu.
+	if (AccountSessionSendAttempts < 4 && GetWorld())
+	{
+		GetWorldTimerManager().SetTimer(AccountSessionSendTimer, this,
+			&ALFPlayerController::TryProvideAccountSession, 1.0f, false);
+	}
+}
+
+void ALFPlayerController::RefreshAccountSession()
+{
+	if (IsLocalController())
+	{
+		AccountSessionSendAttempts = 0;
+		TryProvideAccountSession();
+	}
+}
+
+void ALFPlayerController::ClearAccountSession()
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+	bHasAccountSession = false;
+	AccountSessionToken.Reset();
+	AccountUserId.Reset();
+	AccountEmail.Reset();
+	SelectedAccountCharacterId.Reset();
+	SelectedAccountCharacterName.Reset();
+	if (ALivingFrontierCharacter* OwnedCharacter = Cast<ALivingFrontierCharacter>(GetPawn()))
+	{
+		if (ULFPersistenceComponent* Persistence = OwnedCharacter->GetPersistence())
+		{
+			Persistence->OnAccountSessionCleared();
+		}
+	}
+	UE_LOG(LogLFGameplay, Log, TEXT("LF Account: cleared the account session on the game server; reverting to the guest character."));
+}
+
+bool ALFPlayerController::ServerProvideAccountSession_Validate(const FString& InToken, const FString& InUserId,
+	const FString& InEmail, const FString& InCharacterId, const FString& InCharacterName)
+{
+	if (InToken.IsEmpty() || InToken.Len() > 8192 || InUserId.Len() > 64 || InEmail.Len() > 160)
+	{
+		return false;
+	}
+	if (InCharacterId.IsEmpty() || InCharacterId.Len() > 40)
+	{
+		return false;
+	}
+	for (const TCHAR Ch : InCharacterId)
+	{
+		if (!FChar::IsAlnum(Ch) && Ch != TEXT('_') && Ch != TEXT('-'))
+		{
+			return false;
+		}
+	}
+	return InCharacterName.Len() <= 64;
+}
+
+void ALFPlayerController::ServerProvideAccountSession_Implementation(const FString& InToken, const FString& InUserId,
+	const FString& InEmail, const FString& InCharacterId, const FString& InCharacterName)
+{
+	AccountSessionToken = InToken;
+	AccountUserId = InUserId;
+	AccountEmail = InEmail;
+	SelectedAccountCharacterId = InCharacterId;
+	SelectedAccountCharacterName = InCharacterName;
+	bHasAccountSession = true;
+
+	UE_LOG(LogLFGameplay, Log, TEXT("LF Account: session received on the game server for user %s, character %s ('%s')."),
+		*AccountUserId, *SelectedAccountCharacterId, *SelectedAccountCharacterName);
+
+	// If the pawn already exists, its persistence component can switch from "waiting for the
+	// account session" to joining it now. If the pawn is not spawned yet it will read the
+	// session from this controller when it begins play.
+	if (ALivingFrontierCharacter* OwnedCharacter = Cast<ALivingFrontierCharacter>(GetPawn()))
+	{
+		if (ULFPersistenceComponent* Persistence = OwnedCharacter->GetPersistence())
+		{
+			Persistence->OnAccountSessionAvailable();
+		}
+	}
+}
+
 void ALFPlayerController::SetupInputComponent()
 {
 	Super::SetupInputComponent();
@@ -58,6 +347,7 @@ void ALFPlayerController::SetupInputComponent()
 		// cooked run (a config-driven remappable action can replace this later).
 		InputComponent->BindKey(EKeys::I, IE_Pressed, this, &ALFPlayerController::ToggleInventory);
 		InputComponent->BindKey(EKeys::M, IE_Pressed, this, &ALFPlayerController::ToggleMap);
+		InputComponent->BindKey(EKeys::C, IE_Pressed, this, &ALFPlayerController::ToggleCrafting);
 	}
 }
 
@@ -151,6 +441,10 @@ void ALFPlayerController::ToggleChat()
 	{
 		CloseMap();
 	}
+	if (CraftingWidget && CraftingWidget->IsPanelOpen())
+	{
+		CloseCrafting();
+	}
 	OpenChat();
 }
 
@@ -229,6 +523,11 @@ void ALFPlayerController::HandleEscape()
 	if (MapWidget && MapWidget->IsPanelOpen())
 	{
 		CloseMap();
+		return;
+	}
+	if (CraftingWidget && CraftingWidget->IsPanelOpen())
+	{
+		CloseCrafting();
 		return;
 	}
 	OpenSettings();
@@ -362,6 +661,10 @@ void ALFPlayerController::ToggleInventory()
 	{
 		CloseSettings();
 	}
+	if (CraftingWidget && CraftingWidget->IsPanelOpen())
+	{
+		CloseCrafting();
+	}
 	OpenInventory();
 }
 
@@ -441,6 +744,10 @@ void ALFPlayerController::ToggleMap()
 	{
 		CloseInventory();
 	}
+	if (CraftingWidget && CraftingWidget->IsPanelOpen())
+	{
+		CloseCrafting();
+	}
 	OpenMap();
 }
 
@@ -490,4 +797,87 @@ void ALFPlayerController::CloseMap()
 bool ALFPlayerController::IsMapPanelOpen() const
 {
 	return MapWidget && MapWidget->IsPanelOpen();
+}
+
+void ALFPlayerController::ToggleCrafting()
+{
+	if (!IsLocalController())
+	{
+		return;
+	}
+
+	if (CraftingWidget && CraftingWidget->IsPanelOpen())
+	{
+		CloseCrafting();
+		return;
+	}
+	if (ChatWidget && ChatWidget->IsChatOpen())
+	{
+		CloseChat();
+	}
+	if (TradeWidget && TradeWidget->IsPanelOpen())
+	{
+		CloseTrade();
+	}
+	if (SettingsWidget && SettingsWidget->IsPanelOpen())
+	{
+		CloseSettings();
+	}
+	if (InventoryWidget && InventoryWidget->IsPanelOpen())
+	{
+		CloseInventory();
+	}
+	if (MapWidget && MapWidget->IsPanelOpen())
+	{
+		CloseMap();
+	}
+	OpenCrafting();
+}
+
+void ALFPlayerController::OpenCrafting()
+{
+	if (!IsLocalController())
+	{
+		return;
+	}
+
+	if (!CraftingWidget)
+	{
+		CraftingWidget = CreateWidget<ULFCraftingWidget>(this, ULFCraftingWidget::StaticClass());
+		if (CraftingWidget)
+		{
+			CraftingWidget->AddToViewport(19);
+		}
+	}
+	if (!CraftingWidget)
+	{
+		return;
+	}
+
+	CraftingWidget->SetPanelOpen(true);
+	bShowMouseCursor = true;
+
+	FInputModeGameAndUI Mode;
+	Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+	Mode.SetHideCursorDuringCapture(false);
+	Mode.SetWidgetToFocus(CraftingWidget->TakeWidget());
+	SetInputMode(Mode);
+}
+
+void ALFPlayerController::CloseCrafting()
+{
+	if (CraftingWidget)
+	{
+		CraftingWidget->SetPanelOpen(false);
+	}
+	if (IsLocalController())
+	{
+		bShowMouseCursor = false;
+		SetInputMode(FInputModeGameOnly());
+	}
+}
+
+bool ALFPlayerController::IsCraftingPanelOpen() const
+{
+	return CraftingWidget && CraftingWidget->IsPanelOpen();
 }

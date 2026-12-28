@@ -50,6 +50,9 @@ public:
 	/** Highest sequence the backend has acknowledged for this character; 0 until a save lands. */
 	int32 GetLastStoredSequence() const { return LastStoredSequence; }
 
+	/** The character id this component loaded or saves under (empty until an identity resolves). */
+	const FString& GetCharacterId() const { return CharacterId; }
+
 	/** Human-readable status for the HUD, e.g. "saved seq 4" or "offline". */
 	FString GetStatusText() const { return StatusText; }
 
@@ -58,6 +61,14 @@ public:
 
 	/** Applies a loaded document to the owning character. Server-only. */
 	void ApplyDocumentToOwner(const struct FLFNakamaCharacterDoc& Doc);
+
+	/**
+	 * Server-only. Called when the game server receives the signed-in account session for this
+	 * character's controller. If the component was waiting for it, the account-backed load starts.
+	 */
+	void OnAccountSessionAvailable();
+	/** Server-only. Reverts to the guest/dev character after a sign-out. */
+	void OnAccountSessionCleared();
 
 	/**
 	 * Server-only. Submits lf_trade_offer as this character's authenticated account (the offerer):
@@ -110,6 +121,7 @@ public:
 
 private:
 	void ConnectAndLoad();
+	void ApplyAccountSessionChange();
 	void HandleAuthResult(bool bSuccess, const FString& Error);
 	void HandleLoadedDocument(bool bTransportOk, const FString& JsonPayload);
 	void SendDocument();
@@ -136,4 +148,14 @@ private:
 	int32 SaveRetriesLeft = 1;
 	int32 IdentityAttempts = 0;
 	FTimerHandle IdentityRetryTimer;
+
+	/** True once this component is loading/saving through the signed-in account session. */
+	bool bUsingAccountSession = false;
+	/** Display name chosen for the selected character (the account's own name, not "Acct-..."). */
+	FString AccountCharacterName;
+	/** How many 0.5 s ticks we have waited for the account session to reach the server. */
+	int32 AccountSessionWaitAttempts = 0;
+	/** Set while an account switch is queued for the next tick. */
+	bool bAccountSessionChangePending = false;
+	FTimerHandle AccountSwitchTimer;
 };

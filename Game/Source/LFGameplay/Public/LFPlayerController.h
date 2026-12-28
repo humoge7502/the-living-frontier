@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/PlayerController.h"
+#include "TimerManager.h"
 #include "LFPlayerController.generated.h"
 
 class ULFTradeWidget;
@@ -10,6 +11,7 @@ class ULFSettingsWidget;
 class ULFMainMenuWidget;
 class ULFInventoryWidget;
 class ULFMapWidget;
+class ULFCraftingWidget;
 
 /**
  * Project player controller. Its only addition over APlayerController is the trading panel:
@@ -68,7 +70,49 @@ public:
 	void CloseMap();
 	bool IsMapPanelOpen() const;
 
+	/** Crafting panel (C): opens or closes the local workbench recipe panel. */
+	void ToggleCrafting();
+	void OpenCrafting();
+	void CloseCrafting();
+	bool IsCraftingPanelOpen() const;
+
+	/**
+	 * Account session handed from the signed-in front-end to the game server. The local
+	 * controller reads ULFAccountSubsystem and provides the Nakama session token, the account id
+	 * and the selected character to the server's copy of this controller. Server-authoritative
+	 * persistence then joins that session instead of using the dev name bridge (KI-018).
+	 * On the server these fields are only ever set by the RPC below (or directly on a listen
+	 * host); they are never replicated to other clients.
+	 */
+	UFUNCTION(Server, Reliable, WithValidation)
+	void ServerProvideAccountSession(const FString& InToken, const FString& InUserId, const FString& InEmail,
+		const FString& InCharacterId, const FString& InCharacterName);
+
+	bool HasAccountSession() const { return bHasAccountSession; }
+	const FString& GetAccountSessionToken() const { return AccountSessionToken; }
+	const FString& GetAccountUserId() const { return AccountUserId; }
+	const FString& GetAccountEmail() const { return AccountEmail; }
+	const FString& GetSelectedCharacterId() const { return SelectedAccountCharacterId; }
+	const FString& GetSelectedCharacterName() const { return SelectedAccountCharacterName; }
+
+	/** Re-sends the local account session (call after sign-in or character selection). */
+	void RefreshAccountSession();
+
+	/** Server-authoritative sign-out: reverts this pawn's persistence to the guest character. */
+	void ClearAccountSession();
+
+	/** Headless end-to-end account check, enabled only by -lfaccounttest=<email>:<password>. */
+	void RunAccountSelfTest(const FString& Credentials);
+
 private:
+	/** Sends the local subsystem's account session to the server (no-op without one). */
+	void TryProvideAccountSession();
+	void FinishAccountSelfTest();
+	void AccountSelfTestSaveNow();
+	void AccountSelfTestReport(const FString& Stage, bool bPass);
+	void AccountSelfTestReportFinal();
+	void AccountSelfTestQuit();
+
 	UPROPERTY()
 	TObjectPtr<ULFTradeWidget> TradeWidget;
 
@@ -86,4 +130,21 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<ULFMapWidget> MapWidget;
+
+	UPROPERTY()
+	TObjectPtr<ULFCraftingWidget> CraftingWidget;
+
+	bool bHasAccountSession = false;
+	FString AccountSessionToken;
+	FString AccountUserId;
+	FString AccountEmail;
+	FString SelectedAccountCharacterId;
+	FString SelectedAccountCharacterName;
+
+	int32 AccountSessionSendAttempts = 0;
+	FTimerHandle AccountSessionSendTimer;
+
+	bool bAccountSelfTest = false;
+	FString AccountSelfTestExpectedCharacterId;
+	int32 AccountSelfTestStage = 0;
 };

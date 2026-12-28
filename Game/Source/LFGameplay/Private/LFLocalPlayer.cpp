@@ -1,5 +1,7 @@
 #include "LFLocalPlayer.h"
 
+#include "Engine/GameInstance.h"
+#include "LFAccountSubsystem.h"
 #include "LFGameplay.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Misc/CommandLine.h"
@@ -59,6 +61,27 @@ FString ULFLocalPlayer::GetNickname() const
 	if (FParse::Param(FCommandLine::Get(), TEXT("lfephemeralidentity")))
 	{
 		return Super::GetNickname();
+	}
+	// A signed-in account presents a stable identity derived from its Nakama user id. The "Acct-"
+	// prefix tells the server's persistence component that the real account session is on its
+	// way (ServerProvideAccountSession) and that the dev name bridge must not be used. The
+	// account-scoped character id is chosen separately on the menu; this is only the login name.
+	if (const UGameInstance* GameInstance = GetGameInstance())
+	{
+		if (const ULFAccountSubsystem* Account = GameInstance->GetSubsystem<ULFAccountSubsystem>())
+		{
+			if (Account->IsSignedIn())
+			{
+				FString CompactUid = Account->GetUserId();
+				CompactUid.ReplaceInline(TEXT("-"), TEXT(""));
+				if (CompactUid.Len() >= 8)
+				{
+					const FString AccountIdentity = FString::Printf(TEXT("Acct-%s"), *CompactUid.Left(8).ToUpper());
+					UE_LOG(LogLFGameplay, Log, TEXT("LF identity: signing in as %s (account %s)."), *AccountIdentity, *Account->GetEmail());
+					return AccountIdentity;
+				}
+			}
+		}
 	}
 	// ULocalPlayer::SpawnPlayActor / UPendingNetGame place this in the login URL's Name= option.
 	const FString Identity = GetOrCreateIdentity();

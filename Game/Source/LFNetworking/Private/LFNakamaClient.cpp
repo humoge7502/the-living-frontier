@@ -318,6 +318,31 @@ void ULFNakamaClient::HandleAuthResponse(bool bSuccess, const FString& Error, FL
 	OnDone.ExecuteIfBound(bSuccess, Error);
 }
 
+void ULFNakamaClient::AuthenticateWithSession(const FString& InToken, const FString& InUserId, FLFNakamaAuthDone OnDone)
+{
+	if (!FModuleManager::Get().IsModuleLoaded(TEXT("WebSockets")))
+	{
+		FModuleManager::LoadModuleChecked<FWebSocketsModule>(TEXT("WebSockets"));
+	}
+	if (!BaseUrl.Contains(TEXT("://")))
+	{
+		HandleAuthResponse(false,
+			FString::Printf(TEXT("backend base url is not configured (got '%s')"), *BaseUrl), OnDone);
+		return;
+	}
+	if (InToken.IsEmpty())
+	{
+		HandleAuthResponse(false, TEXT("no account session token was provided"), OnDone);
+		return;
+	}
+
+	Disconnect();
+	AuthToken = InToken;
+	UserId = InUserId.IsEmpty() ? UidFromToken(InToken) : InUserId;
+	UE_LOG(LogLFNetworking, Log, TEXT("Nakama: joining an existing account session (user %s) without password."), *UserId);
+	ConnectSocket(OnDone);
+}
+
 void ULFNakamaClient::ConnectSocket(FLFNakamaAuthDone OnDone)
 {
 	FString SocketUrl = BaseUrl;
