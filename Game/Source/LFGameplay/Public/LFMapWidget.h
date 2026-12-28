@@ -40,6 +40,8 @@ private:
 	UPROPERTY() TObjectPtr<UTextBlock> LegendText;
 	UPROPERTY() TObjectPtr<UTextBlock> PlayerLabel;
 	UPROPERTY() TArray<TObjectPtr<UTextBlock>> SiteLabels;
+	/** S = replicated structure, P = another player (replicated controllers). */
+	UPROPERTY() TArray<TObjectPtr<UTextBlock>> ObjectLabels;
 
 	bool bPanelOpen = false;
 };

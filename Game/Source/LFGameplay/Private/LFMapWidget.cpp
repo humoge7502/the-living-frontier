@@ -9,6 +9,8 @@
 #include "Components/VerticalBox.h"
 #include "EngineUtils.h"
 #include "LFDiscoverySite.h"
+#include "LFStructure.h"
+#include "GameFramework/PlayerController.h"
 #include "LivingFrontierCharacter.h"
 
 namespace
@@ -108,6 +110,12 @@ void ULFMapWidget::NativeConstruct()
 		SiteLabels.Add(MakeMarker(FString::FromInt(i + 1), 11, FLinearColor(1.f, 0.9f, 0.45f)));
 	}
 
+	// Structures (S) and other players (P): small markers, built at construct time and only repositioned.
+	for (int32 i = 0; i < 24; ++i)
+	{
+		ObjectLabels.Add(MakeMarker(FString(), 11, FLinearColor(0.6f, 1.f, 0.6f)));
+	}
+
 	UTextBlock* LegendTitle = AddText(TEXT("CHARTED SITES"), 13, FLinearColor(0.95f, 0.9f, 0.55f));
 	(void)LegendTitle;
 	LegendText = AddText(FString(), 11, FLinearColor(0.86f, 0.92f, 0.96f));
@@ -153,11 +161,6 @@ void ULFMapWidget::Refresh(ALivingFrontierCharacter* Character)
 		}
 	}
 
-	if (SummaryText)
-	{
-		SummaryText->SetText(FText::FromString(FString::Printf(TEXT("Charted: %d of %d sites"), Sites.Num(), TotalSites)));
-	}
-
 	const FVector PawnLoc = Character->GetActorLocation();
 	FString Legend;
 	for (int32 i = 0; i < SiteLabels.Num(); ++i)
@@ -198,5 +201,43 @@ void ULFMapWidget::Refresh(ALivingFrontierCharacter* Character)
 		{
 			MarkerSlot->SetPosition(ProjectToMap(PawnLoc));
 		}
+	}
+
+	// Structures (S) and other players (P): replicated actors only, no server query.
+	int32 ObjectIndex = 0;
+	int32 StructureCount = 0;
+	int32 PlayerCount = 0;
+	for (TActorIterator<ALFStructure> It(World); It; ++It)
+	{
+		if (ObjectIndex >= ObjectLabels.Num()) break;
+		UTextBlock* L = ObjectLabels[ObjectIndex];
+		if (!L) continue;
+		L->SetText(FText::FromString(TEXT("S")));
+		L->SetColorAndOpacity(FSlateColor(FLinearColor(0.6f, 1.f, 0.6f)));
+		L->SetVisibility(ESlateVisibility::HitTestInvisible);
+		if (UCanvasPanelSlot* ObjSlot = Cast<UCanvasPanelSlot>(L->Slot)) { ObjSlot->SetPosition(ProjectToMap(It->GetActorLocation())); }
+		++ObjectIndex; ++StructureCount;
+	}
+	for (FConstPlayerControllerIterator PCIt = World->GetPlayerControllerIterator(); PCIt; ++PCIt)
+	{
+		APlayerController* PC = PCIt->Get();
+		ALivingFrontierCharacter* Other = PC ? Cast<ALivingFrontierCharacter>(PC->GetPawn()) : nullptr;
+		if (!Other || Other == Character) continue;
+		if (ObjectIndex >= ObjectLabels.Num()) break;
+		UTextBlock* L = ObjectLabels[ObjectIndex];
+		if (!L) continue;
+		L->SetText(FText::FromString(TEXT("P")));
+		L->SetColorAndOpacity(FSlateColor(FLinearColor(0.95f, 0.6f, 1.f)));
+		L->SetVisibility(ESlateVisibility::HitTestInvisible);
+		if (UCanvasPanelSlot* ObjSlot = Cast<UCanvasPanelSlot>(L->Slot)) { ObjSlot->SetPosition(ProjectToMap(Other->GetActorLocation())); }
+		++ObjectIndex; ++PlayerCount;
+	}
+	for (int32 i = ObjectIndex; i < ObjectLabels.Num(); ++i)
+	{
+		if (ObjectLabels[i]) { ObjectLabels[i]->SetVisibility(ESlateVisibility::Collapsed); }
+	}
+	if (SummaryText)
+	{
+		SummaryText->SetText(FText::FromString(FString::Printf(TEXT("Charted: %d of %d sites   |   S structures: %d   |   P other players: %d"), Sites.Num(), TotalSites, StructureCount, PlayerCount)));
 	}
 }

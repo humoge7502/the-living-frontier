@@ -400,3 +400,9 @@ Supersedes the snapshots above.
 - KNOWN_ISSUES: fully resolved items moved out of the "Open" table into Resolved (15 open, 18
   resolved); partially resolved items stay open. PRODUCTION_ROADMAP's stale "nothing persists yet"
   status paragraph updated to the current implementation. Docs only.
+## 2026-12-28 - map structure / player markers (T-070)
+
+- The map plan now also shows green "S" markers for replicated structures and magenta "P" markers
+  for other players, plus counts in the summary line. 25/25 harness gates PASS (includes the
+  other agent's mission panel gate). Evidence:
+  `Documentation/AUDITS/2026-12-28-map-structure-player-markers.md`.
