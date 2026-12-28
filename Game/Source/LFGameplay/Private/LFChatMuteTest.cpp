@@ -1,0 +1,134 @@
+#include "LFChatWidget.h"
+#include "LFChatRelay.h"
+#include "Misc/AutomationTest.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+/**
+ * Unit tests for the client-local chat commands (mute list) in ULFChatWidget.
+ *
+ * These exercise the pure static logic only: command parsing/feedback and the transcript
+ * filter. They never create a widget, touch the relay or the network. "/mute <name>" is a
+ * private display preference; the server-side relay is unchanged and still owns what is
+ * published.
+ */
+namespace
+{
+	FLFChatLine MakeChatLine(const TCHAR* Speaker, const TCHAR* Text, int32 Seq)
+	{
+		FLFChatLine Line;
+		Line.Speaker = Speaker;
+		Line.Text = Text;
+		Line.Seq = Seq;
+		return Line;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FLFChatMuteCommandTest,
+	"LivingFrontier.Chat.MuteLocalCommands",
+	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FLFChatMuteCommandTest::RunTest(const FString& Parameters)
+{
+	TSet<FString> Muted;
+	FString Notice;
+
+	// Ordinary lines are not local commands and must still be sent to the server.
+	TestFalse(TEXT("ordinary text is not a local command"), ULFChatWidget::ApplyLocalCommand(TEXT("hello world"), Muted, Notice));
+	TestEqual(TEXT("ordinary text mutes nobody"), Muted.Num(), 0);
+
+	// /mute is consumed locally and stored lower-case.
+	TestTrue(TEXT("/mute is consumed locally"), ULFChatWidget::ApplyLocalCommand(TEXT("/mute Pathfinder"), Muted, Notice));
+	TestTrue(TEXT("muted name is stored lower-case"), Muted.Contains(TEXT("pathfinder")));
+	TestTrue(TEXT("notice says the speaker was muted"), Notice.Contains(TEXT("Muted")));
+
+	// Case-insensitive command, surrounding spaces and optional quotes.
+	TestTrue(TEXT("/MUTE with quotes is consumed"), ULFChatWidget::ApplyLocalCommand(TEXT("  /MUTE \"Pilot-X\"  "), Muted, Notice));
+	TestTrue(TEXT("quoted name stored lower-case"), Muted.Contains(TEXT("pilot-x")));
+	TestEqual(TEXT("two speakers muted"), Muted.Num(), 2);
+
+	// World announcements cannot be muted.
+	TestTrue(TEXT("/mute FRONTIER is consumed"), ULFChatWidget::ApplyLocalCommand(TEXT("/mute FRONTIER"), Muted, Notice));
+	TestFalse(TEXT("FRONTIER is not muted"), Muted.Contains(TEXT("frontier")));
+	TestTrue(TEXT("notice explains FRONTIER cannot be muted"), Notice.Contains(TEXT("cannot be muted")));
+
+	// Missing argument: usage message, no change.
+	TestTrue(TEXT("/mute with no name is consumed"), ULFChatWidget::ApplyLocalCommand(TEXT("/mute"), Muted, Notice));
+	TestTrue(TEXT("usage notice for missing name"), Notice.Contains(TEXT("Usage")));
+	TestEqual(TEXT("no speaker added by a usage error"), Muted.Num(), 2);
+
+	// /muted lists both names (sorted, lower-case keys).
+	TestTrue(TEXT("/muted is consumed"), ULFChatWidget::ApplyLocalCommand(TEXT("/muted"), Muted, Notice));
+	TestTrue(TEXT("list contains first name"), Notice.Contains(TEXT("pathfinder")));
+	TestTrue(TEXT("list contains second name"), Notice.Contains(TEXT("pilot-x")));
+
+	// /unmute restores; unknown names get a notice.
+	TestTrue(TEXT("/unmute is consumed"), ULFChatWidget::ApplyLocalCommand(TEXT("/unmute Pathfinder"), Muted, Notice));
+	TestFalse(TEXT("speaker removed from the mute list"), Muted.Contains(TEXT("pathfinder")));
+	TestEqual(TEXT("one speaker left muted"), Muted.Num(), 1);
+	TestTrue(TEXT("/unmute of an unknown name is consumed"), ULFChatWidget::ApplyLocalCommand(TEXT("/unmute Nobody"), Muted, Notice));
+	TestTrue(TEXT("unknown unmute notice"), Notice.Contains(TEXT("not muted")));
+
+	// Unknown commands and /help are consumed locally and never sent to the relay.
+	TestTrue(TEXT("unknown slash command is consumed"), ULFChatWidget::ApplyLocalCommand(TEXT("/dance"), Muted, Notice));
+	TestTrue(TEXT("unknown command notice"), Notice.Contains(TEXT("Unknown command")));
+	TestTrue(TEXT("/help is consumed"), ULFChatWidget::ApplyLocalCommand(TEXT("/help"), Muted, Notice));
+	TestTrue(TEXT("help mentions /mute"), Notice.Contains(TEXT("/mute")));
+
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FLFChatMuteTranscriptTest,
+	"LivingFrontier.Chat.TranscriptMuteFilter",
+	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FLFChatMuteTranscriptTest::RunTest(const FString& Parameters)
+{
+	TArray<FLFChatLine> Lines;
+	Lines.Add(MakeChatLine(TEXT("Pathfinder"), TEXT("hello"), 1));
+	Lines.Add(MakeChatLine(TEXT("FRONTIER"), TEXT("Aether Bloom has begun"), 2));
+	Lines.Add(MakeChatLine(TEXT("pilot-x"), TEXT("spam"), 3));
+
+	// No mutes: all three lines are shown.
+	const FString All = ULFChatWidget::BuildTranscript(Lines, TSet<FString>());
+	TestTrue(TEXT("all lines shown when nothing is muted"), All.Contains(TEXT("Pathfinder: hello")) && All.Contains(TEXT("FRONTIER: Aether Bloom has begun")) && All.Contains(TEXT("pilot-x: spam")));
+
+	// Mute Pathfinder: its line is hidden, the announcement and the other player stay.
+	TSet<FString> Muted;
+	Muted.Add(TEXT("pathfinder"));
+	const FString Filtered = ULFChatWidget::BuildTranscript(Lines, Muted);
+	TestFalse(TEXT("muted speaker's line is hidden"), Filtered.Contains(TEXT("Pathfinder: hello")));
+	TestTrue(TEXT("world announcement is never hidden"), Filtered.Contains(TEXT("FRONTIER: Aether Bloom has begun")));
+	TestTrue(TEXT("unmuted speaker is still shown"), Filtered.Contains(TEXT("pilot-x: spam")));
+
+	// Mute both players: the world announcement still shows.
+	Muted.Add(TEXT("pilot-x"));
+	const FString OnlySystem = ULFChatWidget::BuildTranscript(Lines, Muted);
+	TestFalse(TEXT("second muted speaker hidden"), OnlySystem.Contains(TEXT("pilot-x: spam")));
+	TestTrue(TEXT("announcement still shown with all players muted"), OnlySystem.Contains(TEXT("Aether Bloom has begun")));
+
+	// Empty transcript message.
+	TestTrue(TEXT("empty transcript text"), ULFChatWidget::BuildTranscript(TArray<FLFChatLine>(), TSet<FString>()).Contains(TEXT("No messages yet")));
+
+	// Only player lines, all muted: explanatory message rather than a blank panel.
+	TArray<FLFChatLine> OnlyPlayer;
+	OnlyPlayer.Add(MakeChatLine(TEXT("Pathfinder"), TEXT("hello"), 1));
+	const FString Hidden = ULFChatWidget::BuildTranscript(OnlyPlayer, Muted);
+	TestTrue(TEXT("all-hidden message explains the mute"), Hidden.Contains(TEXT("hidden")));
+
+	// A muted name containing spaces (stored lower-case) also filters correctly.
+	TSet<FString> Spaced;
+	Spaced.Add(TEXT("pilot x"));
+	TArray<FLFChatLine> SpacedLines;
+	SpacedLines.Add(MakeChatLine(TEXT("Pilot X"), TEXT("hi"), 4));
+	SpacedLines.Add(MakeChatLine(TEXT("Pilot X2"), TEXT("still here"), 5));
+	const FString SpacedOut = ULFChatWidget::BuildTranscript(SpacedLines, Spaced);
+	TestFalse(TEXT("display name with a space is muted"), SpacedOut.Contains(TEXT("Pilot X: hi")));
+	TestTrue(TEXT("a different name with the same prefix is not muted"), SpacedOut.Contains(TEXT("Pilot X2: still here")));
+
+	return true;
+}
+
+#endif // WITH_DEV_AUTOMATION_TESTS

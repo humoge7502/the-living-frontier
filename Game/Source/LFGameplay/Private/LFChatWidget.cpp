@@ -55,7 +55,7 @@ void ULFChatWidget::NativeConstruct()
 	Box->AddChildToVerticalBox(InputBox);
 	InputBox->OnTextCommitted.AddDynamic(this, &ULFChatWidget::OnTextCommitted);
 
-	HintText = AddText(TEXT("Enter to send  -  Esc to leave chat"), 10, FLinearColor(0.55f, 0.64f, 0.70f));
+	HintText = AddText(TEXT("Enter to send  -  Esc to leave chat  -  /mute <name> hides a speaker on this client, /unmute <name> restores, /help lists commands"), 10, FLinearColor(0.55f, 0.64f, 0.70f));
 
 	// A hidden panel is not constructed lazily: it stays in the viewport so the transcript is
 	// already there the instant it opens, and hiding costs nothing.
@@ -83,6 +83,18 @@ void ULFChatWidget::SubmitCurrentText()
 
 	if (Typed.IsEmpty())
 	{
+		return;
+	}
+
+	// Lines starting with "/" are local chat commands (mute list / help). They are answered on
+	// this client only and never sent to the server, so muting is a private preference that
+	// cannot be used to spam the relay or to claim a fake system message.
+	if (Typed.StartsWith(TEXT("/")))
+	{
+		FString Notice;
+		ApplyLocalCommand(Typed, MutedSpeakers, Notice);
+		LocalNotice = Notice;
+		RefreshTranscript();
 		return;
 	}
 
@@ -142,21 +154,123 @@ void ULFChatWidget::RefreshTranscript()
 	}
 
 	const ALFChatRelay* Relay = ALFChatRelay::Get(GetWorld());
-	if (!Relay || Relay->Lines.Num() == 0)
+	FString Text = Relay ? BuildTranscript(Relay->Lines, MutedSpeakers) : FString(TEXT("No messages yet."));
+	if (!LocalNotice.IsEmpty())
 	{
-		TranscriptText->SetText(FText::FromString(TEXT("No messages yet.")));
-		return;
+		Text = LocalNotice + TEXT("\n") + Text;
+	}
+	TranscriptText->SetText(FText::FromString(Text));
+}
+
+bool ULFChatWidget::ApplyLocalCommand(const FString& Typed, TSet<FString>& InOutMutedSpeakers, FString& OutNotice)
+{
+	const FString Line = Typed.TrimStartAndEnd();
+	if (!Line.StartsWith(TEXT("/")))
+	{
+		return false;
 	}
 
-	FString Joined;
-	for (const FLFChatLine& Line : Relay->Lines)
+	// FString::Split leaves its out-parameters untouched when the separator is absent, so seed
+	// Command with the whole body: "/muted" and "/help" have no argument and must still parse.
+	const FString Body = Line.Mid(1);
+	FString Command = Body;
+	FString Argument;
+	Body.Split(TEXT(" "), &Command, &Argument);
+	Command = Command.ToLower();
+	Argument = Argument.TrimStartAndEnd();
+	// Quoted names let a player mute a display name that contains spaces.
+	if (Argument.Len() >= 2 && Argument.StartsWith(TEXT("\"")) && Argument.EndsWith(TEXT("\"")))
 	{
+		Argument = Argument.Mid(1, Argument.Len() - 2).TrimStartAndEnd();
+	}
+	const FString Key = Argument.ToLower();
+
+	if (Command == TEXT("mute"))
+	{
+		if (Argument.IsEmpty())
+		{
+			OutNotice = TEXT("Usage: /mute <player name>");
+		}
+		else if (Key == TEXT("frontier"))
+		{
+			OutNotice = TEXT("FRONTIER announcements cannot be muted.");
+		}
+		else
+		{
+			InOutMutedSpeakers.Add(Key);
+			OutNotice = FString::Printf(TEXT("Muted %s on this client. Their messages are hidden from your chat panel; /unmute %s restores them."), *Argument, *Argument);
+		}
+		return true;
+	}
+	if (Command == TEXT("unmute"))
+	{
+		if (Argument.IsEmpty())
+		{
+			OutNotice = TEXT("Usage: /unmute <player name>");
+		}
+		else if (InOutMutedSpeakers.Remove(Key) > 0)
+		{
+			OutNotice = FString::Printf(TEXT("Unmuted %s."), *Argument);
+		}
+		else
+		{
+			OutNotice = FString::Printf(TEXT("%s is not muted."), *Argument);
+		}
+		return true;
+	}
+	if (Command == TEXT("muted"))
+	{
+		if (InOutMutedSpeakers.Num() == 0)
+		{
+			OutNotice = TEXT("No players are muted.");
+		}
+		else
+		{
+			TArray<FString> Names;
+			Names.Reserve(InOutMutedSpeakers.Num());
+			for (const FString& Name : InOutMutedSpeakers)
+			{
+				Names.Add(Name);
+			}
+			Names.Sort();
+			OutNotice = FString::Printf(TEXT("Muted (%d): %s"), Names.Num(), *FString::Join(Names, TEXT(", ")));
+		}
+		return true;
+	}
+	if (Command == TEXT("help"))
+	{
+		OutNotice = TEXT("Local commands: /mute <name> hides a player's lines on this client, /unmute <name> restores them, /muted lists them. Any other text is sent to everyone.");
+		return true;
+	}
+	OutNotice = FString::Printf(TEXT("Unknown command /%s. Try /help."), *Command);
+	return true;
+}
+
+FString ULFChatWidget::BuildTranscript(const TArray<FLFChatLine>& Lines, const TSet<FString>& InMutedSpeakers)
+{
+	if (Lines.Num() == 0)
+	{
+		return TEXT("No messages yet.");
+	}
+	FString Joined;
+	for (const FLFChatLine& Line : Lines)
+	{
+		// World announcements (speaker FRONTIER) are never hidden: losing an event warning is worse
+		// than reading a line the player asked to hide.
+		const bool bSystem = Line.Speaker.Equals(TEXT("FRONTIER"), ESearchCase::IgnoreCase);
+		if (!bSystem && InMutedSpeakers.Contains(Line.Speaker.ToLower()))
+		{
+			continue;
+		}
 		if (!Joined.IsEmpty())
 		{
 			Joined.Append(TEXT("\n"));
 		}
 		Joined.Append(FString::Printf(TEXT("%s: %s"), *Line.Speaker, *Line.Text));
 	}
-
-	TranscriptText->SetText(FText::FromString(Joined));
+	if (Joined.IsEmpty())
+	{
+		return TEXT("Every recent message is hidden by a local mute. Use /unmute <name> to restore them.");
+	}
+	return Joined;
 }

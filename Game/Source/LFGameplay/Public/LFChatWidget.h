@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
 #include "Components/EditableTextBox.h"
+#include "LFChatRelay.h"
 #include "LFChatWidget.generated.h"
 
 class UTextBlock;
@@ -38,6 +39,25 @@ public:
 	/** Submits the current box contents and clears it. Empty submissions are ignored locally too. */
 	void SubmitCurrentText();
 
+	/** Speakers muted locally on this client (lowercased keys). Exposed for the automation tests. */
+	const TSet<FString>& GetMutedSpeakers() const { return MutedSpeakers; }
+
+	/**
+	 * Handles a typed line that is a local chat command. Returns true when the line was consumed
+	 * locally and must NOT be sent to the server; OutNotice receives the feedback text to show.
+	 * Commands: /mute <name>, /unmute <name>, /muted, /help. Any other "/..." line is an unknown
+	 * command and is consumed locally too. Names are matched case-insensitively (stored lowercased).
+	 * FRONTIER (world announcements) can never be muted. Static/pure so automation tests can
+	 * exercise it without constructing a widget.
+	 */
+	static bool ApplyLocalCommand(const FString& Typed, TSet<FString>& InOutMutedSpeakers, FString& OutNotice);
+
+	/**
+	 * Builds the transcript text from the relay's lines, hiding lines whose speaker is muted.
+	 * FRONTIER announcements are never hidden. Static/pure so automation tests can exercise it.
+	 */
+	static FString BuildTranscript(const TArray<FLFChatLine>& Lines, const TSet<FString>& InMutedSpeakers);
+
 private:
 	/** Bound to the input box: Enter submits the line, any other commit just drops the text. */
 	UFUNCTION()
@@ -49,6 +69,12 @@ private:
 	UPROPERTY() TObjectPtr<UEditableTextBox> InputBox;
 
 	bool bChatOpen = false;
+
+	/** Speakers this client has muted for this session. A local preference; nothing is sent to the server. */
+	TSet<FString> MutedSpeakers;
+
+	/** Feedback for the last local command, shown at the top of the transcript until the next one. */
+	FString LocalNotice;
 
 	/** Relay revision last rendered, so the transcript only rebuilds when a line arrives. */
 	int32 RevisionSeen = -1;
