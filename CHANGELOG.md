@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 2026-12-28 - HUD shows the Field Medkit count (T-083)
+- `ULFGameHUDWidget` now shows `Ferrite Shard: N | Field Medkit: M (H use)` in the HUD resource line,
+  read from the replicated inventory every tick.
+- Verified: Win64 build; 2-client 100 s harness 26/26 gates PASS, authority 11/0. Not asserted: rendered
+  pixels. Evidence: `Documentation/AUDITS/2026-12-28-hud-medkit-count.md`.
+
 ## 2026-12-28 - Field Medkit: craftable healing consumable (T-081)
 - `ALFWorkbench::TryCraftMedkit` crafts a **Field Medkit** (`Medkit` inventory stack) for 2 × FerriteShard,
   max 5 carried, +60 XP; `ALivingFrontierCharacter::TryUseMedkit` (UseMedkit action, H) consumes one to

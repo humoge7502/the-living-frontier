@@ -345,7 +345,9 @@ void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 	}
 
 	FerriteText->SetText(FText::FromString(
-		FString::Printf(TEXT("Ferrite Shard: %d"), Character->GetResourceCount(TEXT("FerriteShard")))));
+		FString::Printf(TEXT("Ferrite Shard: %d   |   Field Medkit: %d (H use)"),
+			Character->GetResourceCount(TEXT("FerriteShard")),
+			Character->GetResourceCount(TEXT("Medkit")))));
 
 	// Harvest tick: the replicated count rising is the one signal every machine shares, so the
 	// sound hangs off it rather than off the server-only harvest function (which would leave

@@ -445,3 +445,7 @@ Supersedes the snapshots above.
   Medkit button; inventory label "Field Medkit"; HUD controls line lists H medkit.
 - Verified: Win64 build; 2-client 100 s harness 26/26 gates PASS, authority checks 11 passed / 0 failed
   (new authority check 12). Evidence: `Documentation/AUDITS/2026-12-28-field-medkit-r3.md`.
+## 2026-12-28 - HUD shows the Field Medkit count (T-083)
+- HUD resource line now reads `Ferrite Shard: N | Field Medkit: M (H use)` from the replicated
+  inventory each tick. Verified: Win64 build; 2-client 100 s harness 26/26 gates PASS, authority 11/0.
+  Not asserted: rendered pixels. Evidence: `Documentation/AUDITS/2026-12-28-hud-medkit-count.md`.
