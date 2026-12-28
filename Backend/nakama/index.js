@@ -58,6 +58,8 @@ var MAX_INVENTORY_ENTRIES = 64;
  * single storage record.
  */
 var MAX_DISCOVERIES = 128;
+/** Maximum characters one account may own. Bounded so the selection list stays small. */
+var MAX_CHARACTERS = 8;
 /**
  * Cap on persisted player-built structures. Each entry is ~90 bytes of JSON, so 200 keeps the
  * whole document comfortably inside a single storage record while still being far more than any
@@ -87,6 +89,16 @@ function isSafeId(value) {
         return false;
     }
     return /^[A-Za-z0-9_-]+$/.test(value);
+}
+
+/** Lowercase hex from the runtime RNG. Used only for opaque ids, not for secrets. */
+function randomHex(length) {
+    var out = '';
+    var alphabet = '0123456789abcdef';
+    for (var i = 0; i < length; i++) {
+        out += alphabet[Math.floor(Math.random() * alphabet.length)];
+    }
+    return out;
 }
 
 function isFiniteNumber(value) {
@@ -547,6 +559,134 @@ var loadCharacter = function (ctx, logger, nk, payload) {
         return JSON.stringify({ ok: true, found: false });
     }
     return JSON.stringify({ ok: true, found: true, character: existing.value });
+};
+
+/**
+ * Reads every character record belonging to one account.
+ *
+ * The JavaScript runtime's storageList has returned either the object array or a
+ * { objects, cursor } page depending on the version; accept both and follow the cursor.
+ * Callers always pass their own ctx.userId, so this can never read another account's rows.
+ */
+function listCharacterObjects(nk, userId) {
+    var objects = [];
+    var cursor = '';
+    for (var page = 0; page < 16; page++) {
+        var result = nk.storageList(userId, COLLECTION, 100, cursor);
+        var batch = Array.isArray(result) ? result : (result && Array.isArray(result.objects) ? result.objects : []);
+        objects = objects.concat(batch);
+        cursor = (!Array.isArray(result) && result && typeof result.cursor === 'string') ? result.cursor : '';
+        if (!cursor) {
+            break;
+        }
+    }
+    return objects;
+}
+
+/**
+ * lf_list_characters
+ * Body: ignored (may be empty). Returns { ok, characters: [{ characterId, name, level, xp, seq, updatedAt }] }
+ * for the calling account only. No inventories or positions are included: this is the
+ * character-selection summary, not the save document.
+ */
+var listCharacters = function (ctx, logger, nk, payload) {
+    var objects = listCharacterObjects(nk, ctx.userId);
+    var summaries = [];
+    for (var i = 0; i < objects.length; i++) {
+        var value = objects[i] && objects[i].value;
+        if (!value || !isSafeId(value.characterId)) {
+            continue;
+        }
+        summaries.push({
+            characterId: value.characterId,
+            name: typeof value.name === 'string' ? value.name : value.characterId,
+            level: isIntegerInRange(value.level, 1, MAX_LEVEL) ? value.level : 1,
+            xp: isIntegerInRange(value.xp, 0, MAX_XP) ? value.xp : 0,
+            seq: isIntegerInRange(value.seq, 0, 2147483647) ? value.seq : 0,
+            updatedAt: isIntegerInRange(value.updatedAt, 0, 9999999999) ? value.updatedAt : 0
+        });
+    }
+    summaries.sort(function (a, b) { return b.updatedAt - a.updatedAt; });
+    return JSON.stringify({ ok: true, characters: summaries });
+};
+
+/**
+ * lf_create_character
+ * Body: { "name": "..." }. Creates a fresh starter character for the calling account and
+ * returns { ok, character }. The server chooses the id (never the client) and enforces a
+ * per-account cap and unique display names (case-insensitive).
+ */
+var createCharacter = function (ctx, logger, nk, payload) {
+    var parsed;
+    try {
+        parsed = JSON.parse(payload);
+    } catch (e) {
+        return JSON.stringify(fail('invalid_json', 'payload is not valid JSON'));
+    }
+    if (!parsed || typeof parsed !== 'object') {
+        return JSON.stringify(fail('invalid_payload', 'payload must be a JSON object'));
+    }
+    var name = typeof parsed.name === 'string' ? parsed.name.trim() : '';
+    if (name.length < MIN_NAME || name.length > MAX_NAME) {
+        return JSON.stringify(fail('invalid_name', 'name must be 1-' + MAX_NAME + ' characters'));
+    }
+    if (/[\u0000-\u001f\u007f]/.test(name)) {
+        return JSON.stringify(fail('invalid_name', 'name must not contain control characters'));
+    }
+
+    var objects = listCharacterObjects(nk, ctx.userId);
+    if (objects.length >= MAX_CHARACTERS) {
+        return JSON.stringify(fail('too_many_characters', 'an account may own at most ' + MAX_CHARACTERS + ' characters'));
+    }
+    var lower = name.toLowerCase();
+    for (var i = 0; i < objects.length; i++) {
+        var other = objects[i] && objects[i].value;
+        if (other && typeof other.name === 'string' && other.name.toLowerCase() === lower) {
+            return JSON.stringify(fail('name_taken', 'a character with that name already exists'));
+        }
+    }
+
+    var characterId = '';
+    for (var attempt = 0; attempt < 8 && !characterId; attempt++) {
+        var candidate = 'char_' + randomHex(12);
+        if (!readCharacter(nk, ctx.userId, candidate)) {
+            characterId = candidate;
+        }
+    }
+    if (!characterId) {
+        return JSON.stringify(fail('id_unavailable', 'could not allocate a character id; retry'));
+    }
+
+    var record = {
+        characterId: characterId,
+        idempotencyKey: 'create_' + randomHex(16),
+        seq: 1,
+        name: name,
+        level: 1,
+        xp: 0,
+        credits: 0,
+        hasScanner: false,
+        position: { x: 0, y: 0, z: 250 },
+        inventory: [],
+        discoveries: [],
+        updatedAt: Math.floor(Date.now() / 1000)
+    };
+    try {
+        nk.storageWrite([{
+            collection: COLLECTION,
+            key: characterId,
+            userId: ctx.userId,
+            value: record,
+            permissionRead: 1,
+            permissionWrite: 0,
+            version: '*'
+        }]);
+    } catch (e) {
+        logger.warn('lf_create_character conflict for %s: %s', characterId, e);
+        return JSON.stringify(fail('conflict', 'character id collision; retry'));
+    }
+    audit(logger, nk, ctx.userId, characterId, 1, 'create');
+    return JSON.stringify({ ok: true, character: record });
 };
 
 /** lf_health - liveness + module identity, used by the smoke tests and ops checks. */
@@ -1081,6 +1221,8 @@ function InitModule(ctx, logger, nk, initializer) {
     initializer.registerRpc('lf_health', health);
     initializer.registerRpc('lf_save_character', saveCharacter);
     initializer.registerRpc('lf_load_character', loadCharacter);
+    initializer.registerRpc('lf_list_characters', listCharacters);
+    initializer.registerRpc('lf_create_character', createCharacter);
     initializer.registerRpc('lf_transfer_credits', transferCredits);
     initializer.registerRpc('lf_trade_offer', tradeOffer);
     initializer.registerRpc('lf_trade_accept', tradeAccept);
