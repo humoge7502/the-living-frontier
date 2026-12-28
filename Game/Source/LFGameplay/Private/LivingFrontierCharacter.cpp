@@ -152,6 +152,7 @@ void ALivingFrontierCharacter::SetupPlayerInputComponent(UInputComponent* Player
 	PlayerInputComponent->BindAction(TEXT("Sprint"), IE_Released, this, &ALivingFrontierCharacter::EndSprint);
 	PlayerInputComponent->BindAction(TEXT("Interact"), IE_Pressed, this, &ALivingFrontierCharacter::Interact);
 	PlayerInputComponent->BindAction(TEXT("Build"), IE_Pressed, this, &ALivingFrontierCharacter::BuildStructure);
+	PlayerInputComponent->BindAction(TEXT("BuildBeacon"), IE_Pressed, this, &ALivingFrontierCharacter::BuildBeacon);
 	PlayerInputComponent->BindAction(TEXT("Demolish"), IE_Pressed, this, &ALivingFrontierCharacter::DemolishStructure);
 	PlayerInputComponent->BindAction(TEXT("Scan"), IE_Pressed, this, &ALivingFrontierCharacter::Scan);
 	PlayerInputComponent->BindAction(TEXT("Journal"), IE_Pressed, this, &ALivingFrontierCharacter::ToggleJournal);
@@ -673,7 +674,17 @@ bool ALivingFrontierCharacter::ServerDemolish_Validate()
 
 void ALivingFrontierCharacter::ServerDemolish_Implementation()
 {
-	TryDemolishTarget(TraceInteractTarget());
+	// Diagnostics for the demolish probe (KI-027): the same reason the interact path logs its
+	// resolved target. Without it a failed probe cannot distinguish "the RPC never arrived" from
+	// "it arrived but the server-side re-trace resolved nothing / the wrong actor".
+	AActor* Target = TraceInteractTarget();
+	UE_LOG(LogLFGameplay, Log, TEXT("LF ServerDemolish: pawn '%s' at %s rot %s resolved target '%s' (%s)"),
+		*GetName(),
+		*GetActorLocation().ToCompactString(),
+		*GetActorRotation().ToCompactString(),
+		Target ? *Target->GetName() : TEXT("none"),
+		Target ? *Target->GetClass()->GetName() : TEXT("-"));
+	TryDemolishTarget(Target);
 }
 
 void ALivingFrontierCharacter::RequestSprint(bool bWantsSprint)
@@ -907,6 +918,8 @@ bool ALivingFrontierCharacter::TryDemolishTarget(AActor* Target)
 	ALFStructure* Structure = Cast<ALFStructure>(Target);
 	if (!Structure)
 	{
+		UE_LOG(LogLFGameplay, Warning, TEXT("LF Demolish: refused pawn '%s' - target '%s' is not a structure."),
+			*GetName(), *Target->GetName());
 		return false;
 	}
 
@@ -915,6 +928,8 @@ bool ALivingFrontierCharacter::TryDemolishTarget(AActor* Target)
 	const float MaxRange = InteractRangeCm + 150.f;
 	if (FVector::Dist(Structure->GetActorLocation(), GetActorLocation()) > MaxRange)
 	{
+		UE_LOG(LogLFGameplay, Warning, TEXT("LF Demolish: refused pawn '%s' - structure '%s' is %.0f cm away (max %.0f)."),
+			*GetName(), *Structure->GetStructureId(), FVector::Dist(Structure->GetActorLocation(), GetActorLocation()), MaxRange);
 		return false;
 	}
 
@@ -929,6 +944,11 @@ bool ALivingFrontierCharacter::TryDemolishTarget(AActor* Target)
 	{
 		// Dismantling returns half the build cost so a misplaced structure is not a total loss.
 		AddResource(RefundId, RefundAmount);
+	}
+	else if (!bDemolished)
+	{
+		UE_LOG(LogLFGameplay, Warning, TEXT("LF Demolish: refused pawn '%s' (owner id '%s') - structure '%s' is not owned by it (owner '%s')."),
+			*GetName(), *OwnerId, *Structure->GetStructureId(), *Structure->GetOwnerId());
 	}
 	return bDemolished;
 }
@@ -969,6 +989,40 @@ void ALivingFrontierCharacter::ServerBuild_Implementation()
 	TryBuildAt(Site);
 }
 
+void ALivingFrontierCharacter::BuildBeacon()
+{
+	if (!IsLocallyControlled())
+	{
+		return;
+	}
+
+	if (HasAuthority())
+	{
+		TryBuildAtType(FindBuildSite(), ELFStructureType::Beacon);
+		return;
+	}
+
+	// Client: ask the server. Like ServerBuild, the payload carries no type and no location, so a
+	// modified client can neither place a beacon for the habitat price nor choose where it lands.
+	ServerBuildBeacon();
+}
+
+bool ALivingFrontierCharacter::ServerBuildBeacon_Validate()
+{
+	// No payload to validate: the server re-derives the site and re-runs the cost gate itself.
+	return true;
+}
+
+void ALivingFrontierCharacter::ServerBuildBeacon_Implementation()
+{
+	const FVector Site = FindBuildSite();
+	UE_LOG(LogLFGameplay, Log, TEXT("LF ServerBuildBeacon: pawn '%s' at %s requested beacon at %s"),
+		*GetName(),
+		*GetActorLocation().ToCompactString(),
+		*Site.ToCompactString());
+	TryBuildAtType(Site, ELFStructureType::Beacon);
+}
+
 FVector ALivingFrontierCharacter::FindBuildSite() const
 {
 	// Placement is derived from the pawn, never from a client-supplied point. Forward is the
@@ -1002,6 +1056,13 @@ FVector ALivingFrontierCharacter::FindBuildSite() const
 
 AActor* ALivingFrontierCharacter::TryBuildAt(const FVector& Site)
 {
+	// The default build verb places a habitat. Kept as its own entry point because every existing
+	// caller (the ServerBuild RPC and the authority self-check) means "the normal structure".
+	return TryBuildAtType(Site, ELFStructureType::Habitat);
+}
+
+AActor* ALivingFrontierCharacter::TryBuildAtType(const FVector& Site, ELFStructureType Type)
+{
 	if (!HasAuthority() || !GetWorld())
 	{
 		return nullptr;
@@ -1019,19 +1080,23 @@ AActor* ALivingFrontierCharacter::TryBuildAt(const FVector& Site)
 	}
 
 	// Cost gate: refuse before spawning, so a failed build leaves no orphan actor behind.
+	//
+	// The price is per type, so it must NOT be read from the class defaults: the beacon is
+	// cheaper than the habitat, and gating on the default would refuse a player who can afford
+	// the beacon they asked for. The structure itself re-checks the same number when it charges.
 	const ALFStructure* Defaults = GetDefault<ALFStructure>();
-	if (!Defaults || GetResourceCount(Defaults->CostResourceId) < Defaults->CostAmount)
+	const FName CostId = Defaults ? Defaults->CostResourceId : FName(TEXT("FerriteShard"));
+	const int32 CostForBuild = ALFStructure::GetCostForType(Type);
+	if (GetResourceCount(CostId) < CostForBuild)
 	{
 		UE_LOG(LogLFGameplay, Warning, TEXT("LF Build: refused pawn '%s' - insufficient %s (have %d, need %d)."),
-			*GetName(), Defaults ? *Defaults->CostResourceId.ToString() : TEXT("resources"),
-			Defaults ? GetResourceCount(Defaults->CostResourceId) : 0,
-			Defaults ? Defaults->CostAmount : 0);
+			*GetName(), *CostId.ToString(), GetResourceCount(CostId), CostForBuild);
 		if (GEngine)
 		{
 			GEngine->AddOnScreenDebugMessage(-1, 3.f, FColor::Red,
 				FString::Printf(TEXT("Need %s to build (have %d)."),
-					Defaults ? *Defaults->GetCostDescription() : TEXT("resources"),
-					Defaults ? GetResourceCount(Defaults->CostResourceId) : 0));
+					*FString::Printf(TEXT("%d x %s"), CostForBuild, *CostId.ToString()),
+					GetResourceCount(CostId)));
 		}
 		return nullptr;
 	}
@@ -1045,6 +1110,12 @@ AActor* ALivingFrontierCharacter::TryBuildAt(const FVector& Site)
 		UE_LOG(LogLFGameplay, Warning, TEXT("LF Build: refused pawn '%s' - could not spawn at %s."),
 			*GetName(), *Site.ToCompactString());
 		return nullptr;
+	}
+
+	// Type before charge: TryCompleteConstruction reads CostAmount, which ConfigureAsBeacon sets.
+	if (Type == ELFStructureType::Beacon)
+	{
+		Built->ConfigureAsBeacon();
 	}
 
 	// Charging happens inside the structure so ownership and cost stay one transaction; if it

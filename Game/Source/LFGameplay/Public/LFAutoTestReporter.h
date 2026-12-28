@@ -77,6 +77,17 @@ public:
 	UPROPERTY(Replicated)
 	bool bDemolishProbeActive = false;
 
+	/**
+	 * World location the demolish probe aims at (the body of the probe structure, not its ground
+	 * origin). Replicated for the same reason as RpcProbeAimPoint: the server's attempt to turn a
+	 * remote client's pawn is overwritten by that client's next ServerMove, so the client itself
+	 * must aim its controller at the probe every tick while the flag is active. Without this the
+	 * server-side re-trace resolved the resource node or nothing and the demolish probe timed out
+	 * (KI-027 family).
+	 */
+	UPROPERTY(Replicated)
+	FVector DemolishProbeAimPoint = FVector::ZeroVector;
+
 	/** 1 once a client-originated ServerDemolish destroyed the probe structure. */
 	UPROPERTY(Replicated)
 	int32 DemolishProbePassed = 0;

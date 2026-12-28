@@ -491,3 +491,10 @@ Supersedes the snapshots above.
   from replicated inventory. Verified: Win64 build; 2-client 100 s harness 26/26 gates PASS,
   authority 11/0. Not asserted: rendered pixels. Evidence:
   `Documentation/AUDITS/2026-12-28-character-sheet-consumables.md`.
+
+## 2026-12-28 - second structure type: Aether Beacon (T-098)
+- `ALFStructure` gains a replicated `ELFStructureType { Habitat, Beacon }`. Shift+B builds an **Aether Beacon** (1.5 x 1.5 x 8 m mast) for 5 Ferrite Shard and 120 XP; the habitat is unchanged (4 x 4 x 3 m, 8 Ferrite Shard, 200 XP). The affordability gate reads the per-type price (`GetCostForType`), the structure re-checks the same number when charging, and demolish refunds half the type's price.
+- `TryBuildAtType` is the shared transaction; `BuildBeacon` + the no-payload `ServerBuildBeacon` RPC + `BuildBeacon` action (Shift+B); HUD controls line lists Shift+B beacon. The type round-trips through the existing world document with no schema change (beacon ids prefix `structb_`, habitat `struct_`; `RestoreOwnership` infers the type).
+- Authority check 13 builds a beacon through the production path and asserts type / 5-Ferrite charge / structure counter / 2-Ferrite half refund; authority count is now **12 passed / 0 failed**.
+- Fixed while verifying: `RestoreOwnership` set relative location on the root mesh (a live actor) and teleported restored structures and the demolish probe target to (0,0,150); the two corrupted world-document records were removed. `RestoreStructure` now pins the actor to `Record.Position` (also fixes a pre-existing +150 cm lift per restart). The demolish wire probe's client now aims at the replicated `DemolishProbeAimPoint`; `ServerDemolish` logs its resolved target and refusal reasons.
+- Verified: Win64 build (exe 22:47:25); 2-client 100 s harness 26/26 gates PASS, authority 12/0, demolish probe PASS. Not asserted: rendered beacon visuals. Evidence: `Documentation/AUDITS/2026-12-28-aether-beacon-structure.md`.

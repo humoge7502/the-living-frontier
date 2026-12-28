@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
+#include "LFStructure.h"
 #include "LFNakamaTypes.h"
 #include "LivingFrontierCharacter.generated.h"
 
@@ -136,6 +137,13 @@ public:
 	void BuildStructure();
 
 	/**
+	 * The beacon verb (Shift+B). Same client-asks/server-decides shape as BuildStructure(); the
+	 * only difference the server accepts is which type it places, and it re-derives the site.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "LF|Build")
+	void BuildBeacon();
+
+	/**
 	 * The demolish verb, bound to the Demolish input action. Client asks, server decides: the
 	 * server re-traces the target and re-validates range and ownership itself, so a modified
 	 * client can neither name an arbitrary building nor claim to be its owner.
@@ -169,6 +177,12 @@ public:
 	 */
 	UFUNCTION(BlueprintCallable, Category = "LF|Build")
 	AActor* TryBuildAt(const FVector& Site);
+
+	/**
+	 * Server-only construction of a specific structure type. Not a UFUNCTION: the type is chosen
+	 * by a shipped input action, never by a value the client can put on the wire.
+	 */
+	AActor* TryBuildAtType(const FVector& Site, ELFStructureType Type);
 
 	/** Structures this player has completed. Server-side count, used by the self-check. */
 	UFUNCTION(BlueprintCallable, Category = "LF|Build")
@@ -262,6 +276,10 @@ protected:
 	/** Client -> server build request. Carries no target: the server derives the site itself. */
 	UFUNCTION(Server, Reliable, WithValidation)
 	void ServerBuild();
+
+	/** Client -> server beacon build request. Carries no target: the server derives the site. */
+	UFUNCTION(Server, Reliable, WithValidation)
+	void ServerBuildBeacon();
 
 	/** Client -> server demolish request. Carries no target: the server re-traces the aiming pawn. */
 	UFUNCTION(Server, Reliable, WithValidation)

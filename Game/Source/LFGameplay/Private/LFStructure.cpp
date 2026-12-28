@@ -10,6 +10,29 @@
 #include "Net/UnrealNetwork.h"
 #include "UObject/ConstructorHelpers.h"
 
+namespace
+{
+	/** Persisted-id prefix per structure type. Habitat keeps the historical "struct_" so ids
+	 *  written by earlier builds still resolve to the same building. */
+	const TCHAR* const HabitatIdPrefix = TEXT("struct_");
+	const TCHAR* const BeaconIdPrefix = TEXT("structb_");
+
+	/** XP awarded for one structure of the given type. */
+	int32 XpForType(ELFStructureType Type)
+	{
+		// The habitat keeps its historical 200 XP so existing progression is unchanged; the cheaper
+		// beacon pays proportionally less.
+		return Type == ELFStructureType::Beacon ? 120 : 200;
+	}
+}
+
+int32 ALFStructure::GetCostForType(ELFStructureType Type)
+{
+	// The beacon is deliberately cheaper than the hut: it is the "claim the horizon" build, so a
+	// new player can put one down early, while the habitat stays the settlement-scale purchase.
+	return Type == ELFStructureType::Beacon ? 5 : 8;
+}
+
 ALFStructure::ALFStructure()
 {
 	PrimaryActorTick.bCanEverTick = false;
@@ -33,9 +56,16 @@ ALFStructure::ALFStructure()
 		Mesh->SetMaterial(0, RockMat.Object);
 	}
 
-	// A habitable hut footprint: wide enough to walk around, low enough to see over.
+	// Default (habitat) footprint and cost; ConfigureAsBeacon() swaps them before the charge.
+	CostAmount = GetCostForType(StructureType);
+	XpPerBuild = XpForType(StructureType);
+	// The cube's origin is its centre, so this root offset lifts it half its height above the spawn
+	// site. SpawnActor adds this offset to the requested site; the actor's GetActorLocation() is the
+	// box centre. NEVER call SetRelativeLocation on this root after spawn: on a live actor it sets
+	// the world position outright (it moved restored buildings to (0,0,150) - the bug that made the
+	// demolish probe miss its target). ConfigureAsBeacon() and RestoreOwnership() adjust with
+	// SetActorLocation instead.
 	Mesh->SetRelativeScale3D(FVector(4.f, 4.f, 3.f));
-	// The cube's origin is its centre, so lift it half its height to sit on the ground.
 	Mesh->SetRelativeLocation(FVector(0.f, 0.f, 150.f));
 
 	Mesh->SetCollisionObjectType(ECC_WorldDynamic);
@@ -52,6 +82,52 @@ void ALFStructure::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
 	DOREPLIFETIME(ALFStructure, OwnerCharacterName);
 	DOREPLIFETIME(ALFStructure, OwnerId);
 	DOREPLIFETIME(ALFStructure, StructureId);
+	DOREPLIFETIME(ALFStructure, StructureType);
+}
+
+void ALFStructure::ApplyVisualForType()
+{
+	if (!Mesh)
+	{
+		return;
+	}
+
+	if (StructureType == ELFStructureType::Beacon)
+	{
+		// A tall, narrow mast: half the footprint, roughly twice the height of the hut, so the
+		// silhouette alone tells the two structures apart at distance.
+		Mesh->SetRelativeScale3D(FVector(1.5f, 1.5f, 8.f));
+	}
+	else
+	{
+		// A habitable hut footprint: wide enough to walk around, low enough to see over.
+		Mesh->SetRelativeScale3D(FVector(4.f, 4.f, 3.f));
+	}
+}
+
+void ALFStructure::ConfigureAsBeacon()
+{
+	// Server-only, and only before the charge: re-typing a paid-for building would let a client
+	// rewrite a persistent record's identity for free.
+	if (!HasAuthority() || bConstructionComplete)
+	{
+		return;
+	}
+
+	StructureType = ELFStructureType::Beacon;
+	CostAmount = GetCostForType(StructureType);
+	XpPerBuild = XpForType(StructureType);
+	ApplyVisualForType();
+
+	// Re-centre the taller mesh without moving the ground footprint: the constructor put the
+	// 300 cm hut's centre 150 cm above the spawn site; an 800 cm mast's centre belongs 400 cm
+	// above it (delta +250). SetActorLocation, not SetRelativeLocation: see the constructor note.
+	SetActorLocation(GetActorLocation() + FVector(0.f, 0.f, 250.f));
+}
+
+FString ALFStructure::GetTypeDisplayName() const
+{
+	return StructureType == ELFStructureType::Beacon ? TEXT("Aether Beacon") : TEXT("Habitat");
 }
 
 FString ALFStructure::GetCostDescription() const
@@ -118,7 +194,8 @@ bool ALFStructure::TryCompleteConstruction(ALivingFrontierCharacter* Builder)
 	// produces the same id, so a save/restore round trip cannot accumulate duplicates.
 	// RoundToInt32, not RoundToInt: FVector components are doubles in UE5 and RoundToInt takes a
 	// float, so the float overload would silently narrow a world coordinate.
-	StructureId = FString::Printf(TEXT("struct_%d_%d_%d"),
+	const TCHAR* IdPrefix = StructureType == ELFStructureType::Beacon ? BeaconIdPrefix : HabitatIdPrefix;
+	StructureId = FString::Printf(TEXT("%s%d_%d_%d"), IdPrefix,
 		FMath::RoundToInt32(GetActorLocation().X),
 		FMath::RoundToInt32(GetActorLocation().Y),
 		FMath::RoundToInt32(GetActorLocation().Z));
@@ -154,6 +231,14 @@ void ALFStructure::RestoreOwnership(const FString& InOwnerId, const FString& InO
 	OwnerId = InOwnerId;
 	OwnerCharacterName = InOwnerName;
 	StructureId = InStructureId;
+
+	// The saved id carries the type, so the world document needs no new field and a restart
+	// rebuilds the same building rather than everything as a habitat.
+	StructureType = InStructureId.StartsWith(BeaconIdPrefix) ? ELFStructureType::Beacon : ELFStructureType::Habitat;
+	CostAmount = GetCostForType(StructureType);
+	XpPerBuild = XpForType(StructureType);
+	ApplyVisualForType();
+
 	bConstructionComplete = true;
 	OnRep_ConstructionComplete();
 }

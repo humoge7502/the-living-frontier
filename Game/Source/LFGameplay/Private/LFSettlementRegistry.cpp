@@ -468,6 +468,13 @@ void ALFSettlementRegistry::RestoreStructure(const FLFNakamaStructure& Record)
 		return;
 	}
 
+	// SpawnActor adds the class default's root offset (the hut's mesh is lifted half its height)
+	// to the requested site, but a saved record is an actor location already: without pinning it
+	// back, every restart lifted each restored structure another 150 cm (seen in the world
+	// document: a building's recorded z drifting upward across restores, and a beacon would land
+	// 150 cm above where it was built). Setting the absolute position after spawn is the fix.
+	Restored->SetActorLocation(Record.Position);
+
 	// Restore, do not re-run the build transaction: the structure was already paid for in an
 	// earlier session, and there is no builder pawn here to charge.
 	Restored->RestoreOwnership(Record.OwnerId, Record.FounderName, Record.Id);

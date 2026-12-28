@@ -48,6 +48,7 @@ void ALFAutoTestReporter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	DOREPLIFETIME(ALFAutoTestReporter, RpcProbePassed);
 	DOREPLIFETIME(ALFAutoTestReporter, RpcProbeFailed);
 	DOREPLIFETIME(ALFAutoTestReporter, bDemolishProbeActive);
+	DOREPLIFETIME(ALFAutoTestReporter, DemolishProbeAimPoint);
 	DOREPLIFETIME(ALFAutoTestReporter, DemolishProbePassed);
 	DOREPLIFETIME(ALFAutoTestReporter, DemolishProbeFailed);
 	DOREPLIFETIME(ALFAutoTestReporter, BuildChecksPassed);
@@ -210,6 +211,20 @@ void ALFAutoTestReporter::Tick(float DeltaSeconds)
 			if (ALivingFrontierCharacter* ClientPawn = Cast<ALivingFrontierCharacter>(
 				UGameplayStatics::GetPlayerPawn(this, 0)))
 			{
+				// Aim the local controller at the probe body every tick while the probe is live.
+				// The client's own view rotation is what its ServerMove sends to the server; the
+				// server's KeepDemolishProbeAimed alone is overwritten by that ServerMove just before
+				// the ServerDemolish RPC is processed, so the server-side re-trace resolved the
+				// resource node or nothing (KI-027 family). Same fix as the harvest probe above.
+				if (APlayerController* LocalPC = UGameplayStatics::GetPlayerController(this, 0))
+				{
+					FVector EyeLocation;
+					FRotator EyeRotation;
+					ClientPawn->GetActorEyesViewPoint(EyeLocation, EyeRotation);
+					const FRotator LookAt = (DemolishProbeAimPoint - EyeLocation).Rotation();
+					LocalPC->SetControlRotation(LookAt);
+					ClientPawn->SetActorRotation(LookAt);
+				}
 				DemolishProbeFireTimer += DeltaSeconds;
 				if (DemolishProbeFireTimer >= 1.5f)
 				{
@@ -1174,6 +1189,56 @@ void ALFAutoTestReporter::RunAuthoritySelfCheck()
 		}
 	}
 
+	// Check 13: typed build - a beacon is a different structure type with its own price, and the
+	// type survives on the actor rather than being inferred by the caller. Demolishing it refunds
+	// half of the BEACON price, which is what proves the per-type cost reached the transaction.
+	{
+		const int32 BeaconBuiltBefore = Pawn->GetStructuresBuilt();
+		const int32 BeaconFerriteBefore = Pawn->GetResourceCount(TEXT("FerriteShard"));
+		const int32 BeaconCost = ALFStructure::GetCostForType(ELFStructureType::Beacon);
+		Pawn->AddResource(TEXT("FerriteShard"), BeaconCost);
+		const int32 BeaconFerriteFunded = Pawn->GetResourceCount(TEXT("FerriteShard"));
+
+		ALFStructure* Beacon = Cast<ALFStructure>(Pawn->TryBuildAtType(Pawn->FindBuildSite(), ELFStructureType::Beacon));
+		const int32 BeaconFerriteAfter = Pawn->GetResourceCount(TEXT("FerriteShard"));
+		const bool bBeaconTyped = Beacon && Beacon->GetStructureType() == ELFStructureType::Beacon;
+		const bool bBeaconCharged = BeaconFerriteAfter == BeaconFerriteFunded - BeaconCost;
+		const bool bBeaconCounted = Pawn->GetStructuresBuilt() == BeaconBuiltBefore + 1;
+
+		const bool bBeaconDemolished = Beacon && Pawn->TryDemolishTarget(Beacon);
+		const int32 BeaconFerriteRefunded = Pawn->GetResourceCount(TEXT("FerriteShard"));
+
+		// Demolition returns HALF the price in the same resource it charged, so a beacon refunds 2
+		// ferrite where a habitat would refund 4. Reading that number is what proves the per-type
+		// cost reached the transaction rather than the class default being charged.
+		const bool bBeaconRefunded = bBeaconDemolished
+			&& BeaconFerriteRefunded == BeaconFerriteAfter + BeaconCost / 2;
+		// Restore the wallet so the later persistence checks see the balance they expect: the build
+		// spent real ferrite and the half refund deliberately does not return all of it.
+		if (BeaconFerriteRefunded > BeaconFerriteBefore)
+		{
+			Pawn->RemoveResource(TEXT("FerriteShard"), BeaconFerriteRefunded - BeaconFerriteBefore);
+		}
+		else if (BeaconFerriteRefunded < BeaconFerriteBefore)
+		{
+			Pawn->AddResource(TEXT("FerriteShard"), BeaconFerriteBefore - BeaconFerriteRefunded);
+		}
+
+		if (bBeaconTyped && bBeaconCharged && bBeaconCounted && bBeaconRefunded)
+		{
+			++AuthorityChecksPassed;
+			UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: authority check 13 pass - beacon built as type %d for %d ferrite, demolished for a %d ferrite refund."),
+				static_cast<int32>(ELFStructureType::Beacon), BeaconCost, BeaconCost / 2);
+		}
+		else
+		{
+			++AuthorityChecksFailed;
+			UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: AUTHORITY CHECK 13 FAILED - typed=%d charged=%d counted=%d refunded=%d (ferrite %d -> %d -> %d, cost %d)."),
+				bBeaconTyped ? 1 : 0, bBeaconCharged ? 1 : 0, bBeaconCounted ? 1 : 0, bBeaconRefunded ? 1 : 0,
+				BeaconFerriteFunded, BeaconFerriteAfter, BeaconFerriteRefunded, BeaconCost);
+		}
+	}
+
 	// Check 10 (deferred): damage the pawn now, verify out-of-combat regeneration later.
 	if (Pawn->GetHealth() > 0)
 	{
@@ -1940,6 +2005,9 @@ void ALFAutoTestReporter::ArmDemolishProbe(APlayerController* RemotePC)
 
 	DemolishProbeTarget = Probe;
 	DemolishProbeController = RemotePC;
+	// The client aims its own controller at this point every tick while the probe is live (see the
+	// client tick); the server's KeepDemolishProbeAimed keeps it fresh as well.
+	DemolishProbeAimPoint = Probe->GetActorLocation() + FVector(0.f, 0.f, 150.f);
 	bDemolishProbeActive = true;
 	DemolishProbeShots = 0;
 	DemolishProbeFireTimer = 0.f;
@@ -1976,6 +2044,7 @@ void ALFAutoTestReporter::KeepDemolishProbeAimed()
 	// Aim at the body of the structure, not its ground origin: the cube is 300 cm tall above the
 	// actor's origin, and aiming at the origin sends the trace into the ground short of the box.
 	const FVector AimPoint = Target->GetActorLocation() + FVector(0.f, 0.f, 150.f);
+	DemolishProbeAimPoint = AimPoint;
 	const FRotator Aim = (AimPoint - Pawn->GetActorLocation()).Rotation();
 	PC->SetControlRotation(Aim);
 	Pawn->SetActorRotation(Aim);

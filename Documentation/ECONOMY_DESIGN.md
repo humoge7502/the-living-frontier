@@ -59,7 +59,8 @@ accept, cancel refunds), `insufficient_items` for both offer and accept, and res
 - **XP curve**: `TotalXpForLevel(N) = 100 * (N-1)^2` (level 2 = 100, level 5 = 1,600,
   level 20 = 36,100). Chosen so the first level-up lands inside the opening harvest run.
 - **XP sources**: harvest **25** (`ALFResourceNode::XpPerHarvest`), craft Survey Scanner **120**
-  (`ALFWorkbench::XpPerCraft`), craft Field Medkit **60** (`ALFWorkbench::XpPerMedkit`).
+  (`ALFWorkbench::XpPerCraft`), craft Field Medkit **60** (`ALFWorkbench::XpPerMedkit`), build Habitat **200**
+  (`ALFStructure::XpPerBuild`), build Aether Beacon **120** (`ALFStructure::XpPerBuild` after `ConfigureAsBeacon`).
 - `Level` 1…200 and `Xp` 0…100,000,000 — clamped to the same bounds the backend validates.
 - Replicated (`Level`, `Xp`), HUD shows "Level N (X XP to go)".
 - Level grants a bonus: **+10 maximum health per level above 1**, and each level gained heals 10 health (capped at the new maximum). It unlocks no other content yet.
@@ -72,6 +73,23 @@ and `Restored ... level=2 xp=100` after a restart (`edf0e50`).
 - **Survey Scanner** - 3 x FerriteShard, one-time; extends interact/scan reach from 3.5 m to 6.5 m; +120 XP.
 - **Field Medkit** - 2 x FerriteShard; heals 40 health when used (H), capped at max health; max 5 carried; +60 XP; 
   stored as a normal `Medkit` inventory stack and consumed on use.
+
+## Building (structures, verified 2026-12-28)
+
+| Structure | Cost (FerriteShard) | XP | Footprint (m) | Input |
+|---|---|---|---|---|
+| Habitat | 8 | 200 | 4 x 4 x 3 | B |
+| Aether Beacon | 5 | 120 | 1.5 x 1.5 x 8 | Shift+B |
+
+- Both are built through `ALivingFrontierCharacter::TryBuildAtType` (server-only): range-gated
+  (`BuildRangeCm` 400 cm + 150 slack), affordability-gated on `ALFStructure::GetCostForType`,
+  charged inside `ALFStructure::TryCompleteConstruction`, then registered with the settlement registry.
+- Demolition (X, owner only) refunds half the **type's** cost in FerriteShard: 4 for a habitat, 2 for a beacon.
+- The world document stores no type field: a beacon's `StructureId` carries the `structb_` prefix
+  (habitat keeps `struct_`), and a restore infers the type from it. The id is still deterministic
+  from the rounded placement (x_y_z), so a save/restore round trip cannot accumulate duplicates.
+- `RestoreStructure` pins the restored actor to the recorded position (`Record.Position`); the
+  spawn-time root offset (the mesh sits half its height above the site) is not re-applied.
 
 ## Persistence and integrity
 

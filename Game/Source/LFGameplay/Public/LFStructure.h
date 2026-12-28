@@ -7,6 +7,16 @@
 class UStaticMeshComponent;
 class ALivingFrontierCharacter;
 
+/** What a builder put down. Each type has its own cost and footprint. */
+UENUM()
+enum class ELFStructureType : uint8
+{
+	/** The default hut: a wide, low shelter. */
+	Habitat,
+	/** A tall, narrow beacon: cheaper, shorter reach, visibly different silhouette. */
+	Beacon
+};
+
 /**
  * A player-built structure: the "build" verb of the gather -> craft -> build loop.
  *
@@ -30,6 +40,29 @@ public:
 	ALFStructure();
 
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+	/** What kind of structure this is; set before construction and restored from the saved id. */
+	UFUNCTION(BlueprintPure, Category = "LF|Build")
+	ELFStructureType GetStructureType() const { return StructureType; }
+
+	/**
+	 * Server-only. Applies the beacon footprint/cost to a structure spawned by the build verb,
+	 * before TryCompleteConstruction charges for it. The habitat is the constructor default.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "LF|Build")
+	void ConfigureAsBeacon();
+
+	/** Display name of the type, for the HUD/prompt text. */
+	UFUNCTION(BlueprintPure, Category = "LF|Build")
+	FString GetTypeDisplayName() const;
+
+	/**
+	 * Price of one structure of the given type, in Ferrite Shard. Static and side-effect free so
+	 * the build verb can gate affordability before it spawns anything; the structure re-reads the
+	 * same number when it charges, so the two can never disagree.
+	 */
+	UFUNCTION(BlueprintPure, Category = "LF|Build")
+	static int32 GetCostForType(ELFStructureType Type);
 
 	/** One resource requirement for a structure. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "LF|Build")
@@ -107,8 +140,14 @@ protected:
 	void OnRep_ConstructionComplete();
 
 private:
+	/** Applies per-type mesh scale/height. Shared by the constructor defaults and ConfigureAsBeacon. */
+	void ApplyVisualForType();
+
 	UPROPERTY(VisibleAnywhere, Category = "LF|Build")
 	TObjectPtr<UStaticMeshComponent> Mesh;
+
+	UPROPERTY(Replicated)
+	ELFStructureType StructureType = ELFStructureType::Habitat;
 
 	UPROPERTY(ReplicatedUsing = OnRep_ConstructionComplete)
 	bool bConstructionComplete = false;
