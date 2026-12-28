@@ -58,14 +58,20 @@ accept, cancel refunds), `insufficient_items` for both offer and accept, and res
 
 - **XP curve**: `TotalXpForLevel(N) = 100 * (N-1)^2` (level 2 = 100, level 5 = 1,600,
   level 20 = 36,100). Chosen so the first level-up lands inside the opening harvest run.
-- **XP sources**: harvest **25** (`ALFResourceNode::XpPerHarvest`), craft **120**
-  (`ALFWorkbench::XpPerCraft`).
+- **XP sources**: harvest **25** (`ALFResourceNode::XpPerHarvest`), craft Survey Scanner **120**
+  (`ALFWorkbench::XpPerCraft`), craft Field Medkit **60** (`ALFWorkbench::XpPerMedkit`).
 - `Level` 1…200 and `Xp` 0…100,000,000 — clamped to the same bounds the backend validates.
 - Replicated (`Level`, `Xp`), HUD shows "Level N (X XP to go)".
-- Level is currently **only a record**: it unlocks nothing and grants no bonus yet.
+- Level grants a bonus: **+10 maximum health per level above 1**, and each level gained heals 10 health (capped at the new maximum). It unlocks no other content yet.
 
 Evidence: live accumulation `xp 25 → 50 → 75 → 100 → level 2 → 125`, DB row `level 2, xp 125`,
 and `Restored ... level=2 xp=100` after a restart (`edf0e50`).
+
+## Recipes (workbench, verified 2026-12-28)
+
+- **Survey Scanner** - 3 x FerriteShard, one-time; extends interact/scan reach from 3.5 m to 6.5 m; +120 XP.
+- **Field Medkit** - 2 x FerriteShard; heals 40 health when used (H), capped at max health; max 5 carried; +60 XP; 
+  stored as a normal `Medkit` inventory stack and consumed on use.
 
 ## Persistence and integrity
 

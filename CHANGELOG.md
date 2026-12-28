@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 2026-12-28 - truthful docs refresh after Medkit/HUD (T-084)
+- ECONOMY_DESIGN: new Recipes section (Survey Scanner 3 FerriteShard +120 XP; Field Medkit 2
+  FerriteShard, heals 40, max 5, +60 XP), XP sources updated, stale "level grants no bonus" now
+  reflects +10 max health per level and the level-up heal. OPERATIONS: harness baseline authority
+  count 10/0 -> 11/0. Backend suites re-run: 6/6, 136 checks PASS. Docs only.
+
 ## 2026-12-28 - HUD shows the Field Medkit count (T-083)
 - `ULFGameHUDWidget` now shows `Ferrite Shard: N | Field Medkit: M (H use)` in the HUD resource line,
   read from the replicated inventory every tick.

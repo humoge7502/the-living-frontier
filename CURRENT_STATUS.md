@@ -449,3 +449,6 @@ Supersedes the snapshots above.
 - HUD resource line now reads `Ferrite Shard: N | Field Medkit: M (H use)` from the replicated
   inventory each tick. Verified: Win64 build; 2-client 100 s harness 26/26 gates PASS, authority 11/0.
   Not asserted: rendered pixels. Evidence: `Documentation/AUDITS/2026-12-28-hud-medkit-count.md`.
+## 2026-12-28 - truthful docs refresh (T-084)
+- ECONOMY_DESIGN recipes/XP updated for Field Medkit and level bonus; OPERATIONS harness baseline
+  authority 11/0. Backend suites re-run: 6 suites / 136 checks PASS. Docs only.
