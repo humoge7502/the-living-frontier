@@ -388,9 +388,10 @@ void ALivingFrontierCharacter::Scan()
 	const ALFDiscoverySite* Aimed = Cast<ALFDiscoverySite>(TraceScannableTarget());
 	if (!Aimed)
 	{
-		if (DeniedSound)
+		const float SfxVolume = FLFClientSettings::GetSfxVolume();
+		if (DeniedSound && SfxVolume > 0.f)
 		{
-			UGameplayStatics::PlaySound2D(this, DeniedSound);
+			UGameplayStatics::PlaySound2D(this, DeniedSound, SfxVolume);
 		}
 		if (GEngine && IsLocallyControlled())
 		{
@@ -401,9 +402,10 @@ void ALivingFrontierCharacter::Scan()
 	}
 	if (HasDiscovered(Aimed->SiteId))
 	{
-		if (DeniedSound)
+		const float SfxVolume = FLFClientSettings::GetSfxVolume();
+		if (DeniedSound && SfxVolume > 0.f)
 		{
-			UGameplayStatics::PlaySound2D(this, DeniedSound);
+			UGameplayStatics::PlaySound2D(this, DeniedSound, SfxVolume);
 		}
 		if (GEngine && IsLocallyControlled())
 		{
@@ -415,9 +417,10 @@ void ALivingFrontierCharacter::Scan()
 
 	// The scan itself has fired: a short ping, then the discovery chime plays later from the HUD
 	// when the replicated journal actually grows (so the chime is tied to the real outcome).
-	if (ScanPingSound)
+	const float SfxVolume = FLFClientSettings::GetSfxVolume();
+	if (ScanPingSound && SfxVolume > 0.f)
 	{
-		UGameplayStatics::PlaySound2D(this, ScanPingSound);
+		UGameplayStatics::PlaySound2D(this, ScanPingSound, SfxVolume);
 	}
 
 	if (HasAuthority())

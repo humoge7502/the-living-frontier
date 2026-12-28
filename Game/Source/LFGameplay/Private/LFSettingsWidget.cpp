@@ -91,6 +91,14 @@ void ULFSettingsWidget::NativeConstruct()
 	LookNormalButton->OnClicked.AddDynamic(this, &ULFSettingsWidget::OnLookNormalClicked);
 	UButton* LookFastButton = AddButton(TEXT("Look speed: Fast (1.75x)"));
 	LookFastButton->OnClicked.AddDynamic(this, &ULFSettingsWidget::OnLookFastClicked);
+	AddText(TEXT("SOUND VOLUME"), 13, FLinearColor(0.95f, 0.9f, 0.55f));
+	SfxVolumeText = AddText(FString(), 12, FLinearColor(0.8f, 0.95f, 0.85f));
+	UButton* SoundOffButton = AddButton(TEXT("Sound: Off"));
+	SoundOffButton->OnClicked.AddDynamic(this, &ULFSettingsWidget::OnSoundOffClicked);
+	UButton* SoundLowButton = AddButton(TEXT("Sound: Low (35%)"));
+	SoundLowButton->OnClicked.AddDynamic(this, &ULFSettingsWidget::OnSoundLowClicked);
+	UButton* SoundFullButton = AddButton(TEXT("Sound: Full (100%)"));
+	SoundFullButton->OnClicked.AddDynamic(this, &ULFSettingsWidget::OnSoundFullClicked);
 	UButton* CloseButton = AddButton(TEXT("Close (Esc)"));
 	CloseButton->OnClicked.AddDynamic(this, &ULFSettingsWidget::OnCloseClicked);
 	UButton* QuitButton = AddButton(TEXT("Quit to desktop"));
@@ -107,6 +115,7 @@ void ULFSettingsWidget::SetPanelOpen(bool bOpen)
 		RefreshQualityLabel();
 		RefreshHudScaleLabel();
 		RefreshLookSensitivityLabel();
+		RefreshSfxVolumeLabel();
 	}
 	SetVisibility(bOpen ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 }
@@ -202,3 +211,33 @@ void ULFSettingsWidget::ApplyLookSensitivity(float NewSensitivity)
 void ULFSettingsWidget::OnLookSlowClicked() { ApplyLookSensitivity(FLFClientSettings::SlowLookSensitivity); }
 void ULFSettingsWidget::OnLookNormalClicked() { ApplyLookSensitivity(FLFClientSettings::DefaultLookSensitivity); }
 void ULFSettingsWidget::OnLookFastClicked() { ApplyLookSensitivity(FLFClientSettings::FastLookSensitivity); }
+
+void ULFSettingsWidget::RefreshSfxVolumeLabel()
+{
+	if (!SfxVolumeText)
+	{
+		return;
+	}
+	SfxVolumeText->SetText(FText::FromString(FString::Printf(TEXT("Current sound volume: %s"),
+		*FLFClientSettings::DescribeSfxVolume(FLFClientSettings::GetSfxVolume()))));
+}
+
+void ULFSettingsWidget::ApplySfxVolumePreset(float NewVolume)
+{
+	FLFClientSettings::SetSfxVolume(NewVolume);
+	if (ALFPlayerController* PC = Cast<ALFPlayerController>(GetOwningPlayer()))
+	{
+		if (ALFLandingHUD* Hud = Cast<ALFLandingHUD>(PC->GetHUD()))
+		{
+			if (ULFGameHUDWidget* W = Hud->GetHUDWidget())
+			{
+				W->ApplySfxVolumeNow();
+			}
+		}
+	}
+	RefreshSfxVolumeLabel();
+}
+
+void ULFSettingsWidget::OnSoundOffClicked() { ApplySfxVolumePreset(FLFClientSettings::MinSfxVolume); }
+void ULFSettingsWidget::OnSoundLowClicked() { ApplySfxVolumePreset(FLFClientSettings::LowSfxVolume); }
+void ULFSettingsWidget::OnSoundFullClicked() { ApplySfxVolumePreset(FLFClientSettings::DefaultSfxVolume); }

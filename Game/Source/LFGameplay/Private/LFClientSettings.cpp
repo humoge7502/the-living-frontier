@@ -53,3 +53,41 @@ void FLFClientSettings::SetLookSensitivity(float NewSensitivity)
 		GConfig->Flush(false, GGameUserSettingsIni);
 	}
 }
+
+float FLFClientSettings::ClampSfxVolume(float Value)
+{
+	if (FMath::IsNaN(Value))
+	{
+		return DefaultSfxVolume;
+	}
+	return FMath::Clamp(Value, MinSfxVolume, MaxSfxVolume);
+}
+
+FString FLFClientSettings::DescribeSfxVolume(float Volume)
+{
+	const float Clamped = ClampSfxVolume(Volume);
+	if (Clamped <= 0.001f)
+	{
+		return TEXT("Muted");
+	}
+	return FString::Printf(TEXT("%d%%"), FMath::RoundToInt(Clamped * 100.f));
+}
+
+float FLFClientSettings::GetSfxVolume()
+{
+	float Value = DefaultSfxVolume;
+	if (GConfig)
+	{
+		GConfig->GetFloat(TEXT("LFAudio"), TEXT("SfxVolume"), Value, GGameUserSettingsIni);
+	}
+	return ClampSfxVolume(Value);
+}
+
+void FLFClientSettings::SetSfxVolume(float NewVolume)
+{
+	if (GConfig)
+	{
+		GConfig->SetFloat(TEXT("LFAudio"), TEXT("SfxVolume"), ClampSfxVolume(NewVolume), GGameUserSettingsIni);
+		GConfig->Flush(false, GGameUserSettingsIni);
+	}
+}

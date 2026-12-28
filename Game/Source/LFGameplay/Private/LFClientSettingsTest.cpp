@@ -54,6 +54,30 @@ bool FLFClientSettingsLookSensitivityTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("original value restored"),
 		FLFClientSettings::GetLookSensitivity(), Original, 0.001f);
 
+	// Sound volume: clamp, NaN, labels and a persistence round trip (original restored).
+	TestEqual(TEXT("below the minimum volume clamps to 0"),
+		FLFClientSettings::ClampSfxVolume(-1.f), 0.f, 0.0001f);
+	TestEqual(TEXT("above the maximum volume clamps to 1"),
+		FLFClientSettings::ClampSfxVolume(5.f), 1.f, 0.0001f);
+	TestEqual(TEXT("NaN volume falls back to the default"),
+		FLFClientSettings::ClampSfxVolume(std::numeric_limits<float>::quiet_NaN()), 1.f, 0.0001f);
+	TestTrue(TEXT("zero volume is labelled Muted"),
+		FLFClientSettings::DescribeSfxVolume(0.f).Equals(TEXT("Muted")));
+	TestTrue(TEXT("low preset is labelled 35%"),
+		FLFClientSettings::DescribeSfxVolume(FLFClientSettings::LowSfxVolume).Equals(TEXT("35%")));
+	TestTrue(TEXT("full volume is labelled 100%"),
+		FLFClientSettings::DescribeSfxVolume(1.f).Equals(TEXT("100%")));
+	const float OriginalSfx = FLFClientSettings::GetSfxVolume();
+	FLFClientSettings::SetSfxVolume(FLFClientSettings::LowSfxVolume);
+	TestEqual(TEXT("sound volume preset is read back"),
+		FLFClientSettings::GetSfxVolume(), FLFClientSettings::LowSfxVolume, 0.001f);
+	FLFClientSettings::SetSfxVolume(7.f);
+	TestEqual(TEXT("out-of-range sound volume is clamped on write"),
+		FLFClientSettings::GetSfxVolume(), FLFClientSettings::MaxSfxVolume, 0.001f);
+	FLFClientSettings::SetSfxVolume(OriginalSfx);
+	TestEqual(TEXT("original sound volume restored"),
+		FLFClientSettings::GetSfxVolume(), OriginalSfx, 0.001f);
+
 	return true;
 }
 

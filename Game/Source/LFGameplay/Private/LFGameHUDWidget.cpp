@@ -11,6 +11,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Misc/ConfigCacheIni.h"
 #include "LFAutoTestReporter.h"
+#include "LFClientSettings.h"
 #include "LFDiscoverySite.h"
 #include "LFPersistenceComponent.h"
 #include "LFStructure.h"
@@ -63,6 +64,14 @@ void ULFGameHUDWidget::ApplyHudScaleNow()
 	AppliedHudScale = GetHudScale();
 	SetRenderTransformPivot(FVector2D(0.f, 0.f));
 	SetRenderScale(FVector2D(AppliedHudScale, AppliedHudScale));
+}
+
+void ULFGameHUDWidget::ApplySfxVolumeNow()
+{
+	if (AmbienceComponent)
+	{
+		AmbienceComponent->SetVolumeMultiplier(0.35f * FLFClientSettings::GetSfxVolume());
+	}
 }
 
 void ULFGameHUDWidget::ApplyHudScaleIfChanged()
@@ -206,12 +215,13 @@ void ULFGameHUDWidget::NativeConstruct()
 	// a missing asset is silent rather than a hard failure.
 	DiscoveryChimeSound = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/S_DiscoveryChime.S_DiscoveryChime"));
 	HarvestSound = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/S_Harvest.S_Harvest"));
+	BuildSound = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/S_Build.S_Build"));
 	AmbienceSound = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/S_Ambience.S_Ambience"));
 	if (AmbienceSound)
 	{
 		// One looping drone for the life of the HUD. SpawnSound2D on the widget's world context
 		// plays for the local player only, which is what an ambience bed should do.
-		AmbienceComponent = UGameplayStatics::SpawnSound2D(this, AmbienceSound, 0.35f);
+		AmbienceComponent = UGameplayStatics::SpawnSound2D(this, AmbienceSound, 0.35f * FLFClientSettings::GetSfxVolume());
 	}
 }
 
@@ -245,9 +255,10 @@ void ULFGameHUDWidget::ShowDiscoveryToast(const FString& SiteId)
 	DiscoveryToastText->SetVisibility(ESlateVisibility::HitTestInvisible);
 	DiscoveryToastRemaining = 6.f;
 
-	if (DiscoveryChimeSound)
+	const float ChimeVolume = FLFClientSettings::GetSfxVolume();
+	if (DiscoveryChimeSound && ChimeVolume > 0.f)
 	{
-		UGameplayStatics::PlaySound2D(this, DiscoveryChimeSound);
+		UGameplayStatics::PlaySound2D(this, DiscoveryChimeSound, ChimeVolume);
 	}
 }
 
@@ -359,9 +370,28 @@ void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 		const int32 FerriteNow = Character->GetResourceCount(TEXT("FerriteShard"));
 		if (FerriteCountSeen >= 0 && FerriteNow > FerriteCountSeen && HarvestSound)
 		{
-			UGameplayStatics::PlaySound2D(this, HarvestSound);
+			const float SfxVolume = FLFClientSettings::GetSfxVolume();
+			if (SfxVolume > 0.f)
+			{
+				UGameplayStatics::PlaySound2D(this, HarvestSound, SfxVolume);
+			}
 		}
 		FerriteCountSeen = FerriteNow;
+	}
+	// Build tick: the replicated structures-built count rising means a structure completed. Hanging
+	// the sound off this shared count (as the harvest tick does) lets the host and every client
+	// hear the build, where a play call in the server-only build path would only reach the host.
+	{
+		const int32 BuiltNow = Character->GetStructuresBuilt();
+		if (StructuresBuiltSeen >= 0 && BuiltNow > StructuresBuiltSeen && BuildSound)
+		{
+			const float SfxVolume = FLFClientSettings::GetSfxVolume();
+			if (SfxVolume > 0.f)
+			{
+				UGameplayStatics::PlaySound2D(this, BuildSound, SfxVolume);
+			}
+		}
+		StructuresBuiltSeen = BuiltNow;
 	}
 	if (HealthText)
 	{

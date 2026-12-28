@@ -40,4 +40,22 @@ struct LFGAMEPLAY_API FLFClientSettings
 
 	/** Clamps, writes and flushes [LFAccessibility] LookSensitivity to GGameUserSettingsIni. */
 	static void SetLookSensitivity(float NewSensitivity);
+
+	/** Sound-volume range and presets (0 = muted .. 1 = full). Stored in [LFAudio] SfxVolume. */
+	static constexpr float MinSfxVolume = 0.0f;
+	static constexpr float MaxSfxVolume = 1.0f;
+	static constexpr float DefaultSfxVolume = 1.0f;
+	static constexpr float LowSfxVolume = 0.35f;
+
+	/** Clamps to [MinSfxVolume, MaxSfxVolume]; NaN becomes the default. */
+	static float ClampSfxVolume(float Value);
+
+	/** "Muted", "35%", "100%": label for the settings panel. */
+	static FString DescribeSfxVolume(float Volume);
+
+	/** Reads [LFAudio] SfxVolume from GGameUserSettingsIni (default 1.0, clamped). */
+	static float GetSfxVolume();
+
+	/** Clamps, writes and flushes [LFAudio] SfxVolume to GGameUserSettingsIni. */
+	static void SetSfxVolume(float NewVolume);
 };

@@ -27,6 +27,9 @@ public:
 	/** Reads the stored scale and applies it to this widget's render transform (settings + probe). */
 	void ApplyHudScaleNow();
 
+	/** Re-applies the stored sound volume to the looping ambience (called from the settings panel). */
+	void ApplySfxVolumeNow();
+
 private:
 	/** Render scale currently applied to the HUD (1.0 = normal, 1.3 = large). */
 	float AppliedHudScale = 1.f;
@@ -59,8 +62,15 @@ private:
 	UPROPERTY()
 	TObjectPtr<class USoundBase> HarvestSound;
 
+	/** Build tick, played when the replicated structures-built count rises (S_Build). */
+	UPROPERTY()
+	TObjectPtr<class USoundBase> BuildSound;
+
 	/** Ferrite count on the previous tick; a rise is a successful harvest. -1 until first tick. */
 	int32 FerriteCountSeen = -1;
+
+	/** Structures-built count on the previous tick; a rise is a completed structure. -1 until first tick. */
+	int32 StructuresBuiltSeen = -1;
 
 	/** Health on the previous tick; a fall is damage. -1 until first tick. */
 	int32 HealthSeen = -1;

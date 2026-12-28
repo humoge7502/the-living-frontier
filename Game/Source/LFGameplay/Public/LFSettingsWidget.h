@@ -40,6 +40,9 @@ private:
 	UFUNCTION() void OnLookSlowClicked();
 	UFUNCTION() void OnLookNormalClicked();
 	UFUNCTION() void OnLookFastClicked();
+	UFUNCTION() void OnSoundOffClicked();
+	UFUNCTION() void OnSoundLowClicked();
+	UFUNCTION() void OnSoundFullClicked();
 
 	/** Applies one of the engine's overall scalability levels and saves it. */
 	void ApplyQuality(int32 Level);
@@ -51,6 +54,7 @@ private:
 	UPROPERTY() TObjectPtr<UTextBlock> QualityText;
 	UPROPERTY() TObjectPtr<UTextBlock> HudScaleText;
 	UPROPERTY() TObjectPtr<UTextBlock> LookSensitivityText;
+	UPROPERTY() TObjectPtr<UTextBlock> SfxVolumeText;
 
 	/** Shows the HUD size stored in [LFAccessibility] HudScale. */
 	void RefreshHudScaleLabel();
@@ -60,6 +64,12 @@ private:
 
 	/** Stores one preset and refreshes the label. */
 	void ApplyLookSensitivity(float NewSensitivity);
+
+	/** Shows the sound volume stored in [LFAudio] SfxVolume. */
+	void RefreshSfxVolumeLabel();
+
+	/** Stores one sound preset, updates the live ambience and refreshes the label. */
+	void ApplySfxVolumePreset(float NewVolume);
 
 	bool bPanelOpen = false;
 };
