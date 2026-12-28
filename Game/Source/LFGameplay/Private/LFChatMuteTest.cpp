@@ -131,4 +131,46 @@ bool FLFChatMuteTranscriptTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FLFChatMutePersistenceTest,
+	"LivingFrontier.Chat.MutePersistence",
+	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FLFChatMutePersistenceTest::RunTest(const FString& Parameters)
+{
+	// Serialization is sorted, newline-separated, lower-case and excludes FRONTIER.
+	TSet<FString> Set;
+	Set.Add(TEXT("beta"));
+	Set.Add(TEXT("ALPHA"));
+	Set.Add(TEXT("  spaced name  "));
+	Set.Add(TEXT("FRONTIER"));
+	const FString Stored = ULFChatWidget::SerializeMutedSpeakers(Set);
+	TestEqual(TEXT("serialised names are sorted, trimmed, lower-case and exclude FRONTIER"),
+		Stored, FString(TEXT("alpha\nbeta\nspaced name")));
+
+	// Round trip restores exactly the storable set.
+	TSet<FString> Parsed;
+	ULFChatWidget::ParseMutedSpeakers(Stored, Parsed);
+	TestEqual(TEXT("round trip keeps every muted name"), Parsed.Num(), 3);
+	TestTrue(TEXT("alpha survives the round trip"), Parsed.Contains(TEXT("alpha")));
+	TestTrue(TEXT("beta survives the round trip"), Parsed.Contains(TEXT("beta")));
+	TestTrue(TEXT("spaced name survives the round trip"), Parsed.Contains(TEXT("spaced name")));
+
+	// Tolerant parsing: blank lines, CRLF, extra spaces, mixed case; FRONTIER skipped.
+	TSet<FString> Parsed2;
+	ULFChatWidget::ParseMutedSpeakers(TEXT("  Beta \r\n\nALPHA\r\nFRONTIER\n\n   "), Parsed2);
+	TestEqual(TEXT("two real names after tolerant parsing"), Parsed2.Num(), 2);
+	TestTrue(TEXT("mixed case is normalised"), Parsed2.Contains(TEXT("beta")));
+	TestFalse(TEXT("FRONTIER is never muted"), Parsed2.Contains(TEXT("frontier")));
+
+	// Empty input clears the set; an empty set serialises to an empty string.
+	TSet<FString> Cleared;
+	Cleared.Add(TEXT("x"));
+	ULFChatWidget::ParseMutedSpeakers(TEXT(""), Cleared);
+	TestEqual(TEXT("empty stored value clears the set"), Cleared.Num(), 0);
+	TestEqual(TEXT("empty set serialises to an empty string"), ULFChatWidget::SerializeMutedSpeakers(Cleared), FString());
+
+	return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

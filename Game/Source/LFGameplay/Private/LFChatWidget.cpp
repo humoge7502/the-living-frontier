@@ -11,10 +11,12 @@
 #include "Kismet/GameplayStatics.h"
 #include "LFChatRelay.h"
 #include "LivingFrontierCharacter.h"
+#include "Misc/ConfigCacheIni.h"
 
 void ULFChatWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
+	LoadMutedSpeakersFromConfig();
 
 	UCanvasPanel* Root = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("ChatRoot"));
 	WidgetTree->RootWidget = Root;
@@ -94,6 +96,7 @@ void ULFChatWidget::SubmitCurrentText()
 		FString Notice;
 		ApplyLocalCommand(Typed, MutedSpeakers, Notice);
 		LocalNotice = Notice;
+		SaveMutedSpeakersToConfig();
 		RefreshTranscript();
 		return;
 	}
@@ -273,4 +276,56 @@ FString ULFChatWidget::BuildTranscript(const TArray<FLFChatLine>& Lines, const T
 		return TEXT("Every recent message is hidden by a local mute. Use /unmute <name> to restore them.");
 	}
 	return Joined;
+}
+
+FString ULFChatWidget::SerializeMutedSpeakers(const TSet<FString>& InMutedSpeakers)
+{
+	TArray<FString> Names;
+	Names.Reserve(InMutedSpeakers.Num());
+	for (const FString& Name : InMutedSpeakers)
+	{
+		const FString Trimmed = Name.TrimStartAndEnd().Left(40);
+		if (!Trimmed.IsEmpty() && !Trimmed.Equals(TEXT("FRONTIER"), ESearchCase::IgnoreCase))
+		{
+			Names.AddUnique(Trimmed.ToLower());
+		}
+	}
+	Names.Sort();
+	return FString::Join(Names, TEXT("\n"));
+}
+
+void ULFChatWidget::ParseMutedSpeakers(const FString& Stored, TSet<FString>& OutMutedSpeakers)
+{
+	OutMutedSpeakers.Reset();
+	TArray<FString> Lines;
+	Stored.ParseIntoArrayLines(Lines, true);
+	for (const FString& Raw : Lines)
+	{
+		const FString Name = Raw.TrimStartAndEnd().Left(40).ToLower();
+		if (!Name.IsEmpty() && Name != TEXT("frontier"))
+		{
+			OutMutedSpeakers.Add(Name);
+		}
+	}
+}
+
+void ULFChatWidget::LoadMutedSpeakersFromConfig()
+{
+	if (!GConfig)
+	{
+		return;
+	}
+	FString Stored;
+	GConfig->GetString(TEXT("LFChat"), TEXT("MutedSpeakers"), Stored, GGameUserSettingsIni);
+	ParseMutedSpeakers(Stored, MutedSpeakers);
+}
+
+void ULFChatWidget::SaveMutedSpeakersToConfig() const
+{
+	if (!GConfig)
+	{
+		return;
+	}
+	GConfig->SetString(TEXT("LFChat"), TEXT("MutedSpeakers"), *SerializeMutedSpeakers(MutedSpeakers), GGameUserSettingsIni);
+	GConfig->Flush(false, GGameUserSettingsIni);
 }

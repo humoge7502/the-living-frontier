@@ -58,6 +58,16 @@ public:
 	 */
 	static FString BuildTranscript(const TArray<FLFChatLine>& Lines, const TSet<FString>& InMutedSpeakers);
 
+	/**
+	 * Serialises the mute set for storage in GameUserSettings.ini: sorted, newline-separated,
+	 * lower-cased names (blank entries and FRONTIER are dropped; names are capped at 40 chars,
+	 * the same limit the chat relay applies to a speaker).
+	 */
+	static FString SerializeMutedSpeakers(const TSet<FString>& InMutedSpeakers);
+
+	/** Parses a stored mute list into OutMutedSpeakers (lower-cased, trimmed, blanks/FRONTIER skipped). */
+	static void ParseMutedSpeakers(const FString& Stored, TSet<FString>& OutMutedSpeakers);
+
 private:
 	/** Bound to the input box: Enter submits the line, any other commit just drops the text. */
 	UFUNCTION()
@@ -70,7 +80,7 @@ private:
 
 	bool bChatOpen = false;
 
-	/** Speakers this client has muted for this session. A local preference; nothing is sent to the server. */
+	/** Speakers this client has muted. Loaded from / saved to [LFChat] MutedSpeakers; never sent to the server. */
 	TSet<FString> MutedSpeakers;
 
 	/** Feedback for the last local command, shown at the top of the transcript until the next one. */
@@ -81,4 +91,10 @@ private:
 
 	/** Rebuilds the transcript text from the relay's replicated lines. */
 	void RefreshTranscript();
+
+	/** Loads the persisted mute list from [LFChat] MutedSpeakers (GameUserSettings.ini). */
+	void LoadMutedSpeakersFromConfig();
+
+	/** Persists the mute list to [LFChat] MutedSpeakers (GameUserSettings.ini). */
+	void SaveMutedSpeakersToConfig() const;
 };
