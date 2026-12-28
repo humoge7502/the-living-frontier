@@ -14,6 +14,7 @@
 #include "LFPersistenceComponent.h"
 #include "LFResourceNode.h"
 #include "LFWorkbench.h"
+#include "LFWorldEventDirector.h"
 #include "LivingFrontierCharacter.h"
 #include "Sound/SoundBase.h"
 
@@ -57,6 +58,9 @@ void ULFGameHUDWidget::NativeConstruct()
 	LevelText->SetColorAndOpacity(FSlateColor(FLinearColor(0.7f, 0.9f, 1.f)));
 	CreditsText = MakeLabel(WidgetTree, Stats, TEXT("Credits: 0"));
 	CreditsText->SetColorAndOpacity(FSlateColor(FLinearColor(0.85f, 0.92f, 0.55f)));
+	// Dynamic world event banner (Aether Bloom); empty until the replicated flag turns on.
+	WorldEventText = MakeLabel(WidgetTree, Stats, FString());
+	WorldEventText->SetColorAndOpacity(FSlateColor(FLinearColor(1.f, 0.8f, 0.3f)));
 	ScannerText = MakeLabel(WidgetTree, Stats, TEXT("Survey Scanner: not crafted"));
 
 	// Journal progress. Shown even at 0/4 so a new player can see there is something to chart
@@ -355,6 +359,13 @@ void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 		LevelText->SetText(FText::FromString(ToNext > 0
 			? FString::Printf(TEXT("Level %d  (%d XP to go)"), Character->GetProgressionLevel(), ToNext)
 			: FString::Printf(TEXT("Level %d  (max)"), Character->GetProgressionLevel())));
+	}
+	if (WorldEventText)
+	{
+		const ALFWorldEventDirector* Director = ALFWorldEventDirector::Find(this);
+		WorldEventText->SetText(FText::FromString((Director && Director->IsBloomActive())
+			? FString(TEXT("WORLD EVENT: Aether Bloom - Ferrite yield x2"))
+			: FString()));
 	}
 	if (PersistText)
 	{

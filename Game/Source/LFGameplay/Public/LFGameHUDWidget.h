@@ -106,6 +106,10 @@ private:
 	UPROPERTY()
 	TObjectPtr<UTextBlock> LevelText;
 
+	/** Dynamic world-event banner: "Aether Bloom - Ferrite yield x2" while the replicated event is on. */
+	UPROPERTY()
+	TObjectPtr<UTextBlock> WorldEventText;
+
 	/** Persistence status ("loaded seq 3" / "offline: ...") or hidden when persistence is off. */
 	UPROPERTY()
 	TObjectPtr<UTextBlock> PersistText;

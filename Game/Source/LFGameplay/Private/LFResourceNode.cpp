@@ -3,6 +3,8 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "LivingFrontierCharacter.h"
+#include "LFGameplay.h"
+#include "LFWorldEventDirector.h"
 #include "Materials/MaterialInterface.h"
 #include "Net/UnrealNetwork.h"
 #include "TimerManager.h"
@@ -78,7 +80,23 @@ bool ALFResourceNode::Harvest(ALivingFrontierCharacter* Collector)
 	}
 
 	--ChargesRemaining;
-	Collector->AddResource(ResourceId, YieldPerHarvest);
+	// Dynamic world event (Aether Bloom): while the replicated director flag is on, a Ferrite
+	// harvest yields double. Server-only authority: the flag is server-simulated, the multiplier
+	// is applied here in the same server path that mutates the inventory, so a client cannot
+	// influence it.
+	int32 Yield = YieldPerHarvest;
+	if (ResourceId == FName(TEXT("FerriteShard")))
+	{
+		if (const ALFWorldEventDirector* Director = ALFWorldEventDirector::Find(this))
+		{
+			if (Director->IsBloomActive())
+			{
+				Yield *= 2;
+				UE_LOG(LogLFGameplay, Log, TEXT("LF WorldEvent: Aether Bloom doubled the ferrite yield at %s to %d."), *GetName(), Yield);
+			}
+		}
+	}
+	Collector->AddResource(ResourceId, Yield);
 	// Server-authoritative bounty: paid from the same gate as the resource, so a client cannot
 	// mint credits by calling this directly (AddCredits no-ops without authority anyway).
 	Collector->AddCredits(CreditBountyPerHarvest);

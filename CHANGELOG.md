@@ -216,3 +216,10 @@ akama_world_smoke.mjs 17/17.
 - Verified: 2-client harness 100 s -> 19/19 gates PASS, including the new gate on both clients.
   Evidence: `Documentation/AUDITS/2026-12-28-map-panel-2client.md`.
 - Not asserted: M-key dispatch, rendered pixels (no screenshot), or the projected marker positions.
+
+## 2026-12-28 - dynamic world event: Aether Bloom (T-045)
+- New ALFWorldEventDirector (replicated bBloomActive, server timers: first bloom 45 s, duration 45 s, interval 150 s; spawned by the game mode).
+- ALFResourceNode::Harvest doubles FerriteShard yield while bloom is active (server path, logged); HUD line "WORLD EVENT: Aether Bloom - Ferrite yield x2".
+- Test hook -lfeventdelay=<seconds>. Evidence: headless run begins/ends lines; -lfeventdelay=3 run: "Aether Bloom doubled the ferrite yield ... to 2" and
+  authority check "inventory 4 -> 6"; 2-client harness 100 s 19 gates PASS (2026-12-28-world-event-harness-2client.md).
+  Write-up: Documentation/AUDITS/2026-12-28-world-event-aether-bloom.md.

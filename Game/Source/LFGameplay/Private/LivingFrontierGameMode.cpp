@@ -11,6 +11,7 @@
 #include "LFPlayerController.h"
 #include "LFTradeSession.h"
 #include "LFVisualCapture.h"
+#include "LFWorldEventDirector.h"
 #include "LivingFrontierCharacter.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
@@ -136,6 +137,16 @@ void ALivingFrontierGameMode::BeginPlay()
 		World->SpawnActor<ALFChatRelay>(ALFChatRelay::StaticClass(),
 			FVector::ZeroVector, FRotator::ZeroRotator, ChatParams);
 	}
+
+	// Dynamic world events: one replicated director per server session (Aether Bloom: x2 ferrite
+	// yield for a window). Clients only read its replicated flag for the HUD line.
+	{
+		FActorSpawnParameters EventParams;
+		EventParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		World->SpawnActor<ALFWorldEventDirector>(ALFWorldEventDirector::StaticClass(),
+			FVector::ZeroVector, FRotator::ZeroRotator, EventParams);
+	}
+
 	if (!FParse::Param(FCommandLine::Get(), TEXT("lfautotest")))
 	{
 		// Visual QA is a separate switch so a play session is never hijacked by a camera fly-through.
