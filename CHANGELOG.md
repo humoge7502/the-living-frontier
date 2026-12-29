@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 2026-12-29 - Packaged candidate refreshed with S_Hurt/S_Craft audio and T-112..T-118 features (T-119)
+- Repackaged `Dist\Windows` (BUILD SUCCESSFUL, exit 0): real exe 07:28:00, `LivingFrontier-Windows.pak` 07:37:03; the staged cooked Audio folder now holds all 8 sounds including `S_Hurt` and `S_Craft` (07:36:55). Previous package kept as `Dist\Windows_2026-12-29_0107_prev`.
+- Packaged headless self-check (fresh character `Pilot-8F5BC934`): position guard PASS; chat restored 8 lines seq 138; authority checks **12-18 pass** (16/0 then 17/0); world restored 3 structures / 7 settlements seq 1858; build checks **A-D 4/0**; demolish **3/0**; missions First Light + Foothold; `[SYSTEM]` Aether Bloom at ~45 s; no audio load warnings. Packaged account E2E: **RESULT PASS** (fresh account, `char_9bc3ad0c05e0`, seq 1 -> 2). Visual capture: `RequestExit(0)`, 5 fresh 640x480 shots 07:42:04-07:42:18.
+- Audit: `Documentation/AUDITS/2026-12-29-package-refresh-audio.md`. Limits: sound could not be heard in `-nosound` runs (asset presence + no load warnings + automation cover it); package built while T-118 was finishing (tree ~ T-118 + T-117); dev-machine only; no clean-machine test; no 2-client harness rerun after the cook.
+
 ## 2026-12-29 - HUD own-beacon prompt names the respawn anchor (T-118)
 - In `ULFGameHUDWidget`'s structure prompt, aiming at an Aether Beacon you own now shows `[X] Demolish Aether Beacon (your respawn anchor)` (own habitats keep `[X] Demolish Habitat`, other players' structures keep `<type> owned by <name>`). The suffix tells the player what they lose before dismantling the building `DieAndRespawn` uses as their respawn point. Read-only presentation, +8/-2 lines in `LFGameHUDWidget.cpp`.
 - Verified: Win64 build (exe 07:28:00; a first link hit LNK1104 against a concurrent process and left the exe missing, the rebuild succeeded); 2-client 100 s harness **26/26 gates PASS**, authority **17 passed / 0 failed**, demolish probe PASS. Not asserted: rendered prompt pixels. Evidence: `Documentation/AUDITS/2026-12-29-hud-beacon-anchor-prompt.md`.
