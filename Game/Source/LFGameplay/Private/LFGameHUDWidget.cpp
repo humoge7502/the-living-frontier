@@ -639,8 +639,14 @@ void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 		// it - both are replicated state, read-only here.
 		const FString MyOwnerId = ULFPersistenceComponent::MakeCharacterId(
 			Character->GetPlayerState() ? Character->GetPlayerState()->GetPlayerName() : Character->GetName());
-		Prompt = Structure->GetOwnerId() == MyOwnerId
-			? FString::Printf(TEXT("[X] Demolish %s"), *Structure->GetTypeDisplayName())
+		// An own Aether Beacon is the respawn anchor (DieAndRespawn picks the nearest owned beacon),
+		// so the prompt says so before the player dismantles the thing that sets their respawn point.
+		const bool bOwnStructure = Structure->GetOwnerId() == MyOwnerId;
+		const bool bBeaconStructure = Structure->GetStructureType() == ELFStructureType::Beacon;
+		Prompt = bOwnStructure
+			? (bBeaconStructure
+				? FString::Printf(TEXT("[X] Demolish %s (your respawn anchor)"), *Structure->GetTypeDisplayName())
+				: FString::Printf(TEXT("[X] Demolish %s"), *Structure->GetTypeDisplayName()))
 			: FString::Printf(TEXT("%s owned by %s"), *Structure->GetTypeDisplayName(), *Structure->GetOwnerCharacterName());
 	}
 	else if (const ALFVendorTerminal* Vendor = Cast<ALFVendorTerminal>(Target))
