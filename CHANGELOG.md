@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 2026-12-29 - discovery is per character: every player can chart a world site once (T-146)
+- `ALFDiscoverySite::Discover` no longer refuses when the world-level `bDiscovered` flag is set. That flag now only drives the shared world-known visual and first-chart pulse; the per-character journal (`RecordDiscovery`) remains the gate and each character is paid XP/credits once. Header comments updated. This fixes a shared-world multiplayer bug where the first player to chart a site locked every other player out of charting it for that server session.
+- Added discovery self-check D: after the first fresh character charts the site, a second connected fresh character scans the same world site, records it and is paid once. Build exe 12:02:44: Run A 2-client 100 s harness **26/26 gates PASS**, authority 19/0, trade accept/cancel PASS, but D skipped (join-timing race); Run B same exe: **discovery self-check 4/0** with `discovery check D pass ... credits 0 -> 40`, authority 19/0, but the intermittent trade accept wire probe failed (KI-035) blocking 4 chained gates. Not asserted: check D through a client-originated ServerScan RPC. Report: `Documentation/AUDITS/2026-12-29-per-character-discovery-final.md`.
+
+
 ## 2026-12-29 - rebindable panel shortcuts (T-144)
 - Settings -> PANEL SHORTCUTS: seven rebind buttons (Inventory, Map, Crafting, Social, Character sheet, Settlements, Missions), key capture (Esc cancels), inline rejection message, Reset to defaults. Keys stored in GGameUserSettingsIni [LFControls] (defaults I/M/C/O/K/N/L). FLFClientSettings gains the panel-key helpers; ALFPlayerController binds the seven toggles from config and RebindPanelShortcutKeys() re-binds them live; reporter panel probes press the configured keys.
 - New automation test LivingFrontier.Client.PanelKeyBindings: **10/10 automation tests pass** (.git/automation_r115.log).
