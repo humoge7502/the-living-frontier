@@ -589,3 +589,6 @@ Supersedes the snapshots above.
 
 ## 2026-12-29 - known issue KI-037: discovery self-check skipped on repeat runs (T-133)
 - Server log scan: `LFAutoTest SERVER: discovery self-check skipped - this character has already charted every site.` The persisted journal of the server character now holds all nine sites, so `RunDiscoverySelfCheck` returns early and discovery checks A/B/C are skipped on later runs (they pass on a fresh character). Recorded as KI-037 (Minor, test coverage gap) with fix direction; docs only.
+
+## 2026-12-29 - KI-037 fallback: discovery self-check tries every connected pawn (T-134)
+- `RunDiscoverySelfCheck` now loops over every connected pawn for an uncharted site and restores the pawn position afterwards, instead of using the first pawn only. Harness: 26/26 gates, authority 17/0 (exe 09:33:24). The log still shows the skip (`every connected character has already charted every site.`): the client journals also hold all nine sites on this dev data, so the check was not re-exercised; it should run on a fresh database. KI-037 remains open.

@@ -1647,44 +1647,49 @@ void ALFAutoTestReporter::RunDiscoverySelfCheck()
 
 	// Wait for a real possessed pawn, same rule as the harvest check: a check that never ran must
 	// never be reported as a pass.
+	//
+	// KI-037: the server character's persisted journal fills up over runs, so the first pawn can
+	// have charted every site and the check was skipped on every later run. Try every connected
+	// pawn in turn and use the first one that still has an uncharted site; skip only when none has.
 	ALivingFrontierCharacter* Pawn = nullptr;
+	ALFDiscoverySite* Site = nullptr;
+	bool bSawPawn = false;
 	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
 	{
-		if (APlayerController* PC = It->Get())
+		APlayerController* PC = It->Get();
+		ALivingFrontierCharacter* Candidate = PC ? Cast<ALivingFrontierCharacter>(PC->GetPawn()) : nullptr;
+		if (!Candidate)
 		{
-			Pawn = Cast<ALivingFrontierCharacter>(PC->GetPawn());
-			if (Pawn)
+			continue;
+		}
+		bSawPawn = true;
+		for (TActorIterator<ALFDiscoverySite> SiteIt(GetWorld()); SiteIt; ++SiteIt)
+		{
+			// Must pick a site this character has NOT already charted (the journal persists).
+			if (!Candidate->HasDiscovered(SiteIt->SiteId))
 			{
+				Pawn = Candidate;
+				Site = *SiteIt;
 				break;
 			}
 		}
+		if (Site)
+		{
+			break;
+		}
 	}
 
-	if (!Pawn)
+	if (!bSawPawn)
 	{
 		GetWorldTimerManager().SetTimer(DiscoveryCheckTimer, this, &ALFAutoTestReporter::RunDiscoverySelfCheck, 2.f, false);
 		return;
 	}
-
-	ALFDiscoverySite* Site = nullptr;
-	for (TActorIterator<ALFDiscoverySite> It(GetWorld()); It; ++It)
-	{
-		// Must pick a site this character has NOT already charted. The journal now persists, so
-		// on any run after the first the basin's first site is already in it - and a check that
-		// expects an undiscovered site then fails for a reason that has nothing to do with the
-		// code under test. (Observed 2026-12-27: checks A and B "failed" purely because
-		// Site_Basin_Anomaly had been carried over from the previous run.)
-		if (!Pawn->HasDiscovered(It->SiteId))
-		{
-			Site = *It;
-			break;
-		}
-	}
 	if (!Site)
 	{
-		UE_LOG(LogLFGameplay, Warning, TEXT("LFAutoTest SERVER: discovery self-check skipped - this character has already charted every site."));
+		UE_LOG(LogLFGameplay, Warning, TEXT("LFAutoTest SERVER: discovery self-check skipped - every connected character has already charted every site."));
 		return;
 	}
+	const FVector DiscoveryPawnStart = Pawn->GetActorLocation();
 
 	// The scan verb is gated on the scanner, which is crafted in normal play. Granting it here is
 	// the test setup, not the thing under test: what is being verified is the discovery gate.
@@ -1747,6 +1752,9 @@ void ALFAutoTestReporter::RunDiscoverySelfCheck()
 		UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: discovery check C pass - repeat scan of a charted site paid nothing."));
 	}
 
+	// The check teleported this pawn to a site (and 100000 cm away for check A); put it back so
+	// the probes that run after this one (and a client whose pawn this was) are not disturbed.
+	Pawn->SetActorLocation(DiscoveryPawnStart, false, nullptr, ETeleportType::TeleportPhysics);
 	UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: discovery self-check complete - %d passed, %d failed (journal now %d site(s))."),
 		DiscoveryChecksPassed, DiscoveryChecksFailed, Pawn->GetDiscoveryCount());
 }
