@@ -14,6 +14,7 @@
 #include "LFClientSettings.h"
 #include "LFDiscoverySite.h"
 #include "LFPersistenceComponent.h"
+#include "LFMissionComponent.h"
 #include "LFStructure.h"
 #include "GameFramework/PlayerState.h"
 #include "LFResourceNode.h"
@@ -683,6 +684,25 @@ void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 			? TEXT("[x] Build 3 structures\n")
 			: FString::Printf(TEXT("[ ] Build 3 structures (%d/3)\n"), Built);
 		Obj += Level >= 5 ? TEXT("[x] Reach level 5\n") : FString::Printf(TEXT("[ ] Reach level 5 (level %d)\n"), Level);
+		const TArray<FString>& DoneMissions = Character->GetCompletedMissions();
+		if (DoneMissions.Num() > 0)
+		{
+			const FString& LastId = DoneMissions.Last();
+			FString LastTitle = LastId;
+			int32 LastCredits = 0;
+			int32 LastXp = 0;
+			for (const FLFMissionDef& Def : ULFMissionComponent::GetMissionDefs())
+			{
+				if (Def.Id == LastId)
+				{
+					LastTitle = Def.Title;
+					LastCredits = Def.RewardCredits;
+					LastXp = Def.RewardXp;
+					break;
+				}
+			}
+			Obj += FString::Printf(TEXT("\nLast contract: %s (+%d credits, +%d XP)"), *LastTitle, LastCredits, LastXp);
+		}
 		ObjectivesText->SetText(FText::FromString(Obj));
 	}
 

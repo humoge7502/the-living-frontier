@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 2026-12-29 - HUD objectives block shows the last completed contract and reward (T-167)
+- The objectives block now ends with `Last contract: <title> (+N credits, +M XP)` from the replicated completed-missions list and authored `FLFMissionDef` lookup. `LFGameHUDWidget.cpp` only (+20, `LFMissionComponent.h` include), read-only presentation.
+- Verified: Win64 exe 23:13:35 (built with `-NoUBA`); 2-client 100 s harness rerun **26/26 gates PASS**, authority **19/0**, discovery self-check **A-G 7/0**, HUD scale PASS. The first run on this exe failed the In-game trade gate and 6 chained gates because the partner's First Light reward (+25 credits) landed during the trade check; the trade itself was correct (offerer 1796→1795, partner 45→71 = +1 trade +25 mission) — recorded as KI-040 and the immediate rerun passed. Not asserted: rendered HUD pixels. Reports: `Documentation/AUDITS/2026-12-29-hud-last-contract-2.md` (passing), `...-hud-last-contract.md` (trade-race run).
+
+
 ## 2026-12-29 - packaged candidate refreshed and verified (T-166)
 - Backed up the T-156 package as `Dist/Windows_2026-12-29_2250_prev` and re-ran `Tools/build-tools/package_windows.ps1` -> **BUILD SUCCESSFUL**; new real exe **22:43:59**, `LivingFrontier-Windows.pak` **22:56:19** (tree at HEAD `f031454`, T-164). The package cooks **12 audio assets incl. S_UI, S_GrazerCall, S_PredatorGrowl** (T-158/T-163; the T-156 package predated them).
 - Packaged headless (`.git/pkg165_headless.log`): authority checks 12-20 pass, **18/0 then 19/0**, world restored 7 structures / 8 settlements (seq 2183), build self-check **4/0** (seq 2185), demolish **3/0** (E/F/G), Aether Bloom began and ended, discovery A/B/C **3/0** (D skipped, single player), First Light + Foothold completed; 0 Fatal/Ensure.
