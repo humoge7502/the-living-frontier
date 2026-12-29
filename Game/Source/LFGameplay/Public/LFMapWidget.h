@@ -39,6 +39,7 @@ private:
 	UPROPERTY() TObjectPtr<UTextBlock> SummaryText;
 	UPROPERTY() TObjectPtr<UTextBlock> LegendText;
 	UPROPERTY() TObjectPtr<UTextBlock> PlayerLabel;
+	UPROPERTY() TObjectPtr<UTextBlock> UnchartedLabel;
 	UPROPERTY() TArray<TObjectPtr<UTextBlock>> SiteLabels;
 	/** S = replicated structure, P = another player (replicated controllers). */
 	UPROPERTY() TArray<TObjectPtr<UTextBlock>> ObjectLabels;

@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 2026-12-29 - map shows the nearest uncharted signal as a `?` marker (T-162)
+- `ULFMapWidget` now plots the nearest `ALFDiscoverySite` that this character has not charted as an orange `?` marker, with `?  Nearest uncharted signal  -  N m` appended to the legend; it hides when every site is charted. Hint text and legend title (`SITES & SIGNALS`) updated; charted numbered sites, structures, beacons, kiosks and other players are unchanged. `LFMapWidget.h` (+1) and `LFMapWidget.cpp` (+35/-3), presentation only.
+- Verified: Win64 exe 22:22:26 (built with `-NoUBA`); 2-client 100 s harness **26/26 gates PASS**, authority **19/0**, discovery self-check **A-G 7/0**, map panel PASS. Not asserted: rendered map pixels/marker text. Report: `Documentation/AUDITS/2026-12-29-map-nearest-uncharted.md`.
+
+
 ## 2026-12-29 - scaling re-validation on exe 21:12:43: 5 and 10 real clients pass (T-161)
 - 5-client 100 s harness: 5/5 joined after 8 s, every client 156 ticks, **26/26 gates PASS**, authority **19/0**, discovery self-check **A-G 7/0**.
 - 10-client 100 s harness: 10/10 joined after 43 s, clients 250-251 ticks, **26/26 gates PASS**, authority **19/0**, discovery self-check **A-G 7/0**.

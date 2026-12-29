@@ -67,7 +67,7 @@ void ULFMapWidget::NativeConstruct()
 	};
 
 	AddText(TEXT("SURVEY MAP"), 22, FLinearColor(0.85f, 0.95f, 1.f));
-	AddText(TEXT("M closes this panel. Numbered markers are sites you charted; S = structure, B = Aether Beacon, V = supply kiosk, P = other player; YOU is your position."), 10, FLinearColor(0.6f, 0.7f, 0.75f));
+	AddText(TEXT("M closes this panel. Numbered markers are sites you charted; ? = nearest uncharted signal; S = structure, B = Aether Beacon, V = supply kiosk, P = other player; YOU is your position."), 10, FLinearColor(0.6f, 0.7f, 0.75f));
 	SummaryText = AddText(FString(), 12, FLinearColor(0.8f, 0.95f, 0.85f));
 
 	// Fixed-size plan: SizeBox gives the CanvasPanel a size, the Border paints the basin field.
@@ -111,13 +111,15 @@ void ULFMapWidget::NativeConstruct()
 		SiteLabels.Add(MakeMarker(FString::FromInt(i + 1), 11, FLinearColor(1.f, 0.9f, 0.45f)));
 	}
 
+	UnchartedLabel = MakeMarker(TEXT("?"), 12, FLinearColor(1.f, 0.55f, 0.2f));
+
 	// Structures (S) and other players (P): small markers, built at construct time and only repositioned.
 	for (int32 i = 0; i < 24; ++i)
 	{
 		ObjectLabels.Add(MakeMarker(FString(), 11, FLinearColor(0.6f, 1.f, 0.6f)));
 	}
 
-	UTextBlock* LegendTitle = AddText(TEXT("CHARTED SITES"), 13, FLinearColor(0.95f, 0.9f, 0.55f));
+	UTextBlock* LegendTitle = AddText(TEXT("SITES & SIGNALS"), 13, FLinearColor(0.95f, 0.9f, 0.55f));
 	(void)LegendTitle;
 	LegendText = AddText(FString(), 11, FLinearColor(0.86f, 0.92f, 0.96f));
 
@@ -151,8 +153,11 @@ void ULFMapWidget::Refresh(ALivingFrontierCharacter* Character)
 		return;
 	}
 
+	const FVector PawnLoc = Character->GetActorLocation();
 	TArray<ALFDiscoverySite*> Sites;
 	int32 TotalSites = 0;
+	float BestUncharted = TNumericLimits<float>::Max();
+	ALFDiscoverySite* NearestUncharted = nullptr;
 	for (TActorIterator<ALFDiscoverySite> It(World); It; ++It)
 	{
 		++TotalSites;
@@ -160,9 +165,17 @@ void ULFMapWidget::Refresh(ALivingFrontierCharacter* Character)
 		{
 			Sites.Add(*It);
 		}
+		else
+		{
+			const float Dist = FVector::Dist2D(PawnLoc, It->GetActorLocation());
+			if (Dist < BestUncharted)
+			{
+				BestUncharted = Dist;
+				NearestUncharted = *It;
+			}
+		}
 	}
 
-	const FVector PawnLoc = Character->GetActorLocation();
 	FString Legend;
 	for (int32 i = 0; i < SiteLabels.Num(); ++i)
 	{
@@ -185,6 +198,24 @@ void ULFMapWidget::Refresh(ALivingFrontierCharacter* Character)
 		else
 		{
 			Label->SetVisibility(ESlateVisibility::Collapsed);
+		}
+	}
+
+	if (UnchartedLabel)
+	{
+		if (NearestUncharted)
+		{
+			UnchartedLabel->SetVisibility(ESlateVisibility::HitTestInvisible);
+			if (UCanvasPanelSlot* MarkerSlot = Cast<UCanvasPanelSlot>(UnchartedLabel->Slot))
+			{
+				MarkerSlot->SetPosition(ProjectToMap(NearestUncharted->GetActorLocation()));
+			}
+			Legend += FString::Printf(TEXT("?  Nearest uncharted signal  -  %d m\n"),
+				FMath::RoundToInt(BestUncharted / 100.f));
+		}
+		else
+		{
+			UnchartedLabel->SetVisibility(ESlateVisibility::Collapsed);
 		}
 	}
 
