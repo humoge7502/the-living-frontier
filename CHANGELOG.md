@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 2026-12-29 - packaged candidate refreshed and verified (T-156)
+- Backed up the T-147 package as `Dist/Windows_2026-12-29_1735_prev` and re-ran `Tools/build-tools/package_windows.ps1` -> **BUILD SUCCESSFUL**; new real exe **17:43:08**, `LivingFrontier-Windows.pak` **17:45:28** (tree at HEAD `07c69be`, T-154). The package now cooks **9 audio assets incl. S_Footstep** (T-151; the T-147 package predated the footstep sound).
+- Packaged headless run 1 (`.git/pkg155_headless.log`): authority checks 12-20 pass, **18/0 then 19/0**, world restored 7 structures / 8 settlements (seq 2118), build self-check **4/0** (seq 2120), demolish **3/0**, `[SYSTEM] Aether Bloom` at ~45 s.
+- Packaged headless run 2 (`.git/pkg155_headless2.log`, waited for T-150's 80 s second-client wait): discovery A/B/C **3/0** (D skipped, single player), **First Light and Foothold** completed; build **3/0** with check B skipped (pawn carried 8 ferrite); Aether Bloom began and ended.
+- Packaged account E2E (`.git/pkg155_account.log`): fresh account, 0 characters, created `Pathfinder` `char_dd80202f6f5c`, seq 1 -> 2, **RESULT PASS**. Visual QA (`.git/pkg155_visualqa.log`): exit 0, 5 fresh PNGs, stats non-degenerate.
+- Audit `Documentation/AUDITS/2026-12-29-package-refresh-t154.md`; RELEASE_CHECKLIST row 11 updated. Limits: dev only, no clean machine/installer, audio not listened, packaged binary not harnessed 2-client, T-155 not in the package.
+
 ## 2026-12-29 - runtime verification for The Whole Basin completion and reward (T-155)
 - Added discovery self-check **F** in `ALFAutoTestReporter::RunDiscoverySelfCheck` (+66 lines, `LFMissionComponent.h` include): on the second client it completes the five prerequisite missions, fills the journal from all `ALFDiscoverySite` actors, captures credits/XP, calls `EvaluateNow()`, and asserts `mission_whole_basin` completed, `LastCompletedCount == 1`, credits +150 and XP +300. Missions, journal and credits are restored (XP not restored; ephemeral client).
 - Verified on Win64 exe 17:43:08: 2-client 100 s harness **26/26 gates PASS**, authority **19/0**, mission panel PASS, discovery self-check **A-F 6/0**; log `discovery check F pass - The Whole Basin completed on a full journal with all prerequisites, paying 150 credits / 300 XP (credits 40 -> 190, xp 800 -> 1100)`, `complete - 6 passed, 0 failed`. Not asserted: persistence of the temporary mission/journal (restored), mission text rendering. Report: `Documentation/AUDITS/2026-12-29-whole-basin-mission-runtime.md`.
