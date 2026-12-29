@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 2026-12-29 - two-client harness re-run on the post-/who build (T-135)
+- Ran the 2-client 100 s harness on the executable built 09:15:28 after T-132: **26/26 gates PASS**, server authority **17 passed / 0 failed**, client inventory writes refused 2/2, wire probes (harvest, demolish, trade offer/accept/cancel, chat, sprint) pass, all panel probes pass, world event announcement pass (\.git/harness_r114.md\).
+- Build self-check A loaded the world document (3 structures restored) and completed 4 passed / 0 failed at save seq 1924; the KI-036 wait path was not needed.
+- Documented in \Documentation/AUDITS/2026-12-29-harness-post-who.md\. Limits: listen-server co-op (KI-007), 2 clients only, \/who\ itself is covered by automation, not by the harness.
+
 ## 2026-12-29 - KI-037 fallback: discovery self-check tries every connected pawn (T-134)
 - `RunDiscoverySelfCheck` used the first connected pawn only (the server character); its persisted journal now holds all nine discovery sites, which is why the check was skipped on later harness runs (KI-037). It now loops over every connected player's pawn, picks the first pawn that still has an uncharted site, and restores the pawn's position afterwards (the check teleports it to a site and 100000 cm away for check A). The skip message now reads `every connected character has already charted every site`.
 - Verified: Win64 build (exe 09:33:24); 2-client 100 s harness **26/26 gates PASS**, authority **17 passed / 0 failed**. The harness log still shows the skip (`discovery self-check skipped - every connected character has already charted every site.`): the client characters' persisted journals also hold all nine sites on this dev data, so the discovery checks were still not re-exercised. The code should let them run on a fresh database / fresh characters. KI-037 remains open and was updated with this finding. Evidence: `Documentation/AUDITS/2026-12-29-discovery-selfcheck-pawn-fallback.md`.
