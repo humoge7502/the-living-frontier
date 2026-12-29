@@ -566,3 +566,7 @@ Supersedes the snapshots above.
 ## 2026-12-29 - 10-client scaling re-check on the current build (T-124)
 - 10-client 100 s harness on the current exe (07:44:02, post-T-098 build): 10 of 10 clients welcomed after 19 s, 161-162 ticks each, **26/26 gates PASS**, authority **17 passed / 0 failed**; all probes PASS. First 10-client evidence on the current build (earlier pass was T-088 at authority 11/0).
 - `RELEASE_CHECKLIST.md` row 5 updated (current build: 2-/5-/10-client runs 26/26, 17/0; 15-client pass on an earlier build, T-089; 25-client not reached, KI-004). Docs only. Evidence: `Documentation/AUDITS/2026-12-29-ten-client-regression-post-beacon.md`.
+
+## 2026-12-29 - 15-client scaling re-check on the current build (T-125)
+- 15-client 100 s harness on the current exe (07:44:02, post-T-098 build): 15 of 15 clients welcomed after 111 s, 311-312 ticks each, **26/26 gates PASS**, authority **17 passed / 0 failed**; all probes PASS. First 15-client evidence on the current build (earlier pass was T-089 at authority 11/0).
+- `RELEASE_CHECKLIST.md` row 5 updated: current build has 2-, 5-, 10- and 15-client 100 s runs at 26/26, 17/0; 25-client not reached (KI-004). Docs only. Evidence: `Documentation/AUDITS/2026-12-29-fifteen-client-regression-post-beacon.md`.
