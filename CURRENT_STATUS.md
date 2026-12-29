@@ -574,3 +574,7 @@ Supersedes the snapshots above.
 ## 2026-12-29 - 25-client scaling attempt on the current build: NOT reached (T-126)
 - 25-client 100 s harness on the current exe (07:44:02): **15 of 25 clients welcomed after 181 s**; clients 16-25 stayed at tick 0, so connection/replication/client-write-refused gates fail. Every server-side check passed: authority 17/0, wire probes, chat, sprint, demolish, panels, world-event chat. Same as T-090 on the older build - the 24 GB machine cannot hold 25 client processes (KI-004). **25-client scale NOT claimed.**
 - Current-build evidence: 2-, 5-, 10- and 15-client 100 s runs 26/26 gates, authority 17/0 (T-120, T-123, T-124, T-125). Docs only. Evidence: `Documentation/AUDITS/2026-12-29-twentyfive-client-post-beacon.md`.
+
+## 2026-12-29 - crafting panel gains a supply-kiosk hint line (T-128)
+- The crafting panel (C) now shows `Supply kiosks by the workbench: Field Medkit 30 credits, Ferrite cache 5 for 20 credits (Interact E).` under the Field Medkit recipe, pointing at the two `ALFVendorTerminal` kiosks (T-104, T-113). Static text; read-only; `LFCraftingWidget.cpp` only.
+- Verified: Win64 build (exe 08:48:43; first link LNK1104 against a concurrent build, retry succeeded); 2-client 100 s harness 26/26 gates PASS, authority 17/0, Crafting panel probe PASS. Not asserted: rendered panel pixels. Evidence: `Documentation/AUDITS/2026-12-29-crafting-panel-vendor-hint.md`.

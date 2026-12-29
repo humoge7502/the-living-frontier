@@ -64,6 +64,8 @@ void ULFCraftingWidget::NativeConstruct()
 	AddText(TEXT("Extends the interact/scan reach from 3.5 m to 6.5 m. One-time craft."), 11, FLinearColor(0.78f, 0.83f, 0.88f));
 	AddText(TEXT("Field Medkit  -  2 x Ferrite Shard"), 13, FLinearColor(0.86f, 0.92f, 0.96f));
 	AddText(TEXT("Heals 40 health when used (H). Stacks up to 5."), 11, FLinearColor(0.78f, 0.83f, 0.88f));
+	// Where else to get these items: the two supply kiosks by the workbench (credits -> items).
+	AddText(TEXT("Supply kiosks by the workbench: Field Medkit 30 credits, Ferrite cache 5 for 20 credits (Interact E)."), 11, FLinearColor(0.78f, 0.83f, 0.88f));
 
 	StatusText = AddText(FString(), 12, FLinearColor(0.8f, 0.95f, 0.85f));
 
