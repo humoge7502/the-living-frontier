@@ -1,5 +1,7 @@
 #include "LFMissionComponent.h"
 
+#include "EngineUtils.h"
+#include "LFDiscoverySite.h"
 #include "LFGameplay.h"
 #include "LFPersistenceComponent.h"
 #include "LivingFrontierCharacter.h"
@@ -41,6 +43,25 @@ const TArray<FLFMissionDef>& ULFMissionComponent::GetMissionDefs()
 		{
 			TEXT("mission_long_survey"), TEXT("The Long Survey"), TEXT("Survey 5 discovery sites and reach level 5"), TEXT("mission_frontier_steward"), 100, 200,
 			[](const ALivingFrontierCharacter* C) { return C && C->GetDiscoveryCount() >= 5 && C->GetProgressionLevel() >= 5; }
+		},
+		{
+			TEXT("mission_whole_basin"), TEXT("The Whole Basin"), TEXT("Survey every discovery site in the Basin"), TEXT("mission_long_survey"), 150, 300,
+			[](const ALivingFrontierCharacter* C)
+			{
+				if (!C)
+				{
+					return false;
+				}
+				int32 TotalSites = 0;
+				if (UWorld* World = C->GetWorld())
+				{
+					for (TActorIterator<ALFDiscoverySite> It(World); It; ++It)
+					{
+						++TotalSites;
+					}
+				}
+				return TotalSites > 0 && C->GetDiscoveryCount() >= TotalSites;
+			}
 		}
 	};
 	return Defs;

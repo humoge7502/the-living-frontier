@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 2026-12-29 - new capstone contract: The Whole Basin (T-154)
+- Added a sixth mission `mission_whole_basin` ("The Whole Basin", "Survey every discovery site in the Basin"), following The Long Survey, paying **150 credits / 300 XP**. Its server-side predicate counts `ALFDiscoverySite` actors with `TActorIterator` and succeeds when the character's journal reaches the total; `LFMissionComponent.cpp` includes `EngineUtils.h` and `LFDiscoverySite.h`.
+- Updated `LivingFrontier.Missions.ChainContract` to require at least six contracts and that the chain ends with `mission_whole_basin`. Verified: Win64 build exe 17:18:26; Unreal automation suite **10/10 tests Success, exit 0** including ChainContract; 2-client 100 s harness **26/26 gates PASS**, authority **19/0**, discovery self-check A-E 5/0, mission panel probe PASS. Not asserted: runtime completion of The Whole Basin by a real character (contract test covers definitions/order only). Report: `Documentation/AUDITS/2026-12-29-whole-basin-mission.md`.
+
+
 ## 2026-12-29 - KI-035 fixed: trade wire probe cancels the actual pending offerer (T-153)
 - The two round-117 harness runs (21/5) failed from the accept wire probe: after the offer wire probe PASS, the reporter cancelled as its own client, but the pending offer belonged to the OTHER client (both clients fire the replicated ServerRequestTrade), so the cancel was refused (Only a party to this trade can cancel it.), the trade stayed pending and the accept wire probe armed into A trade is already in progress.
 - ALFTradeSession gains GetPendingOfferer() / GetPendingPartner(); PollTradeWireProbe now cancels the probe offer as the actual pending offerer (fallback: the probe client). No trade behaviour changed.
