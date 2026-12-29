@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 2026-12-29 - authority check 19: supply terminal refuses a purchase when the buyer is short of credits (T-141)
+- `ALFAutoTestReporter::RunAuthoritySelfCheck` now also proves the no-funds outcome of the medkit kiosk (`TryInteractWith` with `MedkitPrice - 1` credits): refused, wallet unchanged, carried medkits unchanged, then exact restore. With checks 16 (success), 17 (carried cap) and 18 (ferrite cache) the three money-path outcomes are covered on the authoritative server. `LFAutoTestReporter.cpp` only (+79 lines).
+- Verified: Win64 build exe 10:40:23; 2-client 100 s harness **26/26 gates PASS**, authority **18 passed / 0 failed**; log shows `authority check 19 pass ... (credits 29, medkits 1)`. Not asserted: concurrent purchase attempts. Report: `Documentation/AUDITS/2026-12-29-vendor-insufficient-credits-authority.md`.
+
+
 ## 2026-12-29 - character sheet shows the charted-sites denominator (T-140)
 - `ULFCharacterSheetWidget` STATS line now prints `Sites charted: N / total` (counting `ALFDiscoverySite` actors in the world) when sites exist, matching the HUD journal line; otherwise it keeps `Sites charted: N`. Includes `LFDiscoverySite.h`; read-only presentation, `LFCharacterSheetWidget.cpp` only.
 - Verified: Win64 build (exe 10:27:29); 2-client 100 s harness **26/26 gates PASS**, authority **17 passed / 0 failed**, character sheet probe PASS. Not asserted: rendered sheet pixels. Evidence: `Documentation/AUDITS/2026-12-29-character-sheet-sites-total.md`.

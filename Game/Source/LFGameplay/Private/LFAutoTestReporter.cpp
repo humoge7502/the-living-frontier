@@ -1584,6 +1584,85 @@ void ALFAutoTestReporter::RunAuthoritySelfCheck()
 		}
 	}
 
+
+	// Check 19: supply terminal insufficient funds - with fewer credits than MedkitPrice the terminal
+	// must refuse the medkit purchase and leave both the wallet and the carried medkits untouched.
+	// Together with checks 16 and 17 this covers all three money-path outcomes: success, cap gate, no funds.
+	{
+		ALFVendorTerminal* PoorVendor = nullptr;
+		for (TActorIterator<ALFVendorTerminal> It(GetWorld()); It; ++It)
+		{
+			if (*It && !(*It)->bSellsFerrite)
+			{
+				PoorVendor = *It;
+				break;
+			}
+		}
+		bool bPoorRefused = false;
+		bool bPoorNoCharge = false;
+		bool bPoorNoMedkit = false;
+		int32 PoorCreditsBefore = 0;
+		int32 PoorMedkitsBefore = 0;
+		if (PoorVendor && PoorVendor->MedkitPrice > 0)
+		{
+			const FVector SavedLocation = Pawn->GetActorLocation();
+			Pawn->SetActorLocation(PoorVendor->GetActorLocation() + FVector(0.f, -200.f, 100.f), false, nullptr, ETeleportType::TeleportPhysics);
+			const int32 CreditsStart = Pawn->GetCredits();
+			const int32 MedkitsStart = Pawn->GetResourceCount(TEXT("Medkit"));
+			// Drain the wallet to one credit short of the price; this setup must lose no other state.
+			if (CreditsStart >= PoorVendor->MedkitPrice)
+			{
+				Pawn->SpendCredits(CreditsStart - (PoorVendor->MedkitPrice - 1));
+			}
+			// Make sure the purchase cannot also be refused by the carried cap.
+			if (Pawn->GetResourceCount(TEXT("Medkit")) >= PoorVendor->MaxMedkits && PoorVendor->MaxMedkits > 0)
+			{
+				Pawn->RemoveResource(TEXT("Medkit"), Pawn->GetResourceCount(TEXT("Medkit")) - (PoorVendor->MaxMedkits - 1));
+			}
+			PoorCreditsBefore = Pawn->GetCredits();
+			PoorMedkitsBefore = Pawn->GetResourceCount(TEXT("Medkit"));
+
+			const bool bBought = Pawn->TryInteractWith(PoorVendor);
+			bPoorRefused = !bBought;
+			bPoorNoCharge = Pawn->GetCredits() == PoorCreditsBefore;
+			bPoorNoMedkit = Pawn->GetResourceCount(TEXT("Medkit")) == PoorMedkitsBefore;
+
+			// Undo the setup exactly: medkits back, wallet back, pawn back.
+			const int32 MedkitsNow = Pawn->GetResourceCount(TEXT("Medkit"));
+			if (MedkitsNow > MedkitsStart)
+			{
+				Pawn->RemoveResource(TEXT("Medkit"), MedkitsNow - MedkitsStart);
+			}
+			else if (MedkitsNow < MedkitsStart)
+			{
+				Pawn->AddResource(TEXT("Medkit"), MedkitsStart - MedkitsNow);
+			}
+			const int32 CreditsNow = Pawn->GetCredits();
+			if (CreditsNow > CreditsStart)
+			{
+				Pawn->SpendCredits(CreditsNow - CreditsStart);
+			}
+			else if (CreditsNow < CreditsStart)
+			{
+				Pawn->AddCredits(CreditsStart - CreditsNow);
+			}
+			Pawn->SetActorLocation(SavedLocation, false, nullptr, ETeleportType::TeleportPhysics);
+		}
+		if (bPoorRefused && bPoorNoCharge && bPoorNoMedkit)
+		{
+			++AuthorityChecksPassed;
+			UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: authority check 19 pass - supply terminal refused the medkit purchase with insufficient credits and nothing moved (credits %d, medkits %d)."),
+				PoorCreditsBefore, PoorMedkitsBefore);
+		}
+		else
+		{
+			++AuthorityChecksFailed;
+			UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: AUTHORITY CHECK 19 FAILED - vendor=%d refused=%d noCharge=%d noMedkit=%d (credits %d, medkits %d)."),
+				PoorVendor ? 1 : 0, bPoorRefused ? 1 : 0, bPoorNoCharge ? 1 : 0, bPoorNoMedkit ? 1 : 0,
+				PoorCreditsBefore, PoorMedkitsBefore);
+		}
+	}
+
 	// Check 10 (deferred): damage the pawn now, verify out-of-combat regeneration later.
 	if (Pawn->GetHealth() > 0)
 	{
