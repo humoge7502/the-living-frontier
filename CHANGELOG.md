@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 2026-12-29 - packaged candidate refreshed and verified (T-136)
+- Backed up the T-119 package as `Dist/Windows_2026-12-29_0940_prev` and re-ran `Tools/build-tools/package_windows.ps1` -> **BUILD SUCCESSFUL**; new real exe **09:33:24**, `LivingFrontier-Windows.pak` **09:44:22** (tree at HEAD `365e50d`).
+- Packaged headless self-check (`.git/pkg136_headless.log`): authority 12-18 pass, **17 passed / 0 failed**, world restored 4 structures / 7 settlements (seq 1945), mission First Light, **discovery 3/0** (T-134 fix live in the package), build self-check 4/0 (seq 1947), demolish 3/0, `[SYSTEM] Aether Bloom` at ~45 s.
+- Packaged account E2E (`.git/pkg136_account.log`): fresh account, 0 characters, created `Pathfinder` `char_2ee835fa024a`, seq 1 -> 2, **RESULT PASS**.
+- Visual QA (`.git/pkg136_visualqa.log`): 5 fresh PNGs, exit 0, non-degenerate stats.
+- Audit `Documentation/AUDITS/2026-12-29-package-refresh-post-who.md`; RELEASE_CHECKLIST row 11 updated. Limits: dev environment only, no clean-machine test, no installer, audio not listened, packaged binary not harnessed 2-client.
+
 ## 2026-12-29 - two-client harness re-run on the post-/who build (T-135)
 - Ran the 2-client 100 s harness on the executable built 09:15:28 after T-132: **26/26 gates PASS**, server authority **17 passed / 0 failed**, client inventory writes refused 2/2, wire probes (harvest, demolish, trade offer/accept/cancel, chat, sprint) pass, all panel probes pass, world event announcement pass (\.git/harness_r114.md\).
 - Build self-check A loaded the world document (3 structures restored) and completed 4 passed / 0 failed at save seq 1924; the KI-036 wait path was not needed.
