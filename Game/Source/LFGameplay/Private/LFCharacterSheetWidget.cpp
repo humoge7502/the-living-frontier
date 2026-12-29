@@ -10,6 +10,7 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
 #include "LFStructure.h"
+#include "LFDiscoverySite.h"
 #include "LFPersistenceComponent.h"
 #include "LivingFrontierCharacter.h"
 
@@ -106,7 +107,18 @@ void ULFCharacterSheetWidget::Refresh(ALivingFrontierCharacter* Character)
 	Stats += FString::Printf(TEXT("Level: %d  (%d XP to next)\n"), Character->GetProgressionLevel(), ToNext);
 	Stats += FString::Printf(TEXT("Credits: %d\n"), Character->GetCredits());
 	Stats += FString::Printf(TEXT("Structures built: %d\n"), Character->GetStructuresBuilt());
-	Stats += FString::Printf(TEXT("Sites charted: %d\n"), Character->GetDiscoveryCount());
+	// Show the denominator like the HUD does, so the sheet says how much is left to chart.
+	int32 SheetTotalSites = 0;
+	if (UWorld* SheetWorld = Character->GetWorld())
+	{
+		for (TActorIterator<ALFDiscoverySite> It(SheetWorld); It; ++It)
+		{
+			++SheetTotalSites;
+		}
+	}
+	Stats += SheetTotalSites > 0
+		? FString::Printf(TEXT("Sites charted: %d / %d\n"), Character->GetDiscoveryCount(), SheetTotalSites)
+		: FString::Printf(TEXT("Sites charted: %d\n"), Character->GetDiscoveryCount());
 	StatsText->SetText(FText::FromString(Stats));
 
 	EquipmentText->SetText(FText::FromString(Character->HasScanner()

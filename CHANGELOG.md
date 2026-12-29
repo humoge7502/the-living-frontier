@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-12-29 - character sheet shows the charted-sites denominator (T-140)
+- `ULFCharacterSheetWidget` STATS line now prints `Sites charted: N / total` (counting `ALFDiscoverySite` actors in the world) when sites exist, matching the HUD journal line; otherwise it keeps `Sites charted: N`. Includes `LFDiscoverySite.h`; read-only presentation, `LFCharacterSheetWidget.cpp` only.
+- Verified: Win64 build (exe 10:27:29); 2-client 100 s harness **26/26 gates PASS**, authority **17 passed / 0 failed**, character sheet probe PASS. Not asserted: rendered sheet pixels. Evidence: `Documentation/AUDITS/2026-12-29-character-sheet-sites-total.md`.
+
 ## 2026-12-29 - HUD journal line says (all charted) when every site is charted (T-139)
 - `ULFGameHUDWidget` journal line: when this character has charted every discovery site the text becomes `Sites charted: %d / %d (all charted)` - at that point the compass no longer shows an "uncharted signal" hint. Otherwise unchanged. Read-only presentation, `LFGameHUDWidget.cpp` only (+8/-3).
 - Verified: Win64 build (exe 10:17:22); 2-client 100 s harness **26/26 gates PASS**, authority **17 passed / 0 failed**. Not asserted: rendered HUD pixels. Evidence: `Documentation/AUDITS/2026-12-29-hud-journal-all-charted.md`.

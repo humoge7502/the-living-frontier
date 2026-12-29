@@ -602,3 +602,7 @@ Supersedes the snapshots above.
 ## 2026-12-29 - HUD journal line says (all charted) when every site is charted (T-139)
 - The HUD journal line now reads `Sites charted: N / N (all charted)` once this character has charted every discovery site (the compass uncharted-signal hint is gone at that point). Read-only, `LFGameHUDWidget.cpp` only.
 - Verified: Win64 build (exe 10:17:22); 2-client 100 s harness 26/26 gates PASS, authority 17/0. Not asserted: rendered HUD pixels. Evidence: `Documentation/AUDITS/2026-12-29-hud-journal-all-charted.md`.
+
+## 2026-12-29 - character sheet shows the charted-sites denominator (T-140)
+- The character sheet STATS line now shows `Sites charted: N / total` (like the HUD) when discovery sites exist; read-only, `LFCharacterSheetWidget.cpp` only.
+- Verified: Win64 build (exe 10:27:29); 2-client 100 s harness 26/26 gates PASS, authority 17/0, character sheet probe PASS. Not asserted: rendered sheet pixels. Evidence: `Documentation/AUDITS/2026-12-29-character-sheet-sites-total.md`.
