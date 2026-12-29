@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 2026-12-30 - HUD compass shows the nearest own outpost (T-170)
+- Compass now appends `nearest outpost NE 120m` for the nearest construction-complete non-Beacon `ALFStructure` owned by this character (the return-home hint). Uses replicated structure actors because the settlement registry is server-side and its array is not replicated. `LFGameHUDWidget.cpp` only (+41), read-only presentation.
+- Verified: Win64 exe 01:47:49 (built with `-NoUBA`); 2-client 100 s harness **26/26 gates PASS**, authority **19/0**, discovery self-check **A-G 7/0**, HUD scale PASS. Not asserted: rendered HUD pixels. Report: `Documentation/AUDITS/2026-12-30-compass-nearest-outpost.md`.
+
+
 ## 2026-12-30 - KI-040 fixed: trade check flushes and pauses mission ticks (T-169)
 - The harness In-game trade check now flushes both parties' eligible mission completions with `EvaluateNow()` **before** snapshotting credits, then disables their mission-component ticks for the duration of the check; `PollTradeSelfCheck` re-enables both on every exit (success, missing party, offer timeout, credit/status timeout). This stops a First Light (+25 credits) reward from landing mid-check and looking like trade profit. `LFAutoTestReporter.cpp` only (+36), test-harness fix.
 - Verified on Win64 exe 01:14:51 (built with `-NoUBA`): 2-client 100 s harness **26/26 gates PASS**, authority **19/0**, discovery self-check **A-G 7/0**, In-game trade PASS (offerer 110 -> 109, partner 70 -> 71). An intermediate build with only the EvaluateNow flush (exe 23:53:38) also passed 26/26. KI-040 moved to Resolved. Report: `Documentation/AUDITS/2026-12-30-ki040-trade-mission-pause.md`.

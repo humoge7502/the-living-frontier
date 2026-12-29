@@ -73,6 +73,10 @@ void ULFGameHUDWidget::ApplySfxVolumeNow()
 	{
 		AmbienceComponent->SetVolumeMultiplier(0.35f * FLFClientSettings::GetSfxVolume());
 	}
+	if (MusicComponent)
+	{
+		MusicComponent->SetVolumeMultiplier(0.22f * FLFClientSettings::GetSfxVolume());
+	}
 }
 
 void ULFGameHUDWidget::ApplyHudScaleIfChanged()
@@ -225,6 +229,13 @@ void ULFGameHUDWidget::NativeConstruct()
 		// One looping drone for the life of the HUD. SpawnSound2D on the widget's world context
 		// plays for the local player only, which is what an ambience bed should do.
 		AmbienceComponent = UGameplayStatics::SpawnSound2D(this, AmbienceSound, 0.35f * FLFClientSettings::GetSfxVolume());
+	}
+	// Music bed (T-169): an original 32 s four-chord pad loop, quieter than the ambience so it sits
+	// under it. SfxVolume scales both; Sound: Off silences them.
+	MusicSound = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/S_Music.S_Music"));
+	if (MusicSound)
+	{
+		MusicComponent = UGameplayStatics::SpawnSound2D(this, MusicSound, 0.22f * FLFClientSettings::GetSfxVolume());
 	}
 }
 
@@ -608,6 +619,36 @@ void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 			const float BeaconYaw = FMath::Fmod(FMath::RadiansToDegrees(FMath::Atan2(ToBeacon.Y, ToBeacon.X)) + 360.f, 360.f);
 			const int32 BeaconSector = FMath::RoundToInt(BeaconYaw / 45.f) % 8;
 			Line += FString::Printf(TEXT("   |   respawn beacon %s %.0fm"), Cardinals[BeaconSector], BestOwnBeacon / 100.f);
+		}
+		// Nearest construction-complete non-Beacon structure this character owns: the return-home
+		// hint to their outpost. The settlement registry is server-side and its array is not
+		// replicated, so read the owned ALFStructure actors every client already receives.
+		float BestOutpost = TNumericLimits<float>::Max();
+		FVector OutpostLocation = FVector::ZeroVector;
+		if (UWorld* OutpostWorld = GetWorld())
+		{
+			const FString OutpostOwnerId = ULFPersistenceComponent::MakeCharacterId(
+				Character->GetPlayerState() ? Character->GetPlayerState()->GetPlayerName() : Character->GetName());
+			for (TActorIterator<ALFStructure> It(OutpostWorld); It; ++It)
+			{
+				if (It->IsConstructionComplete() && It->GetStructureType() != ELFStructureType::Beacon
+					&& It->GetOwnerId() == OutpostOwnerId)
+				{
+					const float OutpostDist = FVector::Dist2D(It->GetActorLocation(), Character->GetActorLocation());
+					if (OutpostDist < BestOutpost)
+					{
+						BestOutpost = OutpostDist;
+						OutpostLocation = It->GetActorLocation();
+					}
+				}
+			}
+		}
+		if (BestOutpost < TNumericLimits<float>::Max())
+		{
+			const FVector ToOutpost = OutpostLocation - Character->GetActorLocation();
+			const float OutpostYaw = FMath::Fmod(FMath::RadiansToDegrees(FMath::Atan2(ToOutpost.Y, ToOutpost.X)) + 360.f, 360.f);
+			const int32 OutpostSector = FMath::RoundToInt(OutpostYaw / 45.f) % 8;
+			Line += FString::Printf(TEXT("   |   nearest outpost %s %.0fm"), Cardinals[OutpostSector], BestOutpost / 100.f);
 		}
 		// Nearest supply kiosk (the two ALFVendorTerminal actors by the workbench): a find-it hint so
 		// a new player can locate the medkit and Ferrite-cache kiosks from the compass line.
