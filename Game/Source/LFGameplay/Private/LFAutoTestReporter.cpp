@@ -3481,7 +3481,16 @@ void ALFAutoTestReporter::PollTradeWireProbe()
 		bTradeWireProbeActive = false;
 		UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: trade wire probe PASS - a client-originated ServerRequestTrade produced a pending offer."));
 		// Clean up: cancel the probe offer as its offerer so the escrow goes back to the client.
-		if (ULFPersistenceComponent* ClientComp = TradeWireClientComponent.Get())
+		// Both clients fire the replicated ServerRequestTrade, so the offer that became pending may
+		// belong to the OTHER client than the one this probe armed - cancelling as the probe's own
+		// client was then refused ("Only a party to this trade can cancel it"), the trade stayed
+		// pending, and the chained accept wire probe armed into "A trade is already in progress"
+		// and reported a false failure (KI-035). Cancel as the ACTUAL offerer of the pending offer.
+		if (ULFPersistenceComponent* PendingOfferer = Session->GetPendingOfferer())
+		{
+			Session->HandleCancelRequest(PendingOfferer);
+		}
+		else if (ULFPersistenceComponent* ClientComp = TradeWireClientComponent.Get())
 		{
 			Session->HandleCancelRequest(ClientComp);
 		}

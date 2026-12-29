@@ -50,6 +50,17 @@ public:
 	/** Server-only. Called when either party cancels the pending offer. */
 	void HandleCancelRequest(ULFPersistenceComponent* Requester);
 
+	/**
+	 * Server-only. The persistence component of the offerer / partner of the currently pending
+	 * offer (null when there is no pending offer or the component is gone). The test harness uses
+	 * these to cancel a probe offer as its ACTUAL offerer: both clients fire the replicated
+	 * ServerRequestTrade, so the pending offer may belong to the other client than the probe's
+	 * own - cancelling as the probe's client is refused ("Only a party to this trade can cancel
+	 * it") and the still-pending trade then blocks the chained accept wire probe (KI-035).
+	 */
+	ULFPersistenceComponent* GetPendingOfferer() const;
+	ULFPersistenceComponent* GetPendingPartner() const;
+
 	/** True while an offer is outstanding and can still be accepted or cancelled. */
 	UPROPERTY(Replicated)
 	bool bTradePending = false;

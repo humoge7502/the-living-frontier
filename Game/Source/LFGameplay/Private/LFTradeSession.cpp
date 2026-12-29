@@ -96,6 +96,16 @@ void ALFTradeSession::SetMessage(const FString& Message)
 	UE_LOG(LogTemp, Log, TEXT("LF Trade: %s"), *Message);
 }
 
+ULFPersistenceComponent* ALFTradeSession::GetPendingOfferer() const
+{
+	return OffererComponent.Get();
+}
+
+ULFPersistenceComponent* ALFTradeSession::GetPendingPartner() const
+{
+	return PartnerComponent.Get();
+}
+
 void ALFTradeSession::HandleOfferRequest(ULFPersistenceComponent* Requester, int32 InGiveCredits, int32 InRequestCredits,
 	ALivingFrontierCharacter* ExplicitPartner)
 {
