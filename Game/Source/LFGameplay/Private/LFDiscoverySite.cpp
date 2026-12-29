@@ -4,6 +4,8 @@
 #include "Components/StaticMeshComponent.h"
 #include "EngineUtils.h"
 #include "Engine/StaticMesh.h"
+#include "GameFramework/PlayerState.h"
+#include "LFChatRelay.h"
 #include "LivingFrontierCharacter.h"
 #include "Materials/MaterialInterface.h"
 #include "Net/UnrealNetwork.h"
@@ -165,6 +167,11 @@ bool ALFDiscoverySite::Discover(ALivingFrontierCharacter* Discoverer)
 		UE_LOG(LogTemp, Log, TEXT("LF discovery: %s completed the survey (%d/%d sites) - bonus xp %d, credits %d"),
 			*Discoverer->GetName(), Discoverer->GetDiscoveryCount(), TotalSites,
 			SurveyCompletionXpReward, SurveyCompletionCreditReward);
+		if (ALFChatRelay* Relay = ALFChatRelay::Get(Discoverer->GetWorld()))
+		{
+			const FString Charter = Discoverer->GetPlayerState() ? Discoverer->GetPlayerState()->GetPlayerName() : Discoverer->GetName();
+			Relay->AnnounceSystem(FString::Printf(TEXT("%s charted every discovery site in the Basin."), *Charter));
+		}
 	}
 
 	UE_LOG(LogTemp, Log, TEXT("LF discovery: %s surveyed '%s' by %s (xp %d, credits %d)"),

@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 2026-12-29 - full-survey completion is announced in chat as FRONTIER (T-157)
+- `ALFDiscoverySite::Discover` now calls `ALFChatRelay::AnnounceSystem` when a character completes the survey: `<PlayerState or actor name> charted every discovery site in the Basin.` It appears in the shared chat relay like the world-event announcements. `LFDiscoverySite.cpp` adds `GameFramework/PlayerState.h` and `LFChatRelay.h` includes (+7 lines).
+- Discovery self-check E now asserts the announcement as part of the survey-completion test: relay `AcceptedCount` rises by exactly 1, the newest line has Speaker `FRONTIER`, and its text contains `charted every discovery site`. Verified on Win64 exe 19:27:14 (built with `-NoUBA` after UBA hit a low-memory link-retry loop; KI-004 updated): 2-client 100 s harness **26/26 gates PASS**, authority **19/0**, discovery self-check **A-F 6/0**; log shows `LF Chat: [SYSTEM] Krishna-7AD0BAA54C09 charted every discovery site in the Basin.`. Not asserted: the line rendered on remote client chat HUDs. Report: `Documentation/AUDITS/2026-12-29-survey-chat-announcement.md`.
+
+
 ## 2026-12-29 - packaged candidate refreshed and verified (T-156)
 - Backed up the T-147 package as `Dist/Windows_2026-12-29_1735_prev` and re-ran `Tools/build-tools/package_windows.ps1` -> **BUILD SUCCESSFUL**; new real exe **17:43:08**, `LivingFrontier-Windows.pak` **17:45:28** (tree at HEAD `07c69be`, T-154). The package now cooks **9 audio assets incl. S_Footstep** (T-151; the T-147 package predated the footstep sound).
 - Packaged headless run 1 (`.git/pkg155_headless.log`): authority checks 12-20 pass, **18/0 then 19/0**, world restored 7 structures / 8 settlements (seq 2118), build self-check **4/0** (seq 2120), demolish **3/0**, `[SYSTEM] Aether Bloom` at ~45 s.

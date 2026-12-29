@@ -1988,15 +1988,22 @@ void ALFAutoTestReporter::RunDiscoverySelfCheck()
 			}
 			const int32 CreditsBeforeE = SecondPawn->GetCredits();
 			const int32 XpBeforeE = SecondPawn->GetXp();
+			ALFChatRelay* SurveyRelay = ALFChatRelay::Get(GetWorld());
+			const int32 SurveyChatBefore = SurveyRelay ? SurveyRelay->AcceptedCount : 0;
 			SecondPawn->RestoreDiscoveries(PreFill);
 			SecondPawn->SetActorLocation(LastSite->GetActorLocation() + FVector(0.f, 0.f, 60.f), false, nullptr, ETeleportType::TeleportPhysics);
 			const bool bLastScan = SecondPawn->TryScanTarget(LastSite);
 			const int32 CreditsAfterE = SecondPawn->GetCredits();
 			const int32 XpAfterE = SecondPawn->GetXp();
+			const bool bSurveyAnnounced = SurveyRelay && SurveyRelay->AcceptedCount == SurveyChatBefore + 1
+				&& SurveyRelay->Lines.Num() > 0
+				&& SurveyRelay->Lines.Last().Speaker == TEXT("FRONTIER")
+				&& SurveyRelay->Lines.Last().Text.Contains(TEXT("charted every discovery site"));
 			const bool bSurveyDone = bLastScan && SecondPawn->HasDiscovered(LastSite->SiteId)
 				&& SecondPawn->GetDiscoveryCount() == SiteIds.Num()
 				&& CreditsAfterE == CreditsBeforeE + LastSite->CreditReward + LastSite->SurveyCompletionCreditReward
-				&& XpAfterE == XpBeforeE + LastSite->XpReward + LastSite->SurveyCompletionXpReward;
+				&& XpAfterE == XpBeforeE + LastSite->XpReward + LastSite->SurveyCompletionXpReward
+				&& bSurveyAnnounced;
 			if (bSurveyDone)
 			{
 				++DiscoveryChecksPassed;
@@ -2007,8 +2014,8 @@ void ALFAutoTestReporter::RunDiscoverySelfCheck()
 			else
 			{
 				++DiscoveryChecksFailed;
-				UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: DISCOVERY CHECK E FAILED - full survey did not pay the expected bonus (scan=%d sites=%d/%d, credits %d -> %d expected +%d, xp %d -> %d expected +%d)."),
-					bLastScan ? 1 : 0, SecondPawn->GetDiscoveryCount(), SiteIds.Num(),
+				UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: DISCOVERY CHECK E FAILED - full survey did not pay the expected bonus or announce it (scan=%d announced=%d sites=%d/%d, credits %d -> %d expected +%d, xp %d -> %d expected +%d)."),
+					bLastScan ? 1 : 0, bSurveyAnnounced ? 1 : 0, SecondPawn->GetDiscoveryCount(), SiteIds.Num(),
 					CreditsBeforeE, CreditsAfterE, LastSite->CreditReward + LastSite->SurveyCompletionCreditReward,
 					XpBeforeE, XpAfterE, LastSite->XpReward + LastSite->SurveyCompletionXpReward);
 			}
