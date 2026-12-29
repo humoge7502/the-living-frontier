@@ -3,6 +3,7 @@
 #include "Dom/JsonObject.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "LFChatRelay.h"
 #include "LFBackendConfig.h"
 #include "LFNakamaClient.h"
 #include "LFStructure.h"
@@ -130,6 +131,10 @@ void ALFSettlementRegistry::RegisterStructure(ALFStructure* Structure, const FSt
 
 	UE_LOG(LogTemp, Log, TEXT("LF Settlement: '%s' founded by '%s' at %s."),
 		*NewSettlement.SettlementId, *BuilderDisplayName, *Site.ToCompactString());
+	if (ALFChatRelay* Relay = ALFChatRelay::Get(GetWorld()))
+	{
+		Relay->AnnounceSystem(FString::Printf(TEXT("%s founded a new settlement in the Basin."), *BuilderDisplayName));
+	}
 
 	RequestWorldSave();
 }

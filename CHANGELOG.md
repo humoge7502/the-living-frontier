@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 2026-12-30 - new settlement founding announced in chat as FRONTIER (T-172)
+- When `ALFSettlementRegistry::RegisterStructure` founds a new settlement, it now calls `ALFChatRelay::AnnounceSystem` with `<founder> founded a new settlement in the Basin.` This joins the FRONTIER system lines for world events, survey completion, mission completion. `LFSettlementRegistry.cpp` only (+5, adds `LFChatRelay.h` include).
+- Verified: Win64 exe 02:08:03 (built with `-NoUBA`); 2-client 100 s harness **26/26 gates PASS**, authority **19/0**, discovery self-check **A-G 7/0**, World event chat announcement PASS. Server log: `LF Settlement: 'settlement_1_1' founded by 'Krishna-81EB8CE19089' ...` then `LF Chat: [SYSTEM] Krishna-81EB8CE19089 founded a new settlement in the Basin.` Not asserted: the line rendered on remote clients' chat HUDs. Report: `Documentation/AUDITS/2026-12-30-settlement-founded-announcement.md`.
+
+
 ## 2026-12-29 - music bed: 32 s four-chord pad loop S_Music (T-171)
 - New original synthesized sound `S_Music`: `music_loop(dur=32.0)` in `Art/Source/generate_audio.py` - four 8 s pad chords (A minor, F major, C major, G major; sine fundamental + softer octave), each fading in/out so the wrap point is silent; `Art/Source/wav/S_Music.wav` (2822444 B, 32.0 s, 44.1 kHz mono 16-bit).
 - `import_audio.py`: S_Music added to ASSETS and LOOPING; headless import `imported 13/13 asset(s)` and `set looping on S_Music` (.git/import_audio_r125b.log; S_Music.uasset 611510 B).
