@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 2026-12-29 - footstep sound (T-151)
+- New original synthesized sound `S_Footstep` (`Art/Source/generate_audio.py`: 96 Hz decaying thud + low-passed noise scuff, ~0.16 s) and `Art/Source/wav/S_Footstep.wav`; `import_audio.py` imports it; headless import `imported 9/9 asset(s)` (.git/import_audio_r117.log).
+- `ALivingFrontierCharacter`: `FootstepSound` loaded in BeginPlay and a client-local block at the top of `Tick` - while this client''s own pawn is alive, on the ground and moving faster than 40 cm/s, a step plays every `clamp(180/Speed, 0.26, 0.7)` s at 0.7 x the local SFX volume (Sound: Off silences it). Presentation only, never replicated.
+- Verified: Editor build OK (41.18 s); Game target up to date (exe 13:09:41 with these sources); automation **10/10** (.git/automation_r117.log). 2-client harness x2: **21 PASS / 5 FAIL** - the e2e trade, authority 19/0, discovery 4/0 (incl. check D) and all panel probes pass; the failing chain is the known harness trade accept-wire probe (KI-035 pattern, both clients racing ServerRequestTrade), not related to the client-local footstep audio. Not audibly verified (-nosound).
+- `ASSET_LICENCES.md` audio entry now nine original synthesized WAVs. Audit 2026-12-29-footstep-sound.md.
+
 ## 2026-12-29 - discovery self-check survives a slow client join (KI-039 fixed) (T-150)
 - Both discovery self-check waits in `ALFAutoTestReporter` are now 40 x 2 s (80 s): waiting for any character with an uncharted journal (was 10 x 2 s) and waiting for a second fresh character so check D can run (was 10 x 2 s). The exhausted-retry warning now says no client with an uncharted journal connected within 80 s (connected pawns may all have full journals) instead of always claiming every connected character had already charted every site. Test-only: `LFAutoTestReporter.h` and `LFAutoTestReporter.cpp`.
 - Verified on Win64 exe 13:22:40: standard 2-client 100 s harness **26/26 gates PASS**, authority **19/0**, trade accept/cancel PASS, discovery self-check **A-D 4/0** (`2026-12-29-discovery-80s-waits.md`). A manual session with both clients started 50 s after the server bound also logged discovery **A-D 4/0** (`2026-12-29-discovery-slow-join-80s.md`). KI-039 moved to Resolved in KNOWN_ISSUES.

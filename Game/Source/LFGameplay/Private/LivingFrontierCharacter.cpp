@@ -137,6 +137,7 @@ void ALivingFrontierCharacter::BeginPlay()
 	// silence rather than a cook-time warning.
 	ScanPingSound = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/S_ScanPing.S_ScanPing"));
 	DeniedSound = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/S_Denied.S_Denied"));
+	FootstepSound = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/S_Footstep.S_Footstep"));
 }
 
 void ALivingFrontierCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
@@ -1352,6 +1353,34 @@ bool ALivingFrontierCharacter::SpendCredits(int32 Amount)
 void ALivingFrontierCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+
+	// Footsteps (T-151): a soft step on a timer while THIS client's own pawn walks on the ground.
+	// Presentation only - never replicated, never gameplay state - and scaled by the local SFX
+	// volume so Sound: Off silences it. One step per ~180 cm of travel, clamped to a human
+	// cadence so walking is slower and sprinting faster. Runs on clients as well as the listen
+	// host, so it sits before the server-only early return below.
+	if (IsLocallyControlled() && Health > 0)
+	{
+		const float Speed = GetVelocity().Size2D();
+		const bool bOnGround = GetCharacterMovement() && GetCharacterMovement()->IsMovingOnGround();
+		if (bOnGround && Speed > 40.f)
+		{
+			FootstepTimer -= DeltaSeconds;
+			if (FootstepTimer <= 0.f)
+			{
+				const float StepVolume = FLFClientSettings::GetSfxVolume();
+				if (FootstepSound && StepVolume > 0.f)
+				{
+					UGameplayStatics::PlaySound2D(this, FootstepSound, StepVolume * 0.7f);
+				}
+				FootstepTimer = FMath::Clamp(180.f / FMath::Max(Speed, 1.f), 0.26f, 0.7f);
+			}
+		}
+		else
+		{
+			FootstepTimer = 0.f;
+		}
+	}
 
 	// Out-of-world recovery is a server decision (KI-024). A client must never be able to
 	// teleport itself by reporting a bad position, and the server already owns the pawn's

@@ -421,6 +421,13 @@ private:
 	UPROPERTY()
 	TObjectPtr<class USoundBase> DeniedSound;
 
+	/** Footstep scuff, played on a timer while this client's own pawn walks on the ground (S_Footstep). */
+	UPROPERTY()
+	TObjectPtr<class USoundBase> FootstepSound;
+
+	/** Seconds until the next footstep; 0 means ready to step. Client presentation only. */
+	float FootstepTimer = 0.f;
+
 	UPROPERTY(VisibleAnywhere, Category = "LF|Camera")
 	TObjectPtr<USpringArmComponent> CameraBoom;
 

@@ -140,6 +140,14 @@ def craft_chime():
     return add_at(a, b, 0.12)
 
 
+def footstep():
+    # Soft low thud with a short filtered scuff: a boot on alien soil. Quiet on purpose - it
+    # repeats every ~0.3-0.6 s while walking, so it must never dominate the mix.
+    low = sine_tone(96.0, 0.16, amp=0.30, decay=26.0)
+    scuff = noise_burst(0.11, amp=0.22, decay=34.0, lowpass=0.10)
+    return mix(low, scuff)
+
+
 def ambience_loop(dur=12.0):
     """Slow drifting drone that loops cleanly: LFOs complete whole cycles."""
     n = int(SR * dur)
@@ -164,6 +172,7 @@ def main():
     write_wav("S_Build.wav", build_thud())
     write_wav("S_Hurt.wav", hurt_thud())
     write_wav("S_Craft.wav", craft_chime())
+    write_wav("S_Footstep.wav", footstep())
     write_wav("S_Ambience.wav", ambience_loop())
     print("audio generation complete")
 

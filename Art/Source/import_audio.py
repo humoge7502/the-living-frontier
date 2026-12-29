@@ -23,6 +23,7 @@ ASSETS = [
     "S_Build",
     "S_Hurt",
     "S_Craft",
+    "S_Footstep",
     "S_Ambience",
 ]
 
