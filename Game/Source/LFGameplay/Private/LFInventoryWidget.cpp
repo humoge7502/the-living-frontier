@@ -7,6 +7,10 @@
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "LivingFrontierCharacter.h"
+#include "EngineUtils.h"
+#include "LFStructure.h"
+#include "LFPersistenceComponent.h"
+#include "GameFramework/PlayerState.h"
 
 namespace
 {
@@ -101,8 +105,26 @@ void ULFInventoryWidget::Refresh(ALivingFrontierCharacter* Character)
 		Text += FString::Printf(TEXT("Credits: %d\n"), Character->GetCredits());
 		Text += FString::Printf(TEXT("Level %d  |  XP %d (%d to next level)\n"),
 			Character->GetProgressionLevel(), Character->GetXp(), Character->GetXpToNextLevel());
-		Text += FString::Printf(TEXT("Survey Scanner: %s\n\n"),
+		Text += FString::Printf(TEXT("Survey Scanner: %s\n"),
 			Character->HasScanner() ? TEXT("crafted") : TEXT("not crafted"));
+
+		// Standing structures this character owns (replicated ALFStructure state), so the inventory
+		// also shows the player what they have built: habitats and Aether Beacons, read-only.
+		int32 OwnHabitats = 0;
+		int32 OwnBeacons = 0;
+		if (UWorld* InvWorld = Character->GetWorld())
+		{
+			const FString OwnerId = ULFPersistenceComponent::MakeCharacterId(
+				Character->GetPlayerState() ? Character->GetPlayerState()->GetPlayerName() : Character->GetName());
+			for (TActorIterator<ALFStructure> It(InvWorld); It; ++It)
+			{
+				if (*It && It->IsConstructionComplete() && It->GetOwnerId() == OwnerId)
+				{
+					if (It->GetStructureType() == ELFStructureType::Beacon) { ++OwnBeacons; } else { ++OwnHabitats; }
+				}
+			}
+		}
+		Text += FString::Printf(TEXT("Your structures: %d habitat(s), %d Aether Beacon(s)\n\n"), OwnHabitats, OwnBeacons);
 
 		Text += TEXT("RESOURCES\n");
 		int32 Shown = 0;

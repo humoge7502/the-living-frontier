@@ -542,3 +542,7 @@ Supersedes the snapshots above.
 ## 2026-12-29 - HUD objectives: Aether Beacon line (T-115)
 - The HUD objectives list gains an **Aether Beacon** line: `[ ] Build an Aether Beacon with [Shift+B] (5 Ferrite)` until this player owns a standing construction-complete `Beacon` (replicated `ALFStructure` actors, `GetOwnerId()` matched against the viewer's `MakeCharacterId`), then `[x]`. First objective line that teaches the beacon verb; read-only.
 - Verified: Win64 build (exe 03:10:28); 2-client 100 s harness 26/26 gates PASS, authority 17/0, demolish probe PASS. Not asserted: rendered objective pixels. Evidence: `Documentation/AUDITS/2026-12-29-hud-beacon-objective.md`.
+
+## 2026-12-29 - inventory panel lists your standing structures (T-116)
+- The inventory panel (I) now shows `Your structures: %d habitat(s), %d Aether Beacon(s)` under the Survey Scanner line, counted from the replicated `ALFStructure` actors (construction-complete, `GetOwnerId()` = this character's `MakeCharacterId`, `GetStructureType()` splits beacon vs habitat). Read-only presentation.
+- Verified: Win64 build (exe 07:08:23; the build was stalled by the environment for hours and later finished); 2-client 100 s harness 26/26 gates PASS, authority 17/0, Inventory panel probe PASS. Not asserted: rendered pixels. Evidence: `Documentation/AUDITS/2026-12-29-inventory-owned-structures.md`.
