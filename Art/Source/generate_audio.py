@@ -170,6 +170,14 @@ def predator_growl():
     return mix(out, noise)
 
 
+def ui_click():
+    # Short soft tick for panel open/close and button feedback: a quick ~1.25 kHz blip with a
+    # tiny high-passed transient. ~0.05 s - must be unobtrusive.
+    blip = sine_tone(1250.0, 0.05, amp=0.20, decay=60.0)
+    tick = noise_burst(0.02, amp=0.08, decay=90.0, lowpass=0.5)
+    return mix(blip, tick)
+
+
 def ambience_loop(dur=12.0):
     """Slow drifting drone that loops cleanly: LFOs complete whole cycles."""
     n = int(SR * dur)
@@ -197,6 +205,7 @@ def main():
     write_wav("S_Footstep.wav", footstep())
     write_wav("S_GrazerCall.wav", grazer_call())
     write_wav("S_PredatorGrowl.wav", predator_growl())
+    write_wav("S_UI.wav", ui_click())
     write_wav("S_Ambience.wav", ambience_loop())
     print("audio generation complete")
 

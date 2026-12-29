@@ -148,6 +148,12 @@ private:
 	/** Keys currently bound by BindPanelShortcutKeys (so a rebind can remove exactly those). */
 	TArray<FKey> BoundPanelKeys;
 
+	/** Soft UI tick played when a panel opens or closes (S_UI), scaled by the local SFX volume. */
+	void PlayUiSound();
+
+	UPROPERTY()
+	TObjectPtr<class USoundBase> UiClickSound;
+
 	/** Sends the local subsystem's account session to the server (no-op without one). */
 	void TryProvideAccountSession();
 	void FinishAccountSelfTest();

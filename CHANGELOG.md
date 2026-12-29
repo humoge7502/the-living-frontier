@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 2026-12-29 - UI feedback sound: S_UI tick on panel open/close (T-163)
+- New original synthesized sound `S_UI` in `Art/Source/generate_audio.py` (`ui_click()`: 1250 Hz decaying blip + tiny noise transient, ~0.05 s) and `Art/Source/wav/S_UI.wav`; `import_audio.py` now imports 12 assets (headless log `imported 12/12 asset(s)`).
+- `ALFPlayerController`: `UiClickSound` loaded in BeginPlay + `PlayUiSound()` (local controller only, SfxVolume * 0.6, Sound: Off silent); called at the top of the 20 panel Open*/Close* functions (Trade, Chat, Settings, Inventory, Map, Crafting, Social, CharacterSheet, Settlement, Mission). Presentation only.
+- Verified: import 12/12; build Both OK (Editor 859.43 s, Game 112.34 s, exe 22:04:30); automation **10/10** (.git/automation_r122.log); 2-client harness **26/26**, authority 19/0 (.git/harness_r122.md). Not audibly verified (-nosound). `ASSET_LICENCES.md` audio entry now twelve WAVs. Audit 2026-12-29-ui-feedback-sound.md.
+
 ## 2026-12-29 - map shows the nearest uncharted signal as a `?` marker (T-162)
 - `ULFMapWidget` now plots the nearest `ALFDiscoverySite` that this character has not charted as an orange `?` marker, with `?  Nearest uncharted signal  -  N m` appended to the legend; it hides when every site is charted. Hint text and legend title (`SITES & SIGNALS`) updated; charted numbered sites, structures, beacons, kiosks and other players are unchanged. `LFMapWidget.h` (+1) and `LFMapWidget.cpp` (+35/-3), presentation only.
 - Verified: Win64 exe 22:22:26 (built with `-NoUBA`); 2-client 100 s harness **26/26 gates PASS**, authority **19/0**, discovery self-check **A-G 7/0**, map panel PASS. Not asserted: rendered map pixels/marker text. Report: `Documentation/AUDITS/2026-12-29-map-nearest-uncharted.md`.

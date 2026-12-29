@@ -20,6 +20,8 @@
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "HAL/PlatformMisc.h"
+#include "Kismet/GameplayStatics.h"
+#include "Sound/SoundBase.h"
 
 ALFPlayerController::ALFPlayerController()
 {
@@ -34,6 +36,9 @@ void ALFPlayerController::BeginPlay()
 	{
 		return;
 	}
+
+	// UI tick (T-163): original synthesized S_UI, played when a panel opens or closes.
+	UiClickSound = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/S_UI.S_UI"));
 
 	FString AccountTestCredentials;
 	if (FParse::Value(FCommandLine::Get(), TEXT("lfaccounttest="), AccountTestCredentials) && !AccountTestCredentials.IsEmpty())
@@ -67,6 +72,23 @@ void ALFPlayerController::BeginPlay()
 		}
 	}
 	OpenMainMenu();
+}
+
+void ALFPlayerController::PlayUiSound()
+{
+	if (!IsLocalController())
+	{
+		return;
+	}
+	if (!UiClickSound)
+	{
+		UiClickSound = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/S_UI.S_UI"));
+	}
+	const float Volume = FLFClientSettings::GetSfxVolume();
+	if (UiClickSound && Volume > 0.f)
+	{
+		UGameplayStatics::PlaySound2D(this, UiClickSound, Volume * 0.6f);
+	}
 }
 
 void ALFPlayerController::AccountSelfTestReport(const FString& Stage, bool bPass)
@@ -411,6 +433,7 @@ void ALFPlayerController::ToggleTrade()
 
 void ALFPlayerController::OpenTrade()
 {
+	PlayUiSound();
 	if (!IsLocalController())
 	{
 		return;
@@ -448,6 +471,7 @@ void ALFPlayerController::OpenTrade()
 
 void ALFPlayerController::CloseTrade()
 {
+	PlayUiSound();
 	if (TradeWidget)
 	{
 		TradeWidget->SetPanelOpen(false);
@@ -510,6 +534,7 @@ void ALFPlayerController::ToggleChat()
 
 void ALFPlayerController::OpenChat()
 {
+	PlayUiSound();
 	if (!IsLocalController())
 	{
 		return;
@@ -545,6 +570,7 @@ void ALFPlayerController::OpenChat()
 
 void ALFPlayerController::CloseChat()
 {
+	PlayUiSound();
 	if (ChatWidget)
 	{
 		ChatWidget->CloseChat();
@@ -620,6 +646,7 @@ void ALFPlayerController::HandleEscape()
 
 void ALFPlayerController::OpenSettings()
 {
+	PlayUiSound();
 	if (!IsLocalController())
 	{
 		return;
@@ -655,6 +682,7 @@ void ALFPlayerController::OpenSettings()
 
 void ALFPlayerController::CloseSettings()
 {
+	PlayUiSound();
 	if (SettingsWidget)
 	{
 		SettingsWidget->SetPanelOpen(false);
@@ -772,6 +800,7 @@ void ALFPlayerController::ToggleInventory()
 
 void ALFPlayerController::OpenInventory()
 {
+	PlayUiSound();
 	if (!IsLocalController())
 	{
 		return;
@@ -807,6 +836,7 @@ void ALFPlayerController::OpenInventory()
 
 void ALFPlayerController::CloseInventory()
 {
+	PlayUiSound();
 	if (InventoryWidget)
 	{
 		InventoryWidget->SetPanelOpen(false);
@@ -872,6 +902,7 @@ void ALFPlayerController::ToggleMap()
 
 void ALFPlayerController::OpenMap()
 {
+	PlayUiSound();
 	if (!IsLocalController())
 	{
 		return;
@@ -907,6 +938,7 @@ void ALFPlayerController::OpenMap()
 
 void ALFPlayerController::CloseMap()
 {
+	PlayUiSound();
 	if (MapWidget)
 	{
 		MapWidget->SetPanelOpen(false);
@@ -972,6 +1004,7 @@ void ALFPlayerController::ToggleCrafting()
 
 void ALFPlayerController::OpenCrafting()
 {
+	PlayUiSound();
 	if (!IsLocalController())
 	{
 		return;
@@ -1007,6 +1040,7 @@ void ALFPlayerController::OpenCrafting()
 
 void ALFPlayerController::CloseCrafting()
 {
+	PlayUiSound();
 	if (CraftingWidget)
 	{
 		CraftingWidget->SetPanelOpen(false);
@@ -1072,6 +1106,7 @@ void ALFPlayerController::ToggleSocial()
 
 void ALFPlayerController::OpenSocial()
 {
+	PlayUiSound();
 	if (!IsLocalController())
 	{
 		return;
@@ -1107,6 +1142,7 @@ void ALFPlayerController::OpenSocial()
 
 void ALFPlayerController::CloseSocial()
 {
+	PlayUiSound();
 	if (SocialWidget)
 	{
 		SocialWidget->SetPanelOpen(false);
@@ -1168,6 +1204,7 @@ void ALFPlayerController::ToggleCharacterSheet()
 
 void ALFPlayerController::OpenCharacterSheet()
 {
+	PlayUiSound();
 	if (!IsLocalController())
 	{
 		return;
@@ -1203,6 +1240,7 @@ void ALFPlayerController::OpenCharacterSheet()
 
 void ALFPlayerController::CloseCharacterSheet()
 {
+	PlayUiSound();
 	if (CharacterSheetWidget)
 	{
 		CharacterSheetWidget->SetPanelOpen(false);
@@ -1268,6 +1306,7 @@ void ALFPlayerController::ToggleSettlement()
 
 void ALFPlayerController::OpenSettlement()
 {
+	PlayUiSound();
 	if (!IsLocalController())
 	{
 		return;
@@ -1303,6 +1342,7 @@ void ALFPlayerController::OpenSettlement()
 
 void ALFPlayerController::CloseSettlement()
 {
+	PlayUiSound();
 	if (SettlementWidget)
 	{
 		SettlementWidget->SetPanelOpen(false);
@@ -1372,6 +1412,7 @@ void ALFPlayerController::ToggleMission()
 
 void ALFPlayerController::OpenMission()
 {
+	PlayUiSound();
 	if (!IsLocalController())
 	{
 		return;
@@ -1402,6 +1443,7 @@ void ALFPlayerController::OpenMission()
 
 void ALFPlayerController::CloseMission()
 {
+	PlayUiSound();
 	if (MissionWidget)
 	{
 		MissionWidget->SetPanelOpen(false);

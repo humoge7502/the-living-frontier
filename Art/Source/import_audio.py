@@ -26,6 +26,7 @@ ASSETS = [
     "S_Footstep",
     "S_GrazerCall",
     "S_PredatorGrowl",
+    "S_UI",
     "S_Ambience",
 ]
 
