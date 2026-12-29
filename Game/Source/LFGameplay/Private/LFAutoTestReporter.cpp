@@ -1686,9 +1686,20 @@ void ALFAutoTestReporter::RunDiscoverySelfCheck()
 	}
 	if (!Site)
 	{
+		// KI-037: the check runs on a 14 s timer that can land before the clients have joined - at
+		// that moment only the server pawn exists, and its persisted journal holds every site. Retry
+		// a few times (2 s apart) so a freshly joined client with an empty journal gets a chance
+		// before the check gives up.
+		if (DiscoverySkipRetries < 10)
+		{
+			++DiscoverySkipRetries;
+			GetWorldTimerManager().SetTimer(DiscoveryCheckTimer, this, &ALFAutoTestReporter::RunDiscoverySelfCheck, 2.f, false);
+			return;
+		}
 		UE_LOG(LogLFGameplay, Warning, TEXT("LFAutoTest SERVER: discovery self-check skipped - every connected character has already charted every site."));
 		return;
 	}
+	DiscoverySkipRetries = 0;
 	const FVector DiscoveryPawnStart = Pawn->GetActorLocation();
 
 	// The scan verb is gated on the scanner, which is crafted in normal play. Granting it here is

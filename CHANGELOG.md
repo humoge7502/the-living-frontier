@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 2026-12-29 - KI-037 fixed: discovery self-check waits for a client to join (T-137)
+- Root cause found: the discovery self-check's 14 s timer fired at 04:04:42.122, before the first client joined (04:04:42.770) - at that moment only the server pawn existed and its persisted journal holds all nine sites, so the T-134 fallback found no uncharted site. `RunDiscoverySelfCheck` now retries the timer every 2 s, up to 10 times, while no connected pawn has an uncharted site (new `DiscoverySkipRetries` member), resets the counter when it does run, and only logs the skip after the retries are spent.
+- Verified: Win64 build (exe 09:47:40); 2-client 100 s harness **26/26 gates PASS**, authority **17 passed / 0 failed**. Server log: `discovery self-check using uncharted site 'Site_Basin_Anomaly' (journal starts at 0)`, checks A, B (journal 0 -> 1, credits 0 -> 40) and C pass, `discovery self-check complete - 3 passed, 0 failed`. **KI-037 moved to the Resolved table** in `KNOWN_ISSUES.md`. Evidence: `Documentation/AUDITS/2026-12-29-discovery-selfcheck-wait-for-client.md`.
 ## 2026-12-29 - packaged candidate refreshed and verified (T-136)
 - Backed up the T-119 package as `Dist/Windows_2026-12-29_0940_prev` and re-ran `Tools/build-tools/package_windows.ps1` -> **BUILD SUCCESSFUL**; new real exe **09:33:24**, `LivingFrontier-Windows.pak` **09:44:22** (tree at HEAD `365e50d`).
 - Packaged headless self-check (`.git/pkg136_headless.log`): authority 12-18 pass, **17 passed / 0 failed**, world restored 4 structures / 7 settlements (seq 1945), mission First Light, **discovery 3/0** (T-134 fix live in the package), build self-check 4/0 (seq 1947), demolish 3/0, `[SYSTEM] Aether Bloom` at ~45 s.

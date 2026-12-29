@@ -592,3 +592,6 @@ Supersedes the snapshots above.
 
 ## 2026-12-29 - KI-037 fallback: discovery self-check tries every connected pawn (T-134)
 - `RunDiscoverySelfCheck` now loops over every connected pawn for an uncharted site and restores the pawn position afterwards, instead of using the first pawn only. Harness: 26/26 gates, authority 17/0 (exe 09:33:24). The log still shows the skip (`every connected character has already charted every site.`): the client journals also hold all nine sites on this dev data, so the check was not re-exercised; it should run on a fresh database. KI-037 remains open.
+
+## 2026-12-29 - KI-037 fixed: discovery self-check waits for a client to join (T-137)
+- Root cause: the 14 s discovery timer fired before the first client joined, when only the server pawn (full journal) existed. `RunDiscoverySelfCheck` now retries every 2 s up to 10 times while no connected pawn has an uncharted site (`DiscoverySkipRetries`). Verified: exe 09:47:40; 2-client harness 26/26 gates, authority 17/0; discovery checks A/B/C PASS on a freshly joined client (journal 0 -> 1, credits 0 -> 40), `discovery self-check complete - 3 passed, 0 failed`. KI-037 moved to Resolved in `KNOWN_ISSUES.md`. Evidence: `Documentation/AUDITS/2026-12-29-discovery-selfcheck-wait-for-client.md`.

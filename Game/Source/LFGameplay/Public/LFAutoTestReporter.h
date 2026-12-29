@@ -490,6 +490,9 @@ private:
 	int32 TradeCancelWirePhase = 0;
 	FTimerHandle SelfCheckTimer;
 	FTimerHandle DiscoveryCheckTimer;
+
+	/** KI-037: attempts left to retry the discovery self-check while waiting for a client with an uncharted journal. */
+	int32 DiscoverySkipRetries = 0;
 	FTimerHandle BuildCheckTimer;
 	FTimerHandle RpcProbeTimer;
 	FTimerHandle DemolishProbeTimer;
