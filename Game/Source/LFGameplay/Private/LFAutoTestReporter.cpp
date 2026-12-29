@@ -1956,6 +1956,78 @@ void ALFAutoTestReporter::RunDiscoverySelfCheck()
 			UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: discovery check D pass - second character charted the already-known site '%s' (journal %d -> %d, credits %d -> %d)."),
 				*Site->SiteId.ToString(), SecondJournalBefore, SecondJournalAfter, SecondCreditsBefore, SecondCreditsAfter);
 		}
+
+		// Check E (must succeed): full-survey completion bonus. On a temporary journal containing
+		// every site except one, scanning that last site must record it, pay its per-site reward,
+		// and add the one-time completion bonus (credits and XP). The journal and wallet are then
+		// restored to their values before E (XP is not restored; this is an ephemeral test client).
+		ALFDiscoverySite* LastSite = nullptr;
+		TArray<FName> SiteIds;
+		if (UWorld* World = GetWorld())
+		{
+			for (TActorIterator<ALFDiscoverySite> It(World); It; ++It)
+			{
+				SiteIds.Add(It->SiteId);
+				if (!SecondPawn->HasDiscovered(It->SiteId))
+				{
+					LastSite = *It;
+				}
+			}
+		}
+		if (LastSite && SiteIds.Num() > 1)
+		{
+			const TArray<FString> SavedJournal = SecondPawn->GetDiscoveries();
+			TArray<FString> PreFill;
+			for (const FName SiteId : SiteIds)
+			{
+				if (SiteId != LastSite->SiteId)
+				{
+					PreFill.Add(SiteId.ToString());
+				}
+			}
+			const int32 CreditsBeforeE = SecondPawn->GetCredits();
+			const int32 XpBeforeE = SecondPawn->GetXp();
+			SecondPawn->RestoreDiscoveries(PreFill);
+			SecondPawn->SetActorLocation(LastSite->GetActorLocation() + FVector(0.f, 0.f, 60.f), false, nullptr, ETeleportType::TeleportPhysics);
+			const bool bLastScan = SecondPawn->TryScanTarget(LastSite);
+			const int32 CreditsAfterE = SecondPawn->GetCredits();
+			const int32 XpAfterE = SecondPawn->GetXp();
+			const bool bSurveyDone = bLastScan && SecondPawn->HasDiscovered(LastSite->SiteId)
+				&& SecondPawn->GetDiscoveryCount() == SiteIds.Num()
+				&& CreditsAfterE == CreditsBeforeE + LastSite->CreditReward + LastSite->SurveyCompletionCreditReward
+				&& XpAfterE == XpBeforeE + LastSite->XpReward + LastSite->SurveyCompletionXpReward;
+			if (bSurveyDone)
+			{
+				++DiscoveryChecksPassed;
+				UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: discovery check E pass - full survey paid the site reward and completion bonus (sites %d, credits %d -> %d, xp %d -> %d, bonus %d credits / %d xp)."),
+					SiteIds.Num(), CreditsBeforeE, CreditsAfterE, XpBeforeE, XpAfterE,
+					LastSite->SurveyCompletionCreditReward, LastSite->SurveyCompletionXpReward);
+			}
+			else
+			{
+				++DiscoveryChecksFailed;
+				UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: DISCOVERY CHECK E FAILED - full survey did not pay the expected bonus (scan=%d sites=%d/%d, credits %d -> %d expected +%d, xp %d -> %d expected +%d)."),
+					bLastScan ? 1 : 0, SecondPawn->GetDiscoveryCount(), SiteIds.Num(),
+					CreditsBeforeE, CreditsAfterE, LastSite->CreditReward + LastSite->SurveyCompletionCreditReward,
+					XpBeforeE, XpAfterE, LastSite->XpReward + LastSite->SurveyCompletionXpReward);
+			}
+			// Undo the temporary journal and wallet so later probes see the post-D state.
+			SecondPawn->RestoreDiscoveries(SavedJournal);
+			const int32 CreditsNow = SecondPawn->GetCredits();
+			if (CreditsNow > CreditsBeforeE)
+			{
+				SecondPawn->SpendCredits(CreditsNow - CreditsBeforeE);
+			}
+			else if (CreditsNow < CreditsBeforeE)
+			{
+				SecondPawn->AddCredits(CreditsBeforeE - CreditsNow);
+			}
+		}
+		else
+		{
+			UE_LOG(LogLFGameplay, Warning, TEXT("LFAutoTest SERVER: discovery check E skipped - no second fresh character or fewer than two discovery sites."));
+		}
+
 		SecondPawn->SetActorLocation(SecondStart, false, nullptr, ETeleportType::TeleportPhysics);
 	}
 	else

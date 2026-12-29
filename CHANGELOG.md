@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 2026-12-29 - full-survey completion bonus paid once per character (T-152)
+- `ALFDiscoverySite::Discover` now pays a **200-credit / 500-XP completion bonus** when a character's journal reaches the number of discovery sites in the world, on top of the last site's own 40 credits / 150 XP. The per-character `RecordDiscovery` gate prevents repeat payments; the bonus fires again only if the world later gains more sites and the character charts the new last one. New `SurveyCompletionCreditReward` / `SurveyCompletionXpReward` properties in `LFDiscoverySite.h`; site count uses `TActorIterator` in `LFDiscoverySite.cpp`.
+- Added discovery self-check **E** in `ALFAutoTestReporter::RunDiscoverySelfCheck`: temporarily fills the second client's journal with every site but one, scans the last, and asserts both the per-site reward and the bonus (credits and XP), then restores journal and credits. Verified on Win64 exe 13:44:02: 2-client 100 s harness **26/26 gates PASS**, authority **19/0**, discovery self-check **5/0**; log `completed the survey (9/9 sites) - bonus xp 500, credits 200`, `discovery check E pass ... credits 40 -> 280, xp 150 -> 800`. Not asserted: a dedicated on-screen toast (credits/XP and log only), HUD pixels. Report: `Documentation/AUDITS/2026-12-29-survey-completion-bonus.md`.
+
+
 ## 2026-12-29 - footstep sound (T-151)
 - New original synthesized sound `S_Footstep` (`Art/Source/generate_audio.py`: 96 Hz decaying thud + low-passed noise scuff, ~0.16 s) and `Art/Source/wav/S_Footstep.wav`; `import_audio.py` imports it; headless import `imported 9/9 asset(s)` (.git/import_audio_r117.log).
 - `ALivingFrontierCharacter`: `FootstepSound` loaded in BeginPlay and a client-local block at the top of `Tick` - while this client''s own pawn is alive, on the ground and moving faster than 40 cm/s, a step plays every `clamp(180/Speed, 0.26, 0.7)` s at 0.7 x the local SFX volume (Sound: Off silences it). Presentation only, never replicated.

@@ -56,6 +56,14 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "LF|Discovery")
 	int32 CreditReward = 40;
 
+	/** One-time bonus credits when this character charts every discovery site in the world. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "LF|Discovery")
+	int32 SurveyCompletionCreditReward = 200;
+
+	/** One-time bonus XP when this character charts every discovery site in the world. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "LF|Discovery")
+	int32 SurveyCompletionXpReward = 500;
+
 	/**
 	 * Server-only. Records the site in the collector's journal and pays that character's
 	 * first-survey reward. Returns false when this character has already charted the site, so a

@@ -2,6 +2,7 @@
 
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "EngineUtils.h"
 #include "Engine/StaticMesh.h"
 #include "LivingFrontierCharacter.h"
 #include "Materials/MaterialInterface.h"
@@ -144,6 +145,27 @@ bool ALFDiscoverySite::Discover(ALivingFrontierCharacter* Discoverer)
 
 	Discoverer->AddCredits(CreditReward);
 	Discoverer->AwardXp(XpReward);
+
+	// Full-survey bonus: once this character's journal reaches the number of sites in the world,
+	// pay the completion reward. RecordDiscovery refused a repeat for this character, so this can
+	// only fire on the transition to a full journal (if the world later gains sites, charting the
+	// new last one completes the survey again).
+	int32 TotalSites = 0;
+	if (UWorld* World = Discoverer->GetWorld())
+	{
+		for (TActorIterator<ALFDiscoverySite> It(World); It; ++It)
+		{
+			++TotalSites;
+		}
+	}
+	if (TotalSites > 0 && Discoverer->GetDiscoveryCount() >= TotalSites)
+	{
+		Discoverer->AddCredits(SurveyCompletionCreditReward);
+		Discoverer->AwardXp(SurveyCompletionXpReward);
+		UE_LOG(LogTemp, Log, TEXT("LF discovery: %s completed the survey (%d/%d sites) - bonus xp %d, credits %d"),
+			*Discoverer->GetName(), Discoverer->GetDiscoveryCount(), TotalSites,
+			SurveyCompletionXpReward, SurveyCompletionCreditReward);
+	}
 
 	UE_LOG(LogTemp, Log, TEXT("LF discovery: %s surveyed '%s' by %s (xp %d, credits %d)"),
 		*SiteId.ToString(), *DisplayName.ToString(), *Discoverer->GetName(), XpReward, CreditReward);
