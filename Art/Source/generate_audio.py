@@ -178,6 +178,32 @@ def ui_click():
     return mix(blip, tick)
 
 
+def music_loop(dur=32.0):
+    """Slow four-chord pad loop (A minor - F - C - G), one 8 s chord each. Every chord fades in
+    from and out to zero, so the wrap point is silent and the 32 s loop repeats seamlessly."""
+    chord_seconds = dur / 4.0
+    chords = [
+        (110.0, 130.81, 164.81),   # A2 C3 E3  (A minor)
+        (87.31, 110.0, 130.81),    # F2 A2 C3  (F major)
+        (130.81, 164.81, 196.0),   # C3 E3 G3  (C major)
+        (98.0, 123.47, 146.83),    # G2 B2 D3  (G major)
+    ]
+    out = []
+    n = int(SR * dur)
+    for i in range(n):
+        t = i / SR
+        seg = min(int(t / chord_seconds), 3)
+        local = t - seg * chord_seconds
+        env = min(1.0, local / 1.6) * min(1.0, (chord_seconds - local) / 2.2)
+        v = 0.0
+        for k, freq in enumerate(chords[seg]):
+            w = 2.0 * math.pi * freq * t
+            # fundamental + soft octave: a pad-like colour without harshness
+            v += math.sin(w) * (0.10 - 0.02 * k) + math.sin(2.0 * w) * (0.04 - 0.01 * k)
+        out.append(v * max(0.0, env))
+    return out
+
+
 def ambience_loop(dur=12.0):
     """Slow drifting drone that loops cleanly: LFOs complete whole cycles."""
     n = int(SR * dur)
@@ -206,6 +232,7 @@ def main():
     write_wav("S_GrazerCall.wav", grazer_call())
     write_wav("S_PredatorGrowl.wav", predator_growl())
     write_wav("S_UI.wav", ui_click())
+    write_wav("S_Music.wav", music_loop())
     write_wav("S_Ambience.wav", ambience_loop())
     print("audio generation complete")
 

@@ -27,11 +27,12 @@ ASSETS = [
     "S_GrazerCall",
     "S_PredatorGrowl",
     "S_UI",
+    "S_Music",
     "S_Ambience",
 ]
 
-# The ambience drone is authored to wrap seamlessly; only it should loop.
-LOOPING = {"S_Ambience"}
+# The ambience drone and the music bed are authored to wrap seamlessly; only they should loop.
+LOOPING = {"S_Ambience", "S_Music"}
 
 
 def log(msg):

@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 2026-12-29 - music bed: 32 s four-chord pad loop S_Music (T-171)
+- New original synthesized sound `S_Music`: `music_loop(dur=32.0)` in `Art/Source/generate_audio.py` - four 8 s pad chords (A minor, F major, C major, G major; sine fundamental + softer octave), each fading in/out so the wrap point is silent; `Art/Source/wav/S_Music.wav` (2822444 B, 32.0 s, 44.1 kHz mono 16-bit).
+- `import_audio.py`: S_Music added to ASSETS and LOOPING; headless import `imported 13/13 asset(s)` and `set looping on S_Music` (.git/import_audio_r125b.log; S_Music.uasset 611510 B).
+- `ULFGameHUDWidget`: `MusicSound`/`MusicComponent` loaded and spawned in NativeConstruct at 0.22 x SfxVolume; `ApplySfxVolumeNow()` adjusts it live with the ambience (Sound: Off silent). The cpp half was swept into the other agent''s T-170 commit f48c8ca; this commit carries the header, sources, asset and docs.
+- Verified: Editor build OK (1150.46 s), Game up to date (exe 01:47:49); automation **10/10** (.git/automation_r125.log); 2-client harness **26/26**, authority 19/0 (.git/harness_r125.md). Not audibly verified (-nosound). `ASSET_LICENCES.md` audio entry now thirteen WAVs. Audit 2026-12-29-music-loop.md.
+
 ## 2026-12-30 - HUD compass shows the nearest own outpost (T-170)
 - Compass now appends `nearest outpost NE 120m` for the nearest construction-complete non-Beacon `ALFStructure` owned by this character (the return-home hint). Uses replicated structure actors because the settlement registry is server-side and its array is not replicated. `LFGameHUDWidget.cpp` only (+41), read-only presentation.
 - Verified: Win64 exe 01:47:49 (built with `-NoUBA`); 2-client 100 s harness **26/26 gates PASS**, authority **19/0**, discovery self-check **A-G 7/0**, HUD scale PASS. Not asserted: rendered HUD pixels. Report: `Documentation/AUDITS/2026-12-30-compass-nearest-outpost.md`.

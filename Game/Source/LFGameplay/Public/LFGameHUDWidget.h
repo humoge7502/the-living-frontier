@@ -99,6 +99,14 @@ private:
 	UPROPERTY()
 	TObjectPtr<class UAudioComponent> AmbienceComponent;
 
+	/** Original synthesized music loop (S_Music, 32 s pad chords) loaded in NativeConstruct. */
+	UPROPERTY()
+	TObjectPtr<class USoundBase> MusicSound;
+
+	/** Looping music component so the bed runs for the life of the HUD (volume follows SfxVolume). */
+	UPROPERTY()
+	TObjectPtr<class UAudioComponent> MusicComponent;
+
 	/** Seconds the toast stays on screen; counts down in NativeTick. */
 	float DiscoveryToastRemaining = 0.f;
 
