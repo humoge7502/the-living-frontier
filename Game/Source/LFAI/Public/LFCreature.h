@@ -63,9 +63,10 @@ private:
 	 * Server-side behaviour states. Movement still replicates; the state itself is simulation
 	 * detail and is logged on every transition ("LF Ecology: ... Before -> After").
 	 * Feed = grazing at a spot (grazer) or feeding on a kill (predator);
-	 * Sleep = resting until the dwell timer expires, woken early by a nearby threat.
+	 * Sleep = resting until the dwell timer expires, woken early by a nearby threat;
+	 * Regroup = a grazer walking back toward a herd-mate after a flee (herd cohesion).
 	 */
-	enum class ECreatureState { Idle, Wander, Flee, Chase, Feed, Sleep };
+	enum class ECreatureState { Idle, Wander, Flee, Chase, Feed, Sleep, Regroup };
 
 	void DecideState(float DeltaSeconds);
 	void SteerToward(const FVector& Target, float Speed);
@@ -126,6 +127,23 @@ private:
 
 	/** Raises the alarm on every other living grazer within HerdAlarmRadiusCm. Returns how many. */
 	int32 AlarmNearbyGrazers(const FVector& ThreatLocation);
+
+	/**
+	 * Grazers only: after a flee ends, a grazer with a living herd-mate within this radius walks
+	 * toward it (Regroup) for up to RegroupSeconds or until RegroupArriveRadiusCm away.
+	 */
+	UPROPERTY(EditDefaultsOnly, Category = "LF|Creature")
+	float RegroupRadiusCm = 2600.f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "LF|Creature")
+	float RegroupSeconds = 6.f;
+
+	/** Horizontal distance at which a regrouping grazer has rejoined its herd-mate. */
+	UPROPERTY(EditDefaultsOnly, Category = "LF|Creature")
+	float RegroupArriveRadiusCm = 450.f;
+
+	/** Nearest other living grazer within MaxDist (the regroup anchor), or null. */
+	ALFGrazer* FindHerdMate(float MaxDist) const;
 
 	/** How long a caught grazer stays hidden before it respawns at its home point. */
 	static constexpr float PredationRespawnSeconds = 45.f;

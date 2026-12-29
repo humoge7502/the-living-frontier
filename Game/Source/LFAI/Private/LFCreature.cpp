@@ -107,7 +107,8 @@ void ALFCreature::DecideState(float DeltaSeconds)
 
 	if (DecisionTimer > 0.f)
 	{
-		if (State == ECreatureState::Wander || State == ECreatureState::Chase || State == ECreatureState::Flee)
+		if (State == ECreatureState::Wander || State == ECreatureState::Chase || State == ECreatureState::Flee
+			|| State == ECreatureState::Regroup)
 		{
 			const float Speed = State == ECreatureState::Chase ? ChaseSpeed : (State == ECreatureState::Flee ? FleeSpeed : WanderSpeed);
 			SteerToward(MoveTarget, Speed);
@@ -226,9 +227,33 @@ void ALFCreature::DecideState(float DeltaSeconds)
 		}
 		else if (State == ECreatureState::Flee)
 		{
-			// The threat is gone: go back to patrolling the home range.
-			EnterState(ECreatureState::Wander);
-			MoveTarget = RandomHomePoint();
+			// The threat is gone: walk back to a herd-mate if one is nearby (herd cohesion - an alarm
+			// makes the herd scatter, this brings it together again), otherwise patrol the home range.
+			if (ALFGrazer* Mate = FindHerdMate(RegroupRadiusCm))
+			{
+				EnterState(ECreatureState::Regroup);
+				MoveTarget = Mate->GetActorLocation();
+			}
+			else
+			{
+				EnterState(ECreatureState::Wander);
+				MoveTarget = RandomHomePoint();
+			}
+		}
+		else if (State == ECreatureState::Regroup)
+		{
+			ALFGrazer* Mate = FindHerdMate(RegroupRadiusCm);
+			const bool bArrived = Mate && FVector::Dist2D(GetActorLocation(), Mate->GetActorLocation()) <= RegroupArriveRadiusCm;
+			if (!Mate || bArrived || StateTimer >= StateDuration)
+			{
+				// Rejoined (or waited long enough / the mate is gone): resume the normal cycle.
+				EnterState(ECreatureState::Wander);
+				MoveTarget = RandomHomePoint();
+			}
+			else
+			{
+				MoveTarget = Mate->GetActorLocation();
+			}
 		}
 		else if (State == ECreatureState::Feed)
 		{
@@ -322,6 +347,10 @@ void ALFCreature::EnterState(ECreatureState NewState)
 	else if (NewState == ECreatureState::Sleep)
 	{
 		StateDuration = FMath::FRandRange(SleepSeconds * 0.75f, SleepSeconds * 1.25f);
+	}
+	else if (NewState == ECreatureState::Regroup)
+	{
+		StateDuration = RegroupSeconds;
 	}
 }
 
@@ -463,6 +492,30 @@ void ALFCreature::RespawnAfterPredation()
 		*GetName(), *HomeLocation.ToCompactString());
 }
 
+ALFGrazer* ALFCreature::FindHerdMate(float MaxDist) const
+{
+	ALFGrazer* Best = nullptr;
+	float BestSq = MaxDist * MaxDist;
+	if (UWorld* World = GetWorld())
+	{
+		for (TActorIterator<ALFGrazer> It(World); It; ++It)
+		{
+			ALFGrazer* Other = *It;
+			if (!Other || Other == this || Other->IsPredated())
+			{
+				continue;
+			}
+			const float Sq = FVector::DistSquared(GetActorLocation(), Other->GetActorLocation());
+			if (Sq < BestSq)
+			{
+				BestSq = Sq;
+				Best = Other;
+			}
+		}
+	}
+	return Best;
+}
+
 const TCHAR* ALFCreature::StateName(ECreatureState InState)
 {
 	switch (InState)
@@ -473,6 +526,7 @@ const TCHAR* ALFCreature::StateName(ECreatureState InState)
 	case ECreatureState::Chase: return TEXT("Chase");
 	case ECreatureState::Feed: return TEXT("Feed");
 	case ECreatureState::Sleep: return TEXT("Sleep");
+	case ECreatureState::Regroup: return TEXT("Regroup");
 	default: return TEXT("?");
 	}
 }

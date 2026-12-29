@@ -22,9 +22,10 @@ mesh at BeginPlay and keeps the primitive body if the asset is missing. Head is 
 
 - Server-authoritative: the server tick runs the behaviour loop; movement replicates to clients; clients never
   simulate AI. Logs: `LFAI` category, e.g. `LF Ecology: <creature> <state> -> <state> (nearest player ...)`.
-- Six states: **Idle**, **Wander**, **Flee**, **Chase**, **Feed**, **Sleep** (`ECreatureState`); `DecideState`
+- Seven states: **Idle**, **Wander**, **Flee**, **Chase**, **Feed**, **Sleep**, **Regroup** (`ECreatureState`); `DecideState`
   runs on a decision timer, `SteerToward` moves toward the current target at the state's speed. `EnterState`
-  resets the state timer only on a real transition and rolls the dwell time for Feed/Sleep.
+  resets the state timer only on a real transition and rolls the dwell time for Feed/Sleep; `Regroup` lasts
+  `RegroupSeconds`.
 - Home leash: `HomeRadiusCm = 3000` around the spawn point for wandering.
 - Menu safety: a player who is still in the front-end main menu is not a valid target — wildlife cannot wound or
   kill a player while they are signing in/choosing a pilot.
@@ -60,6 +61,13 @@ mesh at BeginPlay and keeps the primitive body if the asset is missing. Head is 
   The four basin grazers spawn as a cluster around a shared herd centre (deterministic seed stream) so the
   alarm reaches herd-mates. Verified 2026-12-28: a standalone headless server logged one herd alert followed
   0.4 s later by the alerted grazer's `Wander -> Flee` (see `AUDITS/2026-12-28-herd-alarm.md`).
+- **Herd regroup (grazers)**: when a flee ends (`Flee -> Regroup`), a grazer with a living herd-mate within
+  `RegroupRadiusCm` (2600 cm) walks toward the nearest one at `WanderSpeed` until it is within
+  `RegroupArriveRadiusCm` (450 cm, horizontal) or `RegroupSeconds` (6 s) elapse, then resumes `Wander`
+  (`Regroup -> Wander`). Without a herd-mate nearby it goes straight to `Wander` as before. A new threat
+  interrupts a regroup (`Regroup -> Flee`). Verified 2026-12-29: standalone log `.git/r111_regroup.log` had
+  8 `Flee -> Regroup`, 6 `Regroup -> Wander`, 2 `Regroup -> Flee` and 6 herd alerts; a 2-client 100 s harness
+  run passed 26/26 with authority 17/0 (`.git/harness_r111.md`).
 - Both species log state transitions for QA (`LF Ecology: <creature> <From> -> <To> (nearest player ...)`).
   Verified 2026-12-28: a standalone headless server produced 14 Feed/Sleep transitions in ~75 s (including
   `Chase -> Feed` after a real kill) and a 2-client 100 s harness run produced 49 transitions with all 26
@@ -67,8 +75,9 @@ mesh at BeginPlay and keeps the primitive body if the asset is missing. Head is 
 
 ## Not implemented / planned
 
-- No neutral wildlife, rare creatures, territorial behaviour, flocking/formation steering or regroup behaviour
-  (herd alarm propagation exists, but fleeing grazers move independently), reproduction, dynamic spawning,
+- No neutral wildlife, rare creatures, territorial behaviour, flocking/formation steering or boids cohesion
+  (herd alarm propagation and a nearest-mate `Regroup` walk-back after a flee exist; there is no herd-centroid
+  or formation steering), reproduction, dynamic spawning,
   creature progression or environmental (weather/time) responses. Feeding and sleeping are activity-driven, not
   day-night or weather driven; the states are server-only and not yet replicated for animation.
 - No creature sounds, vocalisations, locomotion or attack animation.
