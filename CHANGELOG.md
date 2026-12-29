@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 2026-12-29 - map panel marks the supply kiosks as amber V (T-131)
+- `ULFMapWidget::Refresh` now marks each `ALFVendorTerminal` (the medkit kiosk and the Ferrite-cache kiosk by the workbench, T-104/T-113) as an amber `V` on the map, using the existing object-label pool after structures, beacons and players. The header line now reads `S = structure, B = Aether Beacon, V = supply kiosk, P = other player`. Complements the HUD compass `supply kiosk N m` fragment (T-130). Read-only presentation, `LFMapWidget.cpp` only (+16/-1).
+- Verified: Win64 build (exe 09:15:28; first link LNK1104 against a concurrent build, retry succeeded); 2-client 100 s harness **26/26 gates PASS**, authority **17 passed / 0 failed**, Map panel probe PASS. Not asserted: rendered map pixels. Evidence: `Documentation/AUDITS/2026-12-29-map-supply-kiosk-markers.md`.
 ## 2026-12-29 - HUD compass shows the distance to the nearest supply kiosk (T-130)
 - The HUD compass line (heading, charted site, uncharted signal, respawn beacon) gains a fifth fragment: `   |   supply kiosk N m`, the 2D distance to the nearest `ALFVendorTerminal` (the medkit and Ferrite-cache kiosks by the workbench, T-104/T-113). A find-it hint for the two currency sinks; read-only presentation, `LFGameHUDWidget.cpp` only (+14 lines).
 - Verified: Win64 build (exe 09:01:25; a first link hit LNK1104 against a concurrent build, the retry succeeded); 2-client 100 s harness **26/26 gates PASS**, authority **17 passed / 0 failed**, demolish probe PASS. Not asserted: rendered compass pixels. Evidence: `Documentation/AUDITS/2026-12-29-hud-compass-supply-kiosk.md`.

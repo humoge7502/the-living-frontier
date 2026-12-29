@@ -10,6 +10,7 @@
 #include "EngineUtils.h"
 #include "LFDiscoverySite.h"
 #include "LFStructure.h"
+#include "LFVendorTerminal.h"
 #include "GameFramework/PlayerController.h"
 #include "LivingFrontierCharacter.h"
 
@@ -66,7 +67,7 @@ void ULFMapWidget::NativeConstruct()
 	};
 
 	AddText(TEXT("SURVEY MAP"), 22, FLinearColor(0.85f, 0.95f, 1.f));
-	AddText(TEXT("M closes this panel. Numbered markers are sites you charted; S = structure, B = Aether Beacon, P = other player; YOU is your position."), 10, FLinearColor(0.6f, 0.7f, 0.75f));
+	AddText(TEXT("M closes this panel. Numbered markers are sites you charted; S = structure, B = Aether Beacon, V = supply kiosk, P = other player; YOU is your position."), 10, FLinearColor(0.6f, 0.7f, 0.75f));
 	SummaryText = AddText(FString(), 12, FLinearColor(0.8f, 0.95f, 0.85f));
 
 	// Fixed-size plan: SizeBox gives the CanvasPanel a size, the Border paints the basin field.
@@ -240,6 +241,20 @@ void ULFMapWidget::Refresh(ALivingFrontierCharacter* Character)
 		if (UCanvasPanelSlot* ObjSlot = Cast<UCanvasPanelSlot>(L->Slot)) { ObjSlot->SetPosition(ProjectToMap(Other->GetActorLocation())); }
 		++ObjectIndex; ++PlayerCount;
 	}
+	// Supply kiosks (V, amber): the two ALFVendorTerminal actors by the workbench (medkit and
+	// Ferrite cache), so the map agrees with the HUD compass "supply kiosk N m" fragment.
+	for (TActorIterator<ALFVendorTerminal> It(World); It; ++It)
+	{
+		if (ObjectIndex >= ObjectLabels.Num()) break;
+		UTextBlock* L = ObjectLabels[ObjectIndex];
+		if (!L) continue;
+		L->SetText(FText::FromString(TEXT("V")));
+		L->SetColorAndOpacity(FSlateColor(FLinearColor(1.f, 0.75f, 0.25f)));
+		L->SetVisibility(ESlateVisibility::HitTestInvisible);
+		if (UCanvasPanelSlot* ObjSlot = Cast<UCanvasPanelSlot>(L->Slot)) { ObjSlot->SetPosition(ProjectToMap(It->GetActorLocation())); }
+		++ObjectIndex;
+	}
+
 	for (int32 i = ObjectIndex; i < ObjectLabels.Num(); ++i)
 	{
 		if (ObjectLabels[i]) { ObjectLabels[i]->SetVisibility(ESlateVisibility::Collapsed); }

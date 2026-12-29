@@ -582,3 +582,7 @@ Supersedes the snapshots above.
 ## 2026-12-29 - HUD compass shows the distance to the nearest supply kiosk (T-130)
 - The HUD compass line gains `   |   supply kiosk N m` - the 2D distance to the nearest `ALFVendorTerminal` (medkit and Ferrite-cache kiosks by the workbench). Find-it hint for the currencies sinks; read-only, `LFGameHUDWidget.cpp` only.
 - Verified: Win64 build (exe 09:01:25; first link LNK1104 against a concurrent build, retry succeeded); 2-client 100 s harness 26/26 gates PASS, authority 17/0, demolish probe PASS. Not asserted: rendered compass pixels. Evidence: `Documentation/AUDITS/2026-12-29-hud-compass-supply-kiosk.md`.
+
+## 2026-12-29 - map panel marks the supply kiosks as amber V (T-131)
+- The map now shows the two `ALFVendorTerminal` kiosks as amber `V` markers (after structures, beacons and players in the shared object-label pool) and the header explains `V = supply kiosk`. Complements the HUD compass `supply kiosk N m` fragment. Read-only, `LFMapWidget.cpp` only.
+- Verified: Win64 build (exe 09:15:28; first link LNK1104 against a concurrent build, retry succeeded); 2-client 100 s harness 26/26 gates PASS, authority 17/0, map probe PASS. Not asserted: rendered map pixels. Evidence: `Documentation/AUDITS/2026-12-29-map-supply-kiosk-markers.md`.
