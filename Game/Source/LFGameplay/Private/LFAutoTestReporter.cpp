@@ -12,6 +12,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "RHIGlobals.h"
 #include "LFDiscoverySite.h"
+#include "LFClientSettings.h"
 #include "LFChatRelay.h"
 #include "LFGameHUDWidget.h"
 #include "LFGameplay.h"
@@ -461,8 +462,8 @@ void ALFAutoTestReporter::Tick(float DeltaSeconds)
 				InventoryProbeStage = 1;
 				if (ALFPlayerController* PC = Cast<ALFPlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
 				{
-					PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::I, IE_Pressed, 1.f));
-					PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::I, IE_Released, 0.f));
+					PC->InputKey(FInputKeyEventArgs::CreateSimulated(FLFClientSettings::GetPanelKey(ELFPanelShortcut::Inventory), IE_Pressed, 1.f));
+					PC->InputKey(FInputKeyEventArgs::CreateSimulated(FLFClientSettings::GetPanelKey(ELFPanelShortcut::Inventory), IE_Released, 0.f));
 				}
 			}
 			else if (InventoryProbeStage == 1 && InventoryProbeElapsed >= 11.f)
@@ -478,8 +479,8 @@ void ALFAutoTestReporter::Tick(float DeltaSeconds)
 					{
 						UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest CLIENT: INVENTORY PROBE FAILED - inventory panel did not open."));
 					}
-					PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::I, IE_Pressed, 1.f));
-					PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::I, IE_Released, 0.f));
+					PC->InputKey(FInputKeyEventArgs::CreateSimulated(FLFClientSettings::GetPanelKey(ELFPanelShortcut::Inventory), IE_Pressed, 1.f));
+					PC->InputKey(FInputKeyEventArgs::CreateSimulated(FLFClientSettings::GetPanelKey(ELFPanelShortcut::Inventory), IE_Released, 0.f));
 				}
 			}
 			else if (InventoryProbeStage == 2 && InventoryProbeElapsed >= 12.f)
@@ -510,8 +511,8 @@ void ALFAutoTestReporter::Tick(float DeltaSeconds)
 				MapProbeStage = 1;
 				if (ALFPlayerController* PC = Cast<ALFPlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
 				{
-					PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::M, IE_Pressed, 1.f));
-					PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::M, IE_Released, 0.f));
+					PC->InputKey(FInputKeyEventArgs::CreateSimulated(FLFClientSettings::GetPanelKey(ELFPanelShortcut::Map), IE_Pressed, 1.f));
+					PC->InputKey(FInputKeyEventArgs::CreateSimulated(FLFClientSettings::GetPanelKey(ELFPanelShortcut::Map), IE_Released, 0.f));
 				}
 			}
 			else if (MapProbeStage == 1 && MapProbeElapsed >= 14.f)
@@ -527,8 +528,8 @@ void ALFAutoTestReporter::Tick(float DeltaSeconds)
 					{
 						UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest CLIENT: MAP PROBE FAILED - map panel did not open."));
 					}
-					PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::M, IE_Pressed, 1.f));
-					PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::M, IE_Released, 0.f));
+					PC->InputKey(FInputKeyEventArgs::CreateSimulated(FLFClientSettings::GetPanelKey(ELFPanelShortcut::Map), IE_Pressed, 1.f));
+					PC->InputKey(FInputKeyEventArgs::CreateSimulated(FLFClientSettings::GetPanelKey(ELFPanelShortcut::Map), IE_Released, 0.f));
 				}
 			}
 			else if (MapProbeStage == 2 && MapProbeElapsed >= 15.f)
@@ -558,8 +559,8 @@ void ALFAutoTestReporter::Tick(float DeltaSeconds)
 				CraftProbeStage = 1;
 				if (ALFPlayerController* PC = Cast<ALFPlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
 				{
-					PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::C, IE_Pressed, 1.f));
-					PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::C, IE_Released, 0.f));
+					PC->InputKey(FInputKeyEventArgs::CreateSimulated(FLFClientSettings::GetPanelKey(ELFPanelShortcut::Crafting), IE_Pressed, 1.f));
+					PC->InputKey(FInputKeyEventArgs::CreateSimulated(FLFClientSettings::GetPanelKey(ELFPanelShortcut::Crafting), IE_Released, 0.f));
 				}
 			}
 			else if (CraftProbeStage == 1 && CraftProbeElapsed >= 17.f)
@@ -575,8 +576,8 @@ void ALFAutoTestReporter::Tick(float DeltaSeconds)
 					{
 						UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest CLIENT: CRAFTING PROBE FAILED - crafting panel did not open."));
 					}
-					PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::C, IE_Pressed, 1.f));
-					PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::C, IE_Released, 0.f));
+					PC->InputKey(FInputKeyEventArgs::CreateSimulated(FLFClientSettings::GetPanelKey(ELFPanelShortcut::Crafting), IE_Pressed, 1.f));
+					PC->InputKey(FInputKeyEventArgs::CreateSimulated(FLFClientSettings::GetPanelKey(ELFPanelShortcut::Crafting), IE_Released, 0.f));
 				}
 			}
 			else if (CraftProbeStage == 2 && CraftProbeElapsed >= 18.f)
@@ -606,8 +607,8 @@ void ALFAutoTestReporter::Tick(float DeltaSeconds)
 				SocialProbeStage = 1;
 				if (ALFPlayerController* PC = Cast<ALFPlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
 				{
-					PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::O, IE_Pressed, 1.f));
-					PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::O, IE_Released, 0.f));
+					PC->InputKey(FInputKeyEventArgs::CreateSimulated(FLFClientSettings::GetPanelKey(ELFPanelShortcut::Social), IE_Pressed, 1.f));
+					PC->InputKey(FInputKeyEventArgs::CreateSimulated(FLFClientSettings::GetPanelKey(ELFPanelShortcut::Social), IE_Released, 0.f));
 				}
 			}
 			else if (SocialProbeStage == 1 && SocialProbeElapsed >= 20.f)
@@ -623,8 +624,8 @@ void ALFAutoTestReporter::Tick(float DeltaSeconds)
 					{
 						UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest CLIENT: SOCIAL PROBE FAILED - social panel did not open."));
 					}
-					PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::O, IE_Pressed, 1.f));
-					PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::O, IE_Released, 0.f));
+					PC->InputKey(FInputKeyEventArgs::CreateSimulated(FLFClientSettings::GetPanelKey(ELFPanelShortcut::Social), IE_Pressed, 1.f));
+					PC->InputKey(FInputKeyEventArgs::CreateSimulated(FLFClientSettings::GetPanelKey(ELFPanelShortcut::Social), IE_Released, 0.f));
 				}
 			}
 			else if (SocialProbeStage == 2 && SocialProbeElapsed >= 21.f)
@@ -653,8 +654,8 @@ void ALFAutoTestReporter::Tick(float DeltaSeconds)
 				CharSheetProbeStage = 1;
 				if (ALFPlayerController* PC = Cast<ALFPlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
 				{
-					PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::K, IE_Pressed, 1.f));
-					PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::K, IE_Released, 0.f));
+					PC->InputKey(FInputKeyEventArgs::CreateSimulated(FLFClientSettings::GetPanelKey(ELFPanelShortcut::CharacterSheet), IE_Pressed, 1.f));
+					PC->InputKey(FInputKeyEventArgs::CreateSimulated(FLFClientSettings::GetPanelKey(ELFPanelShortcut::CharacterSheet), IE_Released, 0.f));
 				}
 			}
 			else if (CharSheetProbeStage == 1 && CharSheetProbeElapsed >= 23.f)
@@ -670,8 +671,8 @@ void ALFAutoTestReporter::Tick(float DeltaSeconds)
 					{
 						UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest CLIENT: CHARACTER SHEET PROBE FAILED - character sheet did not open."));
 					}
-					PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::K, IE_Pressed, 1.f));
-					PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::K, IE_Released, 0.f));
+					PC->InputKey(FInputKeyEventArgs::CreateSimulated(FLFClientSettings::GetPanelKey(ELFPanelShortcut::CharacterSheet), IE_Pressed, 1.f));
+					PC->InputKey(FInputKeyEventArgs::CreateSimulated(FLFClientSettings::GetPanelKey(ELFPanelShortcut::CharacterSheet), IE_Released, 0.f));
 				}
 			}
 			else if (CharSheetProbeStage == 2 && CharSheetProbeElapsed >= 24.f)
@@ -700,8 +701,8 @@ void ALFAutoTestReporter::Tick(float DeltaSeconds)
 				SettlementProbeStage = 1;
 				if (ALFPlayerController* PC = Cast<ALFPlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
 				{
-					PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::N, IE_Pressed, 1.f));
-					PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::N, IE_Released, 0.f));
+					PC->InputKey(FInputKeyEventArgs::CreateSimulated(FLFClientSettings::GetPanelKey(ELFPanelShortcut::Settlement), IE_Pressed, 1.f));
+					PC->InputKey(FInputKeyEventArgs::CreateSimulated(FLFClientSettings::GetPanelKey(ELFPanelShortcut::Settlement), IE_Released, 0.f));
 				}
 			}
 			else if (SettlementProbeStage == 1 && SettlementProbeElapsed >= 26.f)
@@ -717,8 +718,8 @@ void ALFAutoTestReporter::Tick(float DeltaSeconds)
 					{
 						UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest CLIENT: SETTLEMENT PROBE FAILED - settlement panel did not open."));
 					}
-					PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::N, IE_Pressed, 1.f));
-					PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::N, IE_Released, 0.f));
+					PC->InputKey(FInputKeyEventArgs::CreateSimulated(FLFClientSettings::GetPanelKey(ELFPanelShortcut::Settlement), IE_Pressed, 1.f));
+					PC->InputKey(FInputKeyEventArgs::CreateSimulated(FLFClientSettings::GetPanelKey(ELFPanelShortcut::Settlement), IE_Released, 0.f));
 				}
 			}
 			else if (SettlementProbeStage == 2 && SettlementProbeElapsed >= 27.f)
@@ -798,8 +799,8 @@ void ALFAutoTestReporter::Tick(float DeltaSeconds)
 				MissionProbeStage = 1;
 				if (ALFPlayerController* PC = Cast<ALFPlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
 				{
-					PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::L, IE_Pressed, 1.f));
-					PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::L, IE_Released, 0.f));
+					PC->InputKey(FInputKeyEventArgs::CreateSimulated(FLFClientSettings::GetPanelKey(ELFPanelShortcut::Mission), IE_Pressed, 1.f));
+					PC->InputKey(FInputKeyEventArgs::CreateSimulated(FLFClientSettings::GetPanelKey(ELFPanelShortcut::Mission), IE_Released, 0.f));
 				}
 			}
 			else if (MissionProbeStage == 1 && MissionProbeElapsed >= 32.f)
@@ -815,8 +816,8 @@ void ALFAutoTestReporter::Tick(float DeltaSeconds)
 					{
 						UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest CLIENT: MISSION PROBE FAILED - mission panel did not open."));
 					}
-					PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::L, IE_Pressed, 1.f));
-					PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::L, IE_Released, 0.f));
+					PC->InputKey(FInputKeyEventArgs::CreateSimulated(FLFClientSettings::GetPanelKey(ELFPanelShortcut::Mission), IE_Pressed, 1.f));
+					PC->InputKey(FInputKeyEventArgs::CreateSimulated(FLFClientSettings::GetPanelKey(ELFPanelShortcut::Mission), IE_Released, 0.f));
 				}
 			}
 			else if (MissionProbeStage == 2 && MissionProbeElapsed >= 33.f)
