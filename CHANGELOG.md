@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 2026-12-29 - regression gate on exe 22:43:59: automation 10/10 and backend 6/6 (T-165)
+- Unreal automation suite on exe 22:43:59: **10 test(s) total, 10 Success, 0 failed, exit 0**, including `LivingFrontier.Missions.ChainContract` with the seven-mission chain. Command `LivingFrontier.exe Game/LivingFrontier.uproject -ExecCmds="Automation RunTests LivingFrontier; Quit" -unattended -nullrhi -nosplash -nopause -log -abslog=.git/automation_t165.log`.
+- Backend suites: `node Tests/run_backend_suites.mjs` -> **6 suites passed, 0 failed** (integration persistence, economy, trade, characters, missions; security authorization probe). No code change this round. Report: `Documentation/AUDITS/2026-12-29-regression-gate-automation-backend.md`. Not re-run in this gate: 5-/10-client scaling (last on exe 21:12:43, T-161), 15/25-client and dedicated-server target (KI-004/KI-007).
+
+
 ## 2026-12-29 - HUD compass gives bearings for the respawn beacon and supply kiosk (T-164)
 - The compass fragments now include cardinal bearings: `respawn beacon NE 120m` for the nearest owned Aether Beacon and `supply kiosk SW 80m` for the nearest `ALFVendorTerminal`, using the same 8-sector N/NE/E/... mapping as the heading (matching `uncharted signal NE 120m`). `LFGameHUDWidget.cpp` only (+22/-4), read-only presentation.
 - Verified: Win64 exe 22:43:59 (built with `-NoUBA`); 2-client 100 s harness **26/26 gates PASS**, authority **19/0**, discovery self-check **A-G 7/0**, HUD scale probe PASS. Not asserted: rendered HUD pixels/bearing strings. Report: `Documentation/AUDITS/2026-12-29-compass-beacon-kiosk-bearings.md`.
