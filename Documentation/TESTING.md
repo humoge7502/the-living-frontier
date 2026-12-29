@@ -45,5 +45,5 @@ Three Nakama contract tests, two chat-mute tests and one client-settings test ru
 & 'C:\Users\shubh\Epic Games\UE_5.7\Engine\Binaries\Win64\UnrealEditor-Cmd.exe' 'C:\Users\shubh\game\Game\LivingFrontier.uproject' -ExecCmds="Automation RunTests LivingFrontier; Quit" -unattended -nullrhi -nosplash -nopause -log -abslog=C:\Users\shubh\game\.git\automation.log
 ```
 
-Look for `Test Completed. Result={Success}` lines. 2026-12-29: **7/7 pass** (3 Networking + 3 Chat + 1 Client look-sensitivity). The tests cover pure serialisation/verdict parsing, the client-local chat mute parser + transcript filter + mute-list serialisation, and the look-sensitivity clamping/multiplier/label/persistence helpers; they do not run a game session.
+Look for `Test Completed. Result={Success}` lines. 2026-12-29: **8/8 pass** (3 Networking + 3 Chat + 1 Client look-sensitivity + 1 Missions chain-contract). The tests cover pure serialisation/verdict parsing, the client-local chat mute parser + transcript filter + mute-list serialisation, and the look-sensitivity clamping/multiplier/label/persistence helpers; they do not run a game session.
 

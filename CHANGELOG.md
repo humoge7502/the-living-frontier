@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 2026-12-29 - Mission-chain contract test and KNOWN_ISSUES cleanup (T-122)
+- New Unreal automation test `LivingFrontier.Missions.ChainContract` (`LFMissionChainTest.cpp`): every mission id is non-empty, unique and a safe persisted id (`[A-Za-z0-9_-]{1,40}`), every contract has a title/objective/completion predicate/positive credit and XP rewards, the prerequisites form a strict chain starting from the first contract, and the chain ends with `mission_long_survey`.
+- `KNOWN_ISSUES.md`: moved **KI-018, KI-020, KI-025, KI-026** (whose text records their resolution) from the Open table to the Resolved table, preserving their full text and residual limits; `KI-023` (scaling caveat) and the intermittent KI-035/KI-036 stay open. Open table is now 12 rows. `TESTING.md` updated to 8/8 automation tests.
+- Automation run: **8/8 pass** (`.git/automation_r110.log`). Build: Editor 46.04 s `Result: Succeeded`; the Game link first failed `LNK1104` while the concurrent agent's build held the exe, then succeeded on retry (9.20 s, exe 07:54:04). Audit: `Documentation/AUDITS/2026-12-29-mission-contract-test-and-issue-cleanup.md`. Limits: the test reads static definitions only (runtime completion and persistence are covered by headless/backend evidence); moving issue rows is truthkeeping and leaves their residual limits unchanged.
+
 ## 2026-12-29 - truthful docs sync after the beacon/vendor/HUD work (T-121)
 - `Documentation/OPERATIONS.md` harness baseline no longer quotes the stale `26/26 PASS, authority 11/0`: it now reads `(baseline 2026-12-29: 26/26 gates PASS, authority 17/0, exe 07:44:02 - T-120)`.
 - `Documentation/RELEASE_CHECKLIST.md`: row 3 says the server authority checks are 16 passed / 0 failed on the current 2-client run (checks 1-9, 11-18; check 3 client-side, check 10 deferred); row 5 states the current build is the 2-client 100 s run 26/26 gates, authority 17/0, the 5/10/15-client runs passed 26/26 on earlier builds (T-087..T-089, authority 11/0 then) and 25-client is not reached (KI-004).
