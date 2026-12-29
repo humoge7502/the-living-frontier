@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 2026-12-29 - packaged candidate refreshed and verified (T-166)
+- Backed up the T-156 package as `Dist/Windows_2026-12-29_2250_prev` and re-ran `Tools/build-tools/package_windows.ps1` -> **BUILD SUCCESSFUL**; new real exe **22:43:59**, `LivingFrontier-Windows.pak` **22:56:19** (tree at HEAD `f031454`, T-164). The package cooks **12 audio assets incl. S_UI, S_GrazerCall, S_PredatorGrowl** (T-158/T-163; the T-156 package predated them).
+- Packaged headless (`.git/pkg165_headless.log`): authority checks 12-20 pass, **18/0 then 19/0**, world restored 7 structures / 8 settlements (seq 2183), build self-check **4/0** (seq 2185), demolish **3/0** (E/F/G), Aether Bloom began and ended, discovery A/B/C **3/0** (D skipped, single player), First Light + Foothold completed; 0 Fatal/Ensure.
+- Packaged account E2E (`.git/pkg165_account.log`): fresh account, 0 characters, created `Pathfinder` `char_8868671015e4`, seq 1 -> 2, **RESULT PASS**. Visual QA (`.git/pkg165_visualqa.log`): exit 0, 5 fresh PNGs, stats non-degenerate.
+- Audit `Documentation/AUDITS/2026-12-29-package-refresh-t164.md`; RELEASE_CHECKLIST row 11 updated. Limits: dev only, no clean machine/installer, audio not listened, packaged binary not harnessed 2-client.
+
 ## 2026-12-29 - regression gate on exe 22:43:59: automation 10/10 and backend 6/6 (T-165)
 - Unreal automation suite on exe 22:43:59: **10 test(s) total, 10 Success, 0 failed, exit 0**, including `LivingFrontier.Missions.ChainContract` with the seven-mission chain. Command `LivingFrontier.exe Game/LivingFrontier.uproject -ExecCmds="Automation RunTests LivingFrontier; Quit" -unattended -nullrhi -nosplash -nopause -log -abslog=.git/automation_t165.log`.
 - Backend suites: `node Tests/run_backend_suites.mjs` -> **6 suites passed, 0 failed** (integration persistence, economy, trade, characters, missions; security authorization probe). No code change this round. Report: `Documentation/AUDITS/2026-12-29-regression-gate-automation-backend.md`. Not re-run in this gate: 5-/10-client scaling (last on exe 21:12:43, T-161), 15/25-client and dedicated-server target (KI-004/KI-007).
