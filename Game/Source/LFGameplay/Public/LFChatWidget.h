@@ -45,12 +45,17 @@ public:
 	/**
 	 * Handles a typed line that is a local chat command. Returns true when the line was consumed
 	 * locally and must NOT be sent to the server; OutNotice receives the feedback text to show.
-	 * Commands: /mute <name>, /unmute <name>, /muted, /help. Any other "/..." line is an unknown
-	 * command and is consumed locally too. Names are matched case-insensitively (stored lowercased).
-	 * FRONTIER (world announcements) can never be muted. Static/pure so automation tests can
-	 * exercise it without constructing a widget.
+	 * Commands: /who (lists the players in this session when OnlineNames is supplied), /mute <name>,
+	 * /unmute <name>, /muted, /help. Any other "/..." line is an unknown command and is consumed
+	 * locally too. Names are matched case-insensitively (stored lowercased). FRONTIER (world
+	 * announcements) can never be muted. Static/pure so automation tests can exercise it without
+	 * constructing a widget.
 	 */
-	static bool ApplyLocalCommand(const FString& Typed, TSet<FString>& InOutMutedSpeakers, FString& OutNotice);
+	static bool ApplyLocalCommand(const FString& Typed, TSet<FString>& InOutMutedSpeakers, FString& OutNotice,
+		const TArray<FString>* OnlineNames = nullptr);
+
+	/** "Online (N): A, B" from the supplied names (trimmed, unique, sorted); "No players online." when empty. */
+	static FString FormatWhoLine(const TArray<FString>& Names);
 
 	/**
 	 * Builds the transcript text from the relay's lines, hiding lines whose speaker is muted.

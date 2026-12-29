@@ -173,4 +173,42 @@ bool FLFChatMutePersistenceTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FLFChatWhoCommandTest,
+	"LivingFrontier.Chat.WhoCommand",
+	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FLFChatWhoCommandTest::RunTest(const FString& Parameters)
+{
+	TSet<FString> Muted;
+	FString Notice;
+
+	// /who is a local command and formats the supplied player names: trimmed, de-duplicated.
+	TArray<FString> Names;
+	Names.Add(TEXT("Bob"));
+	Names.Add(TEXT(" alice "));
+	Names.Add(TEXT("Bob"));
+	Names.Add(TEXT(""));
+	TestTrue(TEXT("/who is consumed locally"), ULFChatWidget::ApplyLocalCommand(TEXT("/who"), Muted, Notice, &Names));
+	TestTrue(TEXT("who line starts with the player count"), Notice.StartsWith(TEXT("Online (2):")));
+	TestTrue(TEXT("who line contains both names"), Notice.Contains(TEXT("alice")) && Notice.Contains(TEXT("Bob")));
+	{
+		const FString Who = ULFChatWidget::FormatWhoLine(Names);
+		TestTrue(TEXT("duplicates and blanks are dropped"), Who.StartsWith(TEXT("Online (2):")) && Who.Contains(TEXT("alice")) && Who.Contains(TEXT("Bob")));
+	}
+	TestEqual(TEXT("no names gives the empty message"), ULFChatWidget::FormatWhoLine(TArray<FString>()), FString(TEXT("No players online.")));
+
+	// Without an online list (e.g. a caller that only parsed the command) the command is still
+	// consumed locally and explains that the list is unavailable.
+	TestTrue(TEXT("/who without a list is consumed"), ULFChatWidget::ApplyLocalCommand(TEXT("/who"), Muted, Notice));
+	TestTrue(TEXT("missing list notice"), Notice.Contains(TEXT("not available")));
+
+	// The help text advertises /who, and a non-command line is still not consumed.
+	TestTrue(TEXT("/help is consumed"), ULFChatWidget::ApplyLocalCommand(TEXT("/help"), Muted, Notice));
+	TestTrue(TEXT("help mentions /who"), Notice.Contains(TEXT("/who")));
+	TestFalse(TEXT("ordinary text is not a command"), ULFChatWidget::ApplyLocalCommand(TEXT("who is online?"), Muted, Notice));
+
+	return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

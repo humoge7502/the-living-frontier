@@ -8,6 +8,8 @@
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerState.h"
 #include "Kismet/GameplayStatics.h"
 #include "LFChatRelay.h"
 #include "LivingFrontierCharacter.h"
@@ -94,7 +96,30 @@ void ULFChatWidget::SubmitCurrentText()
 	if (Typed.StartsWith(TEXT("/")))
 	{
 		FString Notice;
-		ApplyLocalCommand(Typed, MutedSpeakers, Notice);
+		// /who reads the replicated player controllers (same source as the social panel), so the
+		// list is answered on this client without a server round-trip.
+		TArray<FString> OnlineNames;
+		if (const UWorld* World = GetWorld())
+		{
+			for (FConstPlayerControllerIterator It = World->GetPlayerControllerIterator(); It; ++It)
+			{
+				const APlayerController* PC = It->Get();
+				if (!PC)
+				{
+					continue;
+				}
+				FString PlayerName = PC->PlayerState ? PC->PlayerState->GetPlayerName() : FString();
+				if (PlayerName.IsEmpty() && PC->GetPawn())
+				{
+					PlayerName = PC->GetPawn()->GetName();
+				}
+				if (!PlayerName.IsEmpty())
+				{
+					OnlineNames.Add(PlayerName);
+				}
+			}
+		}
+		ApplyLocalCommand(Typed, MutedSpeakers, Notice, &OnlineNames);
 		LocalNotice = Notice;
 		SaveMutedSpeakersToConfig();
 		RefreshTranscript();
@@ -165,7 +190,8 @@ void ULFChatWidget::RefreshTranscript()
 	TranscriptText->SetText(FText::FromString(Text));
 }
 
-bool ULFChatWidget::ApplyLocalCommand(const FString& Typed, TSet<FString>& InOutMutedSpeakers, FString& OutNotice)
+bool ULFChatWidget::ApplyLocalCommand(const FString& Typed, TSet<FString>& InOutMutedSpeakers, FString& OutNotice,
+	const TArray<FString>* OnlineNames)
 {
 	const FString Line = Typed.TrimStartAndEnd();
 	if (!Line.StartsWith(TEXT("/")))
@@ -240,13 +266,37 @@ bool ULFChatWidget::ApplyLocalCommand(const FString& Typed, TSet<FString>& InOut
 		}
 		return true;
 	}
+	if (Command == TEXT("who"))
+	{
+		OutNotice = OnlineNames ? FormatWhoLine(*OnlineNames) : FString(TEXT("The online list is not available."));
+		return true;
+	}
 	if (Command == TEXT("help"))
 	{
-		OutNotice = TEXT("Local commands: /mute <name> hides a player's lines on this client, /unmute <name> restores them, /muted lists them. Any other text is sent to everyone.");
+		OutNotice = TEXT("Local commands: /who lists the players in this session, /mute <name> hides a player's lines on this client, /unmute <name> restores them, /muted lists them, /help shows this. Any other text is sent to everyone.");
 		return true;
 	}
 	OutNotice = FString::Printf(TEXT("Unknown command /%s. Try /help."), *Command);
 	return true;
+}
+
+FString ULFChatWidget::FormatWhoLine(const TArray<FString>& Names)
+{
+	TArray<FString> Clean;
+	for (const FString& Name : Names)
+	{
+		const FString Trimmed = Name.TrimStartAndEnd();
+		if (!Trimmed.IsEmpty())
+		{
+			Clean.AddUnique(Trimmed);
+		}
+	}
+	Clean.Sort();
+	if (Clean.Num() == 0)
+	{
+		return TEXT("No players online.");
+	}
+	return FString::Printf(TEXT("Online (%d): %s"), Clean.Num(), *FString::Join(Clean, TEXT(", ")));
 }
 
 FString ULFChatWidget::BuildTranscript(const TArray<FLFChatLine>& Lines, const TSet<FString>& InMutedSpeakers)
