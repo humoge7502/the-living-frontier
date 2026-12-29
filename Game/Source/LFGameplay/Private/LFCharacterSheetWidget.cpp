@@ -11,6 +11,7 @@
 #include "GameFramework/PlayerState.h"
 #include "LFStructure.h"
 #include "LFDiscoverySite.h"
+#include "LFMissionComponent.h"
 #include "LFPersistenceComponent.h"
 #include "LivingFrontierCharacter.h"
 
@@ -107,6 +108,8 @@ void ULFCharacterSheetWidget::Refresh(ALivingFrontierCharacter* Character)
 	Stats += FString::Printf(TEXT("Level: %d  (%d XP to next)\n"), Character->GetProgressionLevel(), ToNext);
 	Stats += FString::Printf(TEXT("Credits: %d\n"), Character->GetCredits());
 	Stats += FString::Printf(TEXT("Structures built: %d\n"), Character->GetStructuresBuilt());
+	Stats += FString::Printf(TEXT("Contracts completed: %d / %d\n"),
+		Character->GetCompletedMissions().Num(), ULFMissionComponent::GetMissionDefs().Num());
 	// Show the denominator like the HUD does, so the sheet says how much is left to chart.
 	int32 SheetTotalSites = 0;
 	if (UWorld* SheetWorld = Character->GetWorld())

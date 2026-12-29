@@ -674,3 +674,6 @@ Supersedes the snapshots above.
 ## 2026-12-30 - HUD objectives block shows the next available contract (T-174)
 - HUD objectives now append `Next contract: <title> - <objective>` for the first incomplete mission whose prerequisite is complete (none when all are complete or the next is locked), after the Last contract line. `LFGameHUDWidget.cpp` (+14), read-only.
 - Verified exe 02:44:58 (built with `-NoUBA`): 2-client 100 s harness **26/26 gates PASS**, authority **19/0**, discovery self-check **A-G 7/0**, HUD scale PASS. Not asserted: rendered HUD text/pixels. Evidence: `Documentation/AUDITS/2026-12-30-hud-next-contract.md`.
+## 2026-12-30 - character sheet shows contracts completed N / total (T-175)
+- Character sheet STATS now prints `Contracts completed: N / total` from `GetCompletedMissions().Num()` and `GetMissionDefs().Num()`, after `Structures built`. Includes `LFMissionComponent.h`, `LFCharacterSheetWidget.cpp` (+3), read-only.
+- Verified exe 03:12:50 (built with `-NoUBA`): 2-client 100 s harness **26/26 gates PASS**, authority **19/0**, discovery self-check **A-G 7/0**, character sheet probe PASS. Not asserted: rendered sheet pixels. Evidence: `Documentation/AUDITS/2026-12-30-character-sheet-contracts.md`.

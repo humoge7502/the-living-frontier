@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 2026-12-30 - character sheet shows contracts completed N / total (T-175)
+- `ULFCharacterSheetWidget` STATS now prints `Contracts completed: N / total` from `GetCompletedMissions().Num()` and `ULFMissionComponent::GetMissionDefs().Num()`, after `Structures built`. Includes `LFMissionComponent.h`; `LFCharacterSheetWidget.cpp` only (+3), read-only.
+- Verified: Win64 exe 03:12:50 (built with `-NoUBA`); 2-client 100 s harness **26/26 gates PASS**, authority **19/0**, discovery self-check **A-G 7/0**, character sheet probe PASS. Not asserted: rendered sheet pixels. Report: `Documentation/AUDITS/2026-12-30-character-sheet-contracts.md`.
+
+
 ## 2026-12-30 - HUD objectives block shows the next available contract (T-174)
 - After the Last contract line, the objectives block now appends `Next contract: <title> - <objective>` for the first incomplete mission in `ULFMissionComponent::GetMissionDefs()` whose prerequisite is complete; no line when all contracts are done or the next is locked. `LFGameHUDWidget.cpp` only (+14), read-only presentation.
 - Verified: Win64 exe 02:44:58 (built with `-NoUBA`); 2-client 100 s harness **26/26 gates PASS**, authority **19/0**, discovery self-check **A-G 7/0**, HUD scale PASS. Not asserted: rendered HUD text/pixels. Report: `Documentation/AUDITS/2026-12-30-hud-next-contract.md`.
