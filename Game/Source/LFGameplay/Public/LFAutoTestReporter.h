@@ -491,10 +491,10 @@ private:
 	FTimerHandle SelfCheckTimer;
 	FTimerHandle DiscoveryCheckTimer;
 
-	/** KI-037: attempts left to retry the discovery self-check while waiting for a client with an uncharted journal. */
+	/** KI-037/KI-039: attempts left to retry the discovery self-check while waiting for a client with an uncharted journal (40 x 2 s = 80 s). */
 	int32 DiscoverySkipRetries = 0;
 
-	/** Check D: attempts spent waiting for a second fresh client before running checks A-C anyway. */
+	/** Check D: attempts spent waiting for a second fresh client before running checks A-C anyway (40 x 2 s = 80 s). */
 	int32 DiscoverySecondWaitRetries = 0;
 	FTimerHandle BuildCheckTimer;
 	FTimerHandle RpcProbeTimer;

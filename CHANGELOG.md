@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 2026-12-29 - discovery self-check survives a slow client join (KI-039 fixed) (T-150)
+- Both discovery self-check waits in `ALFAutoTestReporter` are now 40 x 2 s (80 s): waiting for any character with an uncharted journal (was 10 x 2 s) and waiting for a second fresh character so check D can run (was 10 x 2 s). The exhausted-retry warning now says no client with an uncharted journal connected within 80 s (connected pawns may all have full journals) instead of always claiming every connected character had already charted every site. Test-only: `LFAutoTestReporter.h` and `LFAutoTestReporter.cpp`.
+- Verified on Win64 exe 13:22:40: standard 2-client 100 s harness **26/26 gates PASS**, authority **19/0**, trade accept/cancel PASS, discovery self-check **A-D 4/0** (`2026-12-29-discovery-80s-waits.md`). A manual session with both clients started 50 s after the server bound also logged discovery **A-D 4/0** (`2026-12-29-discovery-slow-join-80s.md`). KI-039 moved to Resolved in KNOWN_ISSUES.
+
+
 ## 2026-12-29 - HUD compass gives the direction of the nearest uncharted signal (T-149)
 - `ULFGameHUDWidget` now tracks the nearest uncharted `ALFDiscoverySite` and prints its absolute cardinal bearing with the distance (`uncharted signal NE 120m`), using the same N/NE/E/... mapping as the heading and still not naming the site. Read-only presentation; `LFGameHUDWidget.cpp` only (+8/-1).
 - Verified: Win64 build exe 12:40:24; two 2-client 100 s harness runs **26/26 gates PASS**, authority **19 passed / 0 failed**, trade accept/cancel PASS. In both runs the clients joined after 45-56 s so the discovery self-check skipped at its 10 x 2 s retry cap (recorded as KI-039); the previous exe 12:20:50 run still holds discovery A-D 4/0. Not asserted: rendered HUD pixels. Reports: `Documentation/AUDITS/2026-12-29-compass-uncharted-bearing.md` and `...-bearing-2.md`.

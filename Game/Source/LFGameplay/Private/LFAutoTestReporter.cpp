@@ -1817,13 +1817,13 @@ void ALFAutoTestReporter::RunDiscoverySelfCheck()
 		// that moment only the server pawn exists, and its persisted journal holds every site. Retry
 		// a few times (2 s apart) so a freshly joined client with an empty journal gets a chance
 		// before the check gives up.
-		if (DiscoverySkipRetries < 10)
+		if (DiscoverySkipRetries < 40)
 		{
 			++DiscoverySkipRetries;
 			GetWorldTimerManager().SetTimer(DiscoveryCheckTimer, this, &ALFAutoTestReporter::RunDiscoverySelfCheck, 2.f, false);
 			return;
 		}
-		UE_LOG(LogLFGameplay, Warning, TEXT("LFAutoTest SERVER: discovery self-check skipped - every connected character has already charted every site."));
+		UE_LOG(LogLFGameplay, Warning, TEXT("LFAutoTest SERVER: discovery self-check skipped - no client with an uncharted journal connected within 80 s (connected pawns may all have full journals)."));
 		return;
 	}
 	DiscoverySkipRetries = 0;
@@ -1842,7 +1842,7 @@ void ALFAutoTestReporter::RunDiscoverySelfCheck()
 			break;
 		}
 	}
-	if (!bHasSecondFresh && DiscoverySecondWaitRetries < 10)
+	if (!bHasSecondFresh && DiscoverySecondWaitRetries < 40)
 	{
 		++DiscoverySecondWaitRetries;
 		GetWorldTimerManager().SetTimer(DiscoveryCheckTimer, this, &ALFAutoTestReporter::RunDiscoverySelfCheck, 2.f, false);
