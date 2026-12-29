@@ -1889,6 +1889,56 @@ void ALFAutoTestReporter::RunDiscoverySelfCheck()
 		UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: discovery check C pass - repeat scan of a charted site paid nothing."));
 	}
 
+	// Check D (must succeed): the site is now charted in the world (bDiscovered is true), but
+	// discovery is per character. A second fresh character scanning the same site must still
+	// record it and be paid once in its own journal. This guards shared-world multiplayer sites:
+	// the first player must not permanently lock every other player out of charting the site.
+	ALivingFrontierCharacter* SecondPawn = nullptr;
+	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+	{
+		APlayerController* PC = It->Get();
+		ALivingFrontierCharacter* Candidate = PC ? Cast<ALivingFrontierCharacter>(PC->GetPawn()) : nullptr;
+		if (Candidate && Candidate != Pawn && !Candidate->HasDiscovered(Site->SiteId))
+		{
+			SecondPawn = Candidate;
+			break;
+		}
+	}
+	if (SecondPawn)
+	{
+		if (!SecondPawn->HasScanner())
+		{
+			SecondPawn->GrantScanner();
+		}
+		const FVector SecondStart = SecondPawn->GetActorLocation();
+		const int32 SecondJournalBefore = SecondPawn->GetDiscoveryCount();
+		const int32 SecondCreditsBefore = SecondPawn->GetCredits();
+		SecondPawn->SetActorLocation(Site->GetActorLocation() + FVector(0.f, 0.f, 60.f), false, nullptr, ETeleportType::TeleportPhysics);
+		const bool bSecondScan = SecondPawn->TryScanTarget(Site);
+		const bool bSecondOwned = SecondPawn->HasDiscovered(Site->SiteId);
+		const int32 SecondJournalAfter = SecondPawn->GetDiscoveryCount();
+		const int32 SecondCreditsAfter = SecondPawn->GetCredits();
+		if (!bSecondScan || !bSecondOwned || SecondJournalAfter != SecondJournalBefore + 1
+			|| SecondCreditsAfter != SecondCreditsBefore + Site->CreditReward)
+		{
+			++DiscoveryChecksFailed;
+			UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: DISCOVERY CHECK D FAILED - second character could not chart the same world site '%s' (journal %d -> %d, credits %d -> %d, scan=%d, recorded=%d)."),
+				*Site->SiteId.ToString(), SecondJournalBefore, SecondJournalAfter, SecondCreditsBefore, SecondCreditsAfter,
+				bSecondScan ? 1 : 0, bSecondOwned ? 1 : 0);
+		}
+		else
+		{
+			++DiscoveryChecksPassed;
+			UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: discovery check D pass - second character charted the already-known site '%s' (journal %d -> %d, credits %d -> %d)."),
+				*Site->SiteId.ToString(), SecondJournalBefore, SecondJournalAfter, SecondCreditsBefore, SecondCreditsAfter);
+		}
+		SecondPawn->SetActorLocation(SecondStart, false, nullptr, ETeleportType::TeleportPhysics);
+	}
+	else
+	{
+		UE_LOG(LogLFGameplay, Warning, TEXT("LFAutoTest SERVER: discovery check D skipped - no second connected character with an empty journal for site '%s'."), *Site->SiteId.ToString());
+	}
+
 	// The check teleported this pawn to a site (and 100000 cm away for check A); put it back so
 	// the probes that run after this one (and a client whose pawn this was) are not disturbed.
 	Pawn->SetActorLocation(DiscoveryPawnStart, false, nullptr, ETeleportType::TeleportPhysics);

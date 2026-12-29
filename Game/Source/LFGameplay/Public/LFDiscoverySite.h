@@ -48,18 +48,19 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "LF|Discovery")
 	FText Lore;
 
-	/** XP paid to the *first* player who surveys the site. */
+	/** XP paid to each character the first time that character surveys the site. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "LF|Discovery")
 	int32 XpReward = 150;
 
-	/** Credits paid alongside the XP, so surveying is a real economic activity. */
+	/** Credits paid alongside the XP the first time that character surveys the site. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "LF|Discovery")
 	int32 CreditReward = 40;
 
 	/**
-	 * Server-only. Records the site in the collector's journal and pays the first-discovery
-	 * reward. Returns true only on the transition from undiscovered to discovered, so a repeat
-	 * scan of the same site cannot farm XP.
+	 * Server-only. Records the site in the collector's journal and pays that character's
+	 * first-survey reward. Returns false when this character has already charted the site, so a
+	 * repeat scan cannot farm XP. A site already charted by someone else still pays a character
+	 * who has not charted it before; bDiscovered only drives the shared world-known presentation.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "LF|Discovery")
 	bool Discover(ALivingFrontierCharacter* Discoverer);

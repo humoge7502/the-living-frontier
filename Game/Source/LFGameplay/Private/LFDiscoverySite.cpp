@@ -120,21 +120,27 @@ bool ALFDiscoverySite::Discover(ALivingFrontierCharacter* Discoverer)
 {
 	// Server-authoritative: a client calling this has no authority over site state or over the
 	// collector's journal, so it is a no-op there.
-	if (!HasAuthority() || !Discoverer || bDiscovered)
+	if (!HasAuthority() || !Discoverer)
 	{
 		return false;
 	}
 
-	// Per-player journal first. If the player has already recorded this site (for example after
-	// a reconnect, or by finding it in a later session) they get no second reward.
+	// Per-character journal first. The world's bDiscovered flag only drives the shared "charted"
+	// visual; it must not bar another character from charting the same site in their own journal.
+	// Every character is paid once because RecordDiscovery refuses a repeat for that character.
 	if (!Discoverer->RecordDiscovery(SiteId))
 	{
 		return false;
 	}
 
-	bDiscovered = true;
-	ApplyDiscoveredState();
-	PulseRemaining = PulseDuration;
+	// The first character to chart the site flips the world-known presentation; later characters
+	// still get their journal entry and reward but do not re-run the presentation pulse.
+	if (!bDiscovered)
+	{
+		bDiscovered = true;
+		ApplyDiscoveredState();
+		PulseRemaining = PulseDuration;
+	}
 
 	Discoverer->AddCredits(CreditReward);
 	Discoverer->AwardXp(XpReward);
