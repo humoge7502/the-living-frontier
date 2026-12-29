@@ -38,7 +38,7 @@ remains as a *fallback* only, for when an authored mesh fails to load.
 
 - Textures: none yet. The generated materials are flat-colour Principled BSDFs with no maps.
   Any future texture must be generated in-house or be CC0 with a recorded source URL.
-- Audio: none yet (Phase 14).
+- Audio: **eight original synthesized WAVs** (44.1 kHz mono 16-bit) produced by the project's own `Art/Source/generate_audio.py` (pure Python standard library: sine partials, noise bursts, envelopes, no samples, no third-party libraries), imported through `Art/Source/import_audio.py` into `/Game/Audio`: `S_ScanPing`, `S_DiscoveryChime`, `S_Denied`, `S_Harvest`, `S_Build`, `S_Hurt`, `S_Craft`, `S_Ambience` (the ambience loops; 12 s seamless). Provenance: original work, project-owned. No music tracks, creature/footstep/UI sounds yet; spatial audio is not implemented.
 - Animation: none yet; creatures are posed static meshes, not skinned (Phase 13).
 
 Approved source types: original work - CC0 (Poly Haven, ambientCG) - Fab free/commercial **with verified licence** - Mixamo (check terms) - MetaHuman (Epic terms). Anything else needs owner approval.

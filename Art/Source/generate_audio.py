@@ -126,6 +126,20 @@ def build_thud():
     return mix(low, mid)
 
 
+def hurt_thud():
+    # Dull low thump with a short noise scrape: reads as damage, not as a UI error.
+    low = sine_tone(70.0, 0.32, amp=0.5, decay=12.0)
+    scrape = noise_burst(0.10, amp=0.28, decay=30.0, lowpass=0.12)
+    return mix(low, scrape)
+
+
+def craft_chime():
+    # Two rising notes (G5, D6): a short "done" accent, brighter than the denied tick.
+    a = sine_tone(783.99, 0.30, amp=0.32, decay=9.0)
+    b = sine_tone(1174.66, 0.45, amp=0.30, decay=7.0)
+    return add_at(a, b, 0.12)
+
+
 def ambience_loop(dur=12.0):
     """Slow drifting drone that loops cleanly: LFOs complete whole cycles."""
     n = int(SR * dur)
@@ -148,6 +162,8 @@ def main():
     write_wav("S_Denied.wav", denied())
     write_wav("S_Harvest.wav", harvest_tick())
     write_wav("S_Build.wav", build_thud())
+    write_wav("S_Hurt.wav", hurt_thud())
+    write_wav("S_Craft.wav", craft_chime())
     write_wav("S_Ambience.wav", ambience_loop())
     print("audio generation complete")
 

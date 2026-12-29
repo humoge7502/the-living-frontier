@@ -66,11 +66,25 @@ private:
 	UPROPERTY()
 	TObjectPtr<class USoundBase> BuildSound;
 
+	/** Damage thud, played when the replicated health falls (S_Hurt). */
+	UPROPERTY()
+	TObjectPtr<class USoundBase> HurtSound;
+
+	/** Craft confirmation, played when a Field Medkit is crafted or the Survey Scanner comes online (S_Craft). */
+	UPROPERTY()
+	TObjectPtr<class USoundBase> CraftSound;
+
 	/** Ferrite count on the previous tick; a rise is a successful harvest. -1 until first tick. */
 	int32 FerriteCountSeen = -1;
 
 	/** Structures-built count on the previous tick; a rise is a completed structure. -1 until first tick. */
 	int32 StructuresBuiltSeen = -1;
+
+	/** Medkit stack on the previous tick; a rise while Ferrite fell is the workbench craft. -1 until first tick. */
+	int32 MedkitCountSeen = -1;
+
+	/** Scanner state on the previous tick (0/1); 0 -> 1 is the Survey Scanner being crafted. -1 until first tick. */
+	int32 ScannerSeen = -1;
 
 	/** Health on the previous tick; a fall is damage. -1 until first tick. */
 	int32 HealthSeen = -1;

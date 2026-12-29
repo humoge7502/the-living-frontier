@@ -21,6 +21,8 @@ ASSETS = [
     "S_Denied",
     "S_Harvest",
     "S_Build",
+    "S_Hurt",
+    "S_Craft",
     "S_Ambience",
 ]
 
@@ -54,9 +56,12 @@ def main():
 
     unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks(tasks)
 
+    # UE 5.7's AssetImportTask exposes no `imported_asset_paths` property (reading it raises
+    # "Failed to find property ... on AssetImportTask"), so verify through the asset registry
+    # instead: the asset must exist in /Game/Audio after the import pass.
     imported = []
     for task in tasks:
-        if task.get_editor_property("imported_asset_paths"):
+        if unreal.EditorAssetLibrary.does_asset_exist(f"{DEST_PATH}/{task.destination_name}"):
             imported.append(task.destination_name)
 
     # Loop flag for the ambience (property names are guarded: a rename must not abort).
