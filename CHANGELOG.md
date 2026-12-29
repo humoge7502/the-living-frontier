@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 2026-12-29 - HUD compass shows the distance to the nearest supply kiosk (T-130)
+- The HUD compass line (heading, charted site, uncharted signal, respawn beacon) gains a fifth fragment: `   |   supply kiosk N m`, the 2D distance to the nearest `ALFVendorTerminal` (the medkit and Ferrite-cache kiosks by the workbench, T-104/T-113). A find-it hint for the two currency sinks; read-only presentation, `LFGameHUDWidget.cpp` only (+14 lines).
+- Verified: Win64 build (exe 09:01:25; a first link hit LNK1104 against a concurrent build, the retry succeeded); 2-client 100 s harness **26/26 gates PASS**, authority **17 passed / 0 failed**, demolish probe PASS. Not asserted: rendered compass pixels. Evidence: `Documentation/AUDITS/2026-12-29-hud-compass-supply-kiosk.md`.
 ## 2026-12-29 - Build check A waits for the world-document load (KI-036 mitigation) (T-129)
 - `ALFAutoTestReporter::RunBuildPersistSelfCheck` no longer fails immediately when the world document has not finished loading at the 22 s timer: it re-arms the timer every 2 s up to 15 times (30 s) via the new `BuildCheckLoadAttempts`, and only then logs `BUILD CHECK A FAILED - ... after %d wait(s)` (KI-036, observed once at 0.37 s before the restore completed). The normal path is unchanged.
 - Evidence: Editor 91.23 s `Result: Succeeded`; Game link retried after a concurrent `LNK1104` lock -> 20.68 s, exe 08:58:58. Standalone headless run `.git/r112_buildcheck.log`: world restored 3 structures / 7 settlements seq 1912 (~8 s); build check A pass, B pass, C pass (`struct_552_606_448`), authority 17/0, D pass (seq 1913->1914), build self-check 4/0.

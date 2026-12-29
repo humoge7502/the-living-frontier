@@ -578,3 +578,7 @@ Supersedes the snapshots above.
 ## 2026-12-29 - crafting panel gains a supply-kiosk hint line (T-128)
 - The crafting panel (C) now shows `Supply kiosks by the workbench: Field Medkit 30 credits, Ferrite cache 5 for 20 credits (Interact E).` under the Field Medkit recipe, pointing at the two `ALFVendorTerminal` kiosks (T-104, T-113). Static text; read-only; `LFCraftingWidget.cpp` only.
 - Verified: Win64 build (exe 08:48:43; first link LNK1104 against a concurrent build, retry succeeded); 2-client 100 s harness 26/26 gates PASS, authority 17/0, Crafting panel probe PASS. Not asserted: rendered panel pixels. Evidence: `Documentation/AUDITS/2026-12-29-crafting-panel-vendor-hint.md`.
+
+## 2026-12-29 - HUD compass shows the distance to the nearest supply kiosk (T-130)
+- The HUD compass line gains `   |   supply kiosk N m` - the 2D distance to the nearest `ALFVendorTerminal` (medkit and Ferrite-cache kiosks by the workbench). Find-it hint for the currencies sinks; read-only, `LFGameHUDWidget.cpp` only.
+- Verified: Win64 build (exe 09:01:25; first link LNK1104 against a concurrent build, retry succeeded); 2-client 100 s harness 26/26 gates PASS, authority 17/0, demolish probe PASS. Not asserted: rendered compass pixels. Evidence: `Documentation/AUDITS/2026-12-29-hud-compass-supply-kiosk.md`.

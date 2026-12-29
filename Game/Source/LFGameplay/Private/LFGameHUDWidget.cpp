@@ -587,6 +587,20 @@ void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 		{
 			Line += FString::Printf(TEXT("   |   respawn beacon %.0fm"), BestOwnBeacon / 100.f);
 		}
+		// Nearest supply kiosk (the two ALFVendorTerminal actors by the workbench): a find-it hint so
+		// a new player can locate the medkit and Ferrite-cache kiosks from the compass line.
+		float BestVendor = TNumericLimits<float>::Max();
+		if (UWorld* VendorWorld = GetWorld())
+		{
+			for (TActorIterator<ALFVendorTerminal> It(VendorWorld); It; ++It)
+			{
+				BestVendor = FMath::Min(BestVendor, FVector::Dist2D(It->GetActorLocation(), Character->GetActorLocation()));
+			}
+		}
+		if (BestVendor < TNumericLimits<float>::Max())
+		{
+			Line += FString::Printf(TEXT("   |   supply kiosk %.0fm"), BestVendor / 100.f);
+		}
 
 		CompassText->SetText(FText::FromString(Line));
 	}
