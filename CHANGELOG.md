@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 2026-12-29 - 5-client scaling re-check on the current build (T-123)
+- Re-ran the 5-client 100 s harness on the current exe (07:44:02, built from HEAD `152c48d` after the Aether Beacon / supply-terminal / HUD changes): **5 of 5 clients welcomed after 2 s**, each saw 148 server ticks, **26/26 gates PASS**, authority **17 passed / 0 failed**; all trade-wire gates (request/accept/cancel), demolish, chat, sprint, the panel probes and the world-event chat gate passed. This is the first 5-client evidence on the post-T-098 build (the earlier 5/10/15-client passes were T-087..T-089 on older builds, authority 11/0).
+- `RELEASE_CHECKLIST.md` row 5 now says the current build has the 2-client and 5-client 100 s runs at 26/26, 17/0; the 10- and 15-client runs passed on earlier builds (T-088, T-089) and 25-client is not reached (KI-004). Docs only; no code change. Evidence: `Documentation/AUDITS/2026-12-29-five-client-regression-post-beacon.md`.
 ## 2026-12-29 - Mission-chain contract test and KNOWN_ISSUES cleanup (T-122)
 - New Unreal automation test `LivingFrontier.Missions.ChainContract` (`LFMissionChainTest.cpp`): every mission id is non-empty, unique and a safe persisted id (`[A-Za-z0-9_-]{1,40}`), every contract has a title/objective/completion predicate/positive credit and XP rewards, the prerequisites form a strict chain starting from the first contract, and the chain ends with `mission_long_survey`.
 - `KNOWN_ISSUES.md`: moved **KI-018, KI-020, KI-025, KI-026** (whose text records their resolution) from the Open table to the Resolved table, preserving their full text and residual limits; `KI-023` (scaling caveat) and the intermittent KI-035/KI-036 stay open. Open table is now 12 rows. `TESTING.md` updated to 8/8 automation tests.

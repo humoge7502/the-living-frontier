@@ -558,3 +558,7 @@ Supersedes the snapshots above.
 ## 2026-12-29 - truthful docs sync after the beacon/vendor/HUD work (T-121)
 - OPERATIONS and RELEASE_CHECKLIST no longer quote the stale authority 11/0 / checks 1-11 baseline: baseline is now 26/26 gates, authority 17/0, exe 07:44:02 (T-120); the checklist states the current 2-client run, the earlier 5/10/15-client passes and that 25-client is not reached (KI-004).
 - Verification re-run: `node Tests/run_backend_suites.mjs` -> **6 suites passed, 0 failed**. Docs only.
+
+## 2026-12-29 - 5-client scaling re-check on the current build (T-123)
+- 5-client 100 s harness on the current exe (07:44:02, post-T-098 build): 5 of 5 clients welcomed after 2 s, 148 ticks each, **26/26 gates PASS**, authority **17 passed / 0 failed**; all probes PASS. First 5-client evidence on the current build (earlier passes were on older builds).
+- `RELEASE_CHECKLIST.md` row 5 updated (current build: 2-client and 5-client runs 26/26, 17/0; 10/15-client passes on earlier builds; 25-client not reached, KI-004). Docs only. Evidence: `Documentation/AUDITS/2026-12-29-five-client-regression-post-beacon.md`.
