@@ -595,3 +595,6 @@ Supersedes the snapshots above.
 
 ## 2026-12-29 - KI-037 fixed: discovery self-check waits for a client to join (T-137)
 - Root cause: the 14 s discovery timer fired before the first client joined, when only the server pawn (full journal) existed. `RunDiscoverySelfCheck` now retries every 2 s up to 10 times while no connected pawn has an uncharted site (`DiscoverySkipRetries`). Verified: exe 09:47:40; 2-client harness 26/26 gates, authority 17/0; discovery checks A/B/C PASS on a freshly joined client (journal 0 -> 1, credits 0 -> 40), `discovery self-check complete - 3 passed, 0 failed`. KI-037 moved to Resolved in `KNOWN_ISSUES.md`. Evidence: `Documentation/AUDITS/2026-12-29-discovery-selfcheck-wait-for-client.md`.
+
+## 2026-12-29 - backend suites re-run on the current tree (T-138)
+- `node Tests/run_backend_suites.mjs` after the T-137 fix: **6 suites passed, 0 failed** (integration persistence, economy, trade, characters, missions; security authorization probe), EXIT=0. Docs only.

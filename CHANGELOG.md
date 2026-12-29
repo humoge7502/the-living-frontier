@@ -1,5 +1,7 @@
 # CHANGELOG
 
+## 2026-12-29 - backend suites re-run on the current tree (T-138)
+- `node Tests/run_backend_suites.mjs` after the T-137 fix: **6 suites passed, 0 failed** (integration persistence, economy, trade, characters, missions; security authorization probe), EXIT=0. Docs only; no code change.
 ## 2026-12-29 - KI-037 fixed: discovery self-check waits for a client to join (T-137)
 - Root cause found: the discovery self-check's 14 s timer fired at 04:04:42.122, before the first client joined (04:04:42.770) - at that moment only the server pawn existed and its persisted journal holds all nine sites, so the T-134 fallback found no uncharted site. `RunDiscoverySelfCheck` now retries the timer every 2 s, up to 10 times, while no connected pawn has an uncharted site (new `DiscoverySkipRetries` member), resets the counter when it does run, and only logs the skip after the retries are spent.
 - Verified: Win64 build (exe 09:47:40); 2-client 100 s harness **26/26 gates PASS**, authority **17 passed / 0 failed**. Server log: `discovery self-check using uncharted site 'Site_Basin_Anomaly' (journal starts at 0)`, checks A, B (journal 0 -> 1, credits 0 -> 40) and C pass, `discovery self-check complete - 3 passed, 0 failed`. **KI-037 moved to the Resolved table** in `KNOWN_ISSUES.md`. Evidence: `Documentation/AUDITS/2026-12-29-discovery-selfcheck-wait-for-client.md`.
