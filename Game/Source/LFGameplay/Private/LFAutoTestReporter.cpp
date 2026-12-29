@@ -1663,6 +1663,53 @@ void ALFAutoTestReporter::RunAuthoritySelfCheck()
 		}
 	}
 
+	// Check 20: demolish authorization - a nearby structure owned by a different character must
+	// be refused by the server path (no destruction, no material refund). The actor is spawned
+	// beside the pawn and removed here; it never touches the persistent world document.
+	{
+		ALFStructure* Foreign = GetWorld()->SpawnActor<ALFStructure>(
+			ALFStructure::StaticClass(),
+			Pawn->GetActorLocation() + FVector(150.f, 0.f, 0.f),
+			FRotator::ZeroRotator,
+			FActorSpawnParameters());
+		bool bForeignRefused = false;
+		bool bForeignStanding = false;
+		bool bForeignNoRefund = false;
+		FString ForeignRefundId = TEXT("");
+		FName ForeignRefundName = NAME_None;
+		int32 ForeignRefundBefore = 0;
+		if (Foreign)
+		{
+			Foreign->RestoreOwnership(TEXT("char_foreign_owner_probe"), TEXT("Foreign Probe"), TEXT("struct_222_333_444"));
+			ForeignRefundName = Foreign->CostResourceId;
+			ForeignRefundId = ForeignRefundName.ToString();
+			ForeignRefundBefore = Pawn->GetResourceCount(ForeignRefundName);
+			// The structure is within range on purpose: the refusal must come from ownership,
+			// not from the range gate, so a regression in either place is distinguishable.
+			const bool bDemolished = Pawn->TryDemolishTarget(Foreign);
+			bForeignRefused = !bDemolished;
+			bForeignStanding = IsValid(Foreign);
+			bForeignNoRefund = Pawn->GetResourceCount(ForeignRefundName) == ForeignRefundBefore;
+			if (IsValid(Foreign))
+			{
+				Foreign->Destroy();
+			}
+		}
+		if (bForeignRefused && bForeignStanding && bForeignNoRefund)
+		{
+			++AuthorityChecksPassed;
+			UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: authority check 20 pass - non-owner demolish refused in range, structure still standing, no %s refund (carried %d)."),
+				*ForeignRefundId, ForeignRefundBefore);
+		}
+		else
+		{
+			++AuthorityChecksFailed;
+			UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: AUTHORITY CHECK 20 FAILED - foreign=%d refused=%d standing=%d noRefund=%d (refund id %s, before %d)."),
+				Foreign ? 1 : 0, bForeignRefused ? 1 : 0, bForeignStanding ? 1 : 0, bForeignNoRefund ? 1 : 0,
+				*ForeignRefundId, ForeignRefundBefore);
+		}
+	}
+
 	// Check 10 (deferred): damage the pawn now, verify out-of-combat regeneration later.
 	if (Pawn->GetHealth() > 0)
 	{

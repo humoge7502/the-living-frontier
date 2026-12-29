@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 2026-12-29 - authority check 20: non-owner demolition refused with no refund (T-142)
+- `ALFAutoTestReporter::RunAuthoritySelfCheck` now spawns a complete habitat beside the probe pawn owned by a foreign character id and proves `TryDemolishTarget` refuses it in range: the structure stays standing and the carried refund resource is unchanged. The probe actor is destroyed afterwards. `LFAutoTestReporter.cpp` only (+47 lines, one hunk).
+- Verified: Win64 build exe 11:08:13; 2-client 100 s harness **26/26 gates PASS**, authority **19 passed / 0 failed**; server log `authority check 20 pass - non-owner demolish refused in range, structure still standing, no FerriteShard refund (carried 0)`; the own-structure client demolish wire probe still passes. Not asserted: non-owner demolish via a real client RPC (server path driven directly). Report: `Documentation/AUDITS/2026-12-29-non-owner-demolish-authority.md`.
+
+
 ## 2026-12-29 - authority check 19: supply terminal refuses a purchase when the buyer is short of credits (T-141)
 - `ALFAutoTestReporter::RunAuthoritySelfCheck` now also proves the no-funds outcome of the medkit kiosk (`TryInteractWith` with `MedkitPrice - 1` credits): refused, wallet unchanged, carried medkits unchanged, then exact restore. With checks 16 (success), 17 (carried cap) and 18 (ferrite cache) the three money-path outcomes are covered on the authoritative server. `LFAutoTestReporter.cpp` only (+79 lines).
 - Verified: Win64 build exe 10:40:23; 2-client 100 s harness **26/26 gates PASS**, authority **18 passed / 0 failed**; log shows `authority check 19 pass ... (credits 29, medkits 1)`. Not asserted: concurrent purchase attempts. Report: `Documentation/AUDITS/2026-12-29-vendor-insufficient-credits-authority.md`.
