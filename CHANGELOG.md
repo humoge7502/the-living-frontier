@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 2026-12-30 - KI-040 fixed: trade check flushes and pauses mission ticks (T-169)
+- The harness In-game trade check now flushes both parties' eligible mission completions with `EvaluateNow()` **before** snapshotting credits, then disables their mission-component ticks for the duration of the check; `PollTradeSelfCheck` re-enables both on every exit (success, missing party, offer timeout, credit/status timeout). This stops a First Light (+25 credits) reward from landing mid-check and looking like trade profit. `LFAutoTestReporter.cpp` only (+36), test-harness fix.
+- Verified on Win64 exe 01:14:51 (built with `-NoUBA`): 2-client 100 s harness **26/26 gates PASS**, authority **19/0**, discovery self-check **A-G 7/0**, In-game trade PASS (offerer 110 -> 109, partner 70 -> 71). An intermediate build with only the EvaluateNow flush (exe 23:53:38) also passed 26/26. KI-040 moved to Resolved. Report: `Documentation/AUDITS/2026-12-30-ki040-trade-mission-pause.md`.
+
+
 ## 2026-12-29 - harness + 5-minute soak on the current dev exe (T-168)
 - No code change. 2-client 100 s harness on exe 23:13:35: **26/26 gates PASS**, authority **19/0**, server log discovery **A-G 7/0**, creature voices fired (predator growl + grazer calls incl. a second call serial 2) - `.git/harness_r124.md`.
 - 5-minute 2-client soak: **PASS**, 292 s, 10 samples, peak working set **1025.4 MB**, first->last 989.7 -> 1025.4 MB (+35.7 MB, extrapolated 439.4 MB/hour), **0** fatal/ensure, **2/2** clients welcomed, DB +0.03 MB (12.04 -> 12.07), storage rows 1480 -> 1485, characters 737 -> 738 - `.git/soak_r124.md` / `.csv`.

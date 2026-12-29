@@ -3001,6 +3001,21 @@ void ALFAutoTestReporter::ArmTradeSelfCheck()
 
 	TradeOffererComponent = Offerer->GetPersistence();
 	TradePartnerComponent = Partner->GetPersistence();
+	// KI-040: settle any mission rewards that are already eligible for either party before
+	// snapshotting credits. Otherwise a First Light (+25) that lands during the trade window
+	// looks like trade profit and fails the exact +1 partner delta even though the trade is right.
+	ULFMissionComponent* OffererMissions = Offerer->GetMissions();
+	ULFMissionComponent* PartnerMissions = Partner->GetMissions();
+	if (OffererMissions)
+	{
+		OffererMissions->EvaluateNow();
+		OffererMissions->SetComponentTickEnabled(false);
+	}
+	if (PartnerMissions)
+	{
+		PartnerMissions->EvaluateNow();
+		PartnerMissions->SetComponentTickEnabled(false);
+	}
 	TradeCreditsOffererBefore = Offerer->GetCredits();
 	TradeCreditsPartnerBefore = Partner->GetCredits();
 
@@ -3682,10 +3697,28 @@ void ALFAutoTestReporter::PollTradeSelfCheck()
 		? Cast<ALivingFrontierCharacter>(TradeOffererComponent->GetOwner()) : nullptr;
 	ALivingFrontierCharacter* Partner = TradePartnerComponent.IsValid()
 		? Cast<ALivingFrontierCharacter>(TradePartnerComponent->GetOwner()) : nullptr;
+	auto ResumeTradeMissionTicks = [Offerer, Partner]()
+	{
+		if (Offerer)
+		{
+			if (ULFMissionComponent* M = Offerer->GetMissions())
+			{
+				M->SetComponentTickEnabled(true);
+			}
+		}
+		if (Partner)
+		{
+			if (ULFMissionComponent* M = Partner->GetMissions())
+			{
+				M->SetComponentTickEnabled(true);
+			}
+		}
+	};
 	if (!Session || !Offerer || !Partner)
 	{
 		++TradeChecksFailed;
 		UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: TRADE CHECK FAILED - broker or a trading character disappeared mid-check."));
+		ResumeTradeMissionTicks();
 		TradeCheckPhase = 0;
 		return;
 	}
@@ -3705,6 +3738,7 @@ void ALFAutoTestReporter::PollTradeSelfCheck()
 		{
 			++TradeChecksFailed;
 			UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: TRADE CHECK FAILED - offer never became pending: %s"), *Session->TradeMessage);
+			ResumeTradeMissionTicks();
 			TradeCheckPhase = 0;
 			return;
 		}
@@ -3718,6 +3752,7 @@ void ALFAutoTestReporter::PollTradeSelfCheck()
 			++TradeChecksPassed;
 			UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: trade check PASS - offer accepted and reloaded; offerer credits %d -> %d, partner %d -> %d."),
 				TradeCreditsOffererBefore, Offerer->GetCredits(), TradeCreditsPartnerBefore, Partner->GetCredits());
+			ResumeTradeMissionTicks();
 			TradeCheckPhase = 0;
 			// Chain the wire probe after the accepted trade has settled and reloaded.
 			GetWorldTimerManager().SetTimer(TradeCheckTimer, this, &ALFAutoTestReporter::ArmTradeWireProbe, 2.f, false);
@@ -3729,6 +3764,7 @@ void ALFAutoTestReporter::PollTradeSelfCheck()
 			UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: TRADE CHECK FAILED - status '%s', offerer credits %d (was %d), partner credits %d (was %d): %s"),
 				*Session->TradeStatus, Offerer->GetCredits(), TradeCreditsOffererBefore,
 				Partner->GetCredits(), TradeCreditsPartnerBefore, *Session->TradeMessage);
+			ResumeTradeMissionTicks();
 			TradeCheckPhase = 0;
 			return;
 		}
