@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
+#include "LFClientSettings.h"
 #include "LFSettingsWidget.generated.h"
 
 class UBorder;
@@ -22,6 +23,7 @@ class LFGAMEPLAY_API ULFSettingsWidget : public UUserWidget
 
 public:
 	virtual void NativeConstruct() override;
+	virtual FReply NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
 
 	bool IsPanelOpen() const { return bPanelOpen; }
 	void SetPanelOpen(bool bOpen);
@@ -43,6 +45,14 @@ private:
 	UFUNCTION() void OnSoundOffClicked();
 	UFUNCTION() void OnSoundLowClicked();
 	UFUNCTION() void OnSoundFullClicked();
+	UFUNCTION() void OnRebindInventoryClicked();
+	UFUNCTION() void OnRebindMapClicked();
+	UFUNCTION() void OnRebindCraftingClicked();
+	UFUNCTION() void OnRebindSocialClicked();
+	UFUNCTION() void OnRebindCharacterSheetClicked();
+	UFUNCTION() void OnRebindSettlementClicked();
+	UFUNCTION() void OnRebindMissionClicked();
+	UFUNCTION() void OnResetPanelKeysClicked();
 
 	/** Applies one of the engine's overall scalability levels and saves it. */
 	void ApplyQuality(int32 Level);
@@ -55,6 +65,11 @@ private:
 	UPROPERTY() TObjectPtr<UTextBlock> HudScaleText;
 	UPROPERTY() TObjectPtr<UTextBlock> LookSensitivityText;
 	UPROPERTY() TObjectPtr<UTextBlock> SfxVolumeText;
+	UPROPERTY() TObjectPtr<UTextBlock> PanelShortcutText;
+	UPROPERTY() TObjectPtr<UTextBlock> PanelKeyStatusText;
+
+	/** One label per ELFPanelShortcut index, in enum order (for the "Rebind X (key)" buttons). */
+	UPROPERTY() TArray<TObjectPtr<UTextBlock>> PanelKeyButtonLabels;
 
 	/** Shows the HUD size stored in [LFAccessibility] HudScale. */
 	void RefreshHudScaleLabel();
@@ -70,6 +85,16 @@ private:
 
 	/** Stores one sound preset, updates the live ambience and refreshes the label. */
 	void ApplySfxVolumePreset(float NewVolume);
+
+	/** Starts listening for the next key press to use as Shortcut; Esc cancels. */
+	void BeginPanelKeyCapture(ELFPanelShortcut Shortcut);
+
+	/** Rewrites the rebind button labels and the controls summary from the effective keys. */
+	void RefreshPanelShortcutLabels();
+
+	/** The settings panel receives the key press while capturing a new panel shortcut. */
+	bool bCapturingPanelKey = false;
+	ELFPanelShortcut CapturingPanelShortcut = ELFPanelShortcut::Inventory;
 
 	bool bPanelOpen = false;
 };

@@ -45,6 +45,20 @@ public:
 	/** Forces an immediate write (used on logout and by tests). */
 	void SaveNow();
 
+	/**
+	 * Runs Next once this character's pending changes have been written to the backend. If a
+	 * save is in flight or the document is dirty, Next is deferred until it has settled
+	 * (a dirty document is saved immediately, bypassing the debounce). When nothing is pending,
+	 * or the component is not Ready, Next runs synchronously.
+	 *
+	 * Used before trade offers/accepts: the backend settles a trade against the STORED
+	 * documents, so recent in-memory gains (credits from discoveries/missions, crafted items)
+	 * must be stored first - otherwise the post-trade ReloadAfterTrade replaces the local copy
+	 * with the older stored document and the unsaved gains are lost (observed 2026-12-29:
+	 * partner's 70 earned credits were wiped when a trade settled 2 s after First Light).
+	 */
+	void FlushSavesThen(TFunction<void()> Next);
+
 	ELFPersistenceState GetState() const { return State; }
 
 	/** Highest sequence the backend has acknowledged for this character; 0 until a save lands. */
@@ -145,6 +159,10 @@ private:
 	bool bDirty = false;
 	float SecondsSinceDirty = 0.f;
 	bool bSaveInFlight = false;
+	/** A FlushSavesThen caller is waiting for the pending writes to settle. */
+	bool bFlushWaiting = false;
+	/** Callback run once the flush completes (see FlushSavesThen). */
+	TFunction<void()> FlushDoneCallback;
 	/** Guards against a partial load being overwritten by a save before it arrives. */
 	bool bLoadCompleted = false;
 	int32 SaveRetriesLeft = 1;

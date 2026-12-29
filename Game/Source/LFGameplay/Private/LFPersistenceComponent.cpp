@@ -544,6 +544,29 @@ void ULFPersistenceComponent::TickComponent(float DeltaTime, ELevelTick TickType
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 
+	// FlushSavesThen (trade path): finish the pending writes before running the waiting
+	// callback. A dirty document is saved immediately instead of waiting for the debounce.
+	if (bFlushWaiting)
+	{
+		if (bSaveInFlight)
+		{
+			return;
+		}
+		if (State == ELFPersistenceState::Ready && bDirty)
+		{
+			SaveNow();
+			return;
+		}
+		bFlushWaiting = false;
+		TFunction<void()> Next = MoveTemp(FlushDoneCallback);
+		FlushDoneCallback = nullptr;
+		if (Next)
+		{
+			Next();
+		}
+		return;
+	}
+
 	if (State != ELFPersistenceState::Ready || !bDirty || bSaveInFlight)
 	{
 		return;
@@ -569,6 +592,32 @@ void ULFPersistenceComponent::SaveNow()
 	bDirty = false;
 	SecondsSinceDirty = 0.f;
 	SendDocument();
+}
+
+void ULFPersistenceComponent::FlushSavesThen(TFunction<void()> Next)
+{
+	if (State != ELFPersistenceState::Ready || !NakamaClient || !NakamaClient->IsConnected() || bFlushWaiting)
+	{
+		if (Next)
+		{
+			Next();
+		}
+		return;
+	}
+	if (!bDirty && !bSaveInFlight)
+	{
+		if (Next)
+		{
+			Next();
+		}
+		return;
+	}
+	FlushDoneCallback = MoveTemp(Next);
+	bFlushWaiting = true;
+	if (bDirty && !bSaveInFlight)
+	{
+		SaveNow();
+	}
 }
 
 void ULFPersistenceComponent::SendDocument()

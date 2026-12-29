@@ -18,6 +18,9 @@ void ULFSettingsWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
 
+	// Focusable so the widget receives the key press while capturing a new panel shortcut.
+	SetIsFocusable(true);
+
 	UCanvasPanel* Root = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("SettingsRoot"));
 	WidgetTree->RootWidget = Root;
 
@@ -66,7 +69,41 @@ void ULFSettingsWidget::NativeConstruct()
 	AddText(TEXT("CONTROLS"), 13, FLinearColor(0.95f, 0.9f, 0.55f));
 	AddText(TEXT("WASD move   |   Mouse look   |   Shift sprint   |   Space jump"), 12, FLinearColor(0.86f, 0.92f, 0.96f));
 	AddText(TEXT("E interact   |   F scan   |   B build   |   X demolish"), 12, FLinearColor(0.86f, 0.92f, 0.96f));
-	AddText(TEXT("I inventory   |   M map   |   C crafting   |   O social   |   K sheet   |   N settlements   |   J archive   |   T trade   |   Enter chat   |   Esc settings"), 12, FLinearColor(0.86f, 0.92f, 0.96f));
+	AddText(TEXT("J archive   |   T trade   |   H medkit   |   Enter chat   |   Esc settings"), 12, FLinearColor(0.86f, 0.92f, 0.96f));
+	AddText(TEXT("PANEL SHORTCUTS (rebindable)"), 13, FLinearColor(0.95f, 0.9f, 0.55f));
+	PanelShortcutText = AddText(FString(), 12, FLinearColor(0.86f, 0.92f, 0.96f));
+	PanelKeyStatusText = AddText(TEXT("Click a shortcut button, then press the new key (Esc cancels)."), 12, FLinearColor(0.8f, 0.95f, 0.85f));
+
+	auto AddRebindButton = [this, Box](ELFPanelShortcut Shortcut, const FString& Label) -> UButton*
+	{
+		UButton* Button = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass());
+		UTextBlock* LabelBlock = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
+		LabelBlock->SetText(FText::FromString(Label));
+		FSlateFontInfo Font = LabelBlock->GetFont();
+		Font.Size = 13;
+		LabelBlock->SetFont(Font);
+		LabelBlock->SetColorAndOpacity(FSlateColor(FLinearColor(0.02f, 0.03f, 0.04f)));
+		Button->AddChild(LabelBlock);
+		Box->AddChildToVerticalBox(Button);
+		PanelKeyButtonLabels.Add(LabelBlock);
+		return Button;
+	};
+	UButton* RebindInventoryButton = AddRebindButton(ELFPanelShortcut::Inventory, FString());
+	RebindInventoryButton->OnClicked.AddDynamic(this, &ULFSettingsWidget::OnRebindInventoryClicked);
+	UButton* RebindMapButton = AddRebindButton(ELFPanelShortcut::Map, FString());
+	RebindMapButton->OnClicked.AddDynamic(this, &ULFSettingsWidget::OnRebindMapClicked);
+	UButton* RebindCraftingButton = AddRebindButton(ELFPanelShortcut::Crafting, FString());
+	RebindCraftingButton->OnClicked.AddDynamic(this, &ULFSettingsWidget::OnRebindCraftingClicked);
+	UButton* RebindSocialButton = AddRebindButton(ELFPanelShortcut::Social, FString());
+	RebindSocialButton->OnClicked.AddDynamic(this, &ULFSettingsWidget::OnRebindSocialClicked);
+	UButton* RebindCharacterSheetButton = AddRebindButton(ELFPanelShortcut::CharacterSheet, FString());
+	RebindCharacterSheetButton->OnClicked.AddDynamic(this, &ULFSettingsWidget::OnRebindCharacterSheetClicked);
+	UButton* RebindSettlementButton = AddRebindButton(ELFPanelShortcut::Settlement, FString());
+	RebindSettlementButton->OnClicked.AddDynamic(this, &ULFSettingsWidget::OnRebindSettlementClicked);
+	UButton* RebindMissionButton = AddRebindButton(ELFPanelShortcut::Mission, FString());
+	RebindMissionButton->OnClicked.AddDynamic(this, &ULFSettingsWidget::OnRebindMissionClicked);
+	UButton* ResetPanelKeysButton = AddButton(TEXT("Reset panel shortcuts to defaults"));
+	ResetPanelKeysButton->OnClicked.AddDynamic(this, &ULFSettingsWidget::OnResetPanelKeysClicked);
 
 	AddText(TEXT("GRAPHICS QUALITY"), 13, FLinearColor(0.95f, 0.9f, 0.55f));
 	QualityText = AddText(FString(), 12, FLinearColor(0.8f, 0.95f, 0.85f));
@@ -104,6 +141,7 @@ void ULFSettingsWidget::NativeConstruct()
 	UButton* QuitButton = AddButton(TEXT("Quit to desktop"));
 	QuitButton->OnClicked.AddDynamic(this, &ULFSettingsWidget::OnQuitClicked);
 
+	RefreshPanelShortcutLabels();
 	SetVisibility(ESlateVisibility::Collapsed);
 }
 
@@ -116,6 +154,11 @@ void ULFSettingsWidget::SetPanelOpen(bool bOpen)
 		RefreshHudScaleLabel();
 		RefreshLookSensitivityLabel();
 		RefreshSfxVolumeLabel();
+		RefreshPanelShortcutLabels();
+	}
+	else
+	{
+		bCapturingPanelKey = false;
 	}
 	SetVisibility(bOpen ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 }
@@ -241,3 +284,89 @@ void ULFSettingsWidget::ApplySfxVolumePreset(float NewVolume)
 void ULFSettingsWidget::OnSoundOffClicked() { ApplySfxVolumePreset(FLFClientSettings::MinSfxVolume); }
 void ULFSettingsWidget::OnSoundLowClicked() { ApplySfxVolumePreset(FLFClientSettings::LowSfxVolume); }
 void ULFSettingsWidget::OnSoundFullClicked() { ApplySfxVolumePreset(FLFClientSettings::DefaultSfxVolume); }
+
+void ULFSettingsWidget::BeginPanelKeyCapture(ELFPanelShortcut Shortcut)
+{
+	bCapturingPanelKey = true;
+	CapturingPanelShortcut = Shortcut;
+	if (PanelKeyStatusText)
+	{
+		PanelKeyStatusText->SetText(FText::FromString(FString::Printf(TEXT("Press a key for %s ... (Esc cancels)"), *FLFClientSettings::GetPanelShortcutName(Shortcut))));
+	}
+	SetKeyboardFocus();
+}
+
+void ULFSettingsWidget::RefreshPanelShortcutLabels()
+{
+	for (int32 Index = 0; Index < PanelKeyButtonLabels.Num(); ++Index)
+	{
+		if (UTextBlock* Label = PanelKeyButtonLabels[Index])
+		{
+			const ELFPanelShortcut Shortcut = static_cast<ELFPanelShortcut>(Index);
+			Label->SetText(FText::FromString(FString::Printf(TEXT("Rebind %s (%s)"), *FLFClientSettings::GetPanelShortcutName(Shortcut), *FLFClientSettings::DescribePanelKey(FLFClientSettings::GetPanelKey(Shortcut)))));
+		}
+	}
+	if (PanelShortcutText)
+	{
+		PanelShortcutText->SetText(FText::FromString(FLFClientSettings::GetPanelShortcutSummary()));
+	}
+}
+
+FReply ULFSettingsWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
+{
+	if (bCapturingPanelKey)
+	{
+		const FKey Pressed = InKeyEvent.GetKey();
+		const FString PanelName = FLFClientSettings::GetPanelShortcutName(CapturingPanelShortcut);
+		if (Pressed == EKeys::Escape)
+		{
+			bCapturingPanelKey = false;
+			if (PanelKeyStatusText)
+			{
+				PanelKeyStatusText->SetText(FText::FromString(TEXT("Rebind cancelled.")));
+			}
+			return FReply::Handled();
+		}
+		if (FLFClientSettings::SetPanelKey(CapturingPanelShortcut, Pressed))
+		{
+			bCapturingPanelKey = false;
+			if (ALFPlayerController* PC = Cast<ALFPlayerController>(GetOwningPlayer()))
+			{
+				PC->RebindPanelShortcutKeys();
+			}
+			RefreshPanelShortcutLabels();
+			if (PanelKeyStatusText)
+			{
+				PanelKeyStatusText->SetText(FText::FromString(FString::Printf(TEXT("%s is now bound to %s."), *PanelName, *FLFClientSettings::DescribePanelKey(Pressed))));
+			}
+		}
+		else if (PanelKeyStatusText)
+		{
+			PanelKeyStatusText->SetText(FText::FromString(FString::Printf(TEXT("%s cannot be used for %s (reserved or already in use). Press another key, or Esc to cancel."), *FLFClientSettings::DescribePanelKey(Pressed), *PanelName)));
+		}
+		return FReply::Handled();
+	}
+	return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
+}
+
+void ULFSettingsWidget::OnRebindInventoryClicked() { BeginPanelKeyCapture(ELFPanelShortcut::Inventory); }
+void ULFSettingsWidget::OnRebindMapClicked() { BeginPanelKeyCapture(ELFPanelShortcut::Map); }
+void ULFSettingsWidget::OnRebindCraftingClicked() { BeginPanelKeyCapture(ELFPanelShortcut::Crafting); }
+void ULFSettingsWidget::OnRebindSocialClicked() { BeginPanelKeyCapture(ELFPanelShortcut::Social); }
+void ULFSettingsWidget::OnRebindCharacterSheetClicked() { BeginPanelKeyCapture(ELFPanelShortcut::CharacterSheet); }
+void ULFSettingsWidget::OnRebindSettlementClicked() { BeginPanelKeyCapture(ELFPanelShortcut::Settlement); }
+void ULFSettingsWidget::OnRebindMissionClicked() { BeginPanelKeyCapture(ELFPanelShortcut::Mission); }
+
+void ULFSettingsWidget::OnResetPanelKeysClicked()
+{
+	FLFClientSettings::ResetPanelKeys();
+	if (ALFPlayerController* PC = Cast<ALFPlayerController>(GetOwningPlayer()))
+	{
+		PC->RebindPanelShortcutKeys();
+	}
+	RefreshPanelShortcutLabels();
+	if (PanelKeyStatusText)
+	{
+		PanelKeyStatusText->SetText(FText::FromString(TEXT("Panel shortcuts reset to defaults.")));
+	}
+}

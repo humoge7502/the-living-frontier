@@ -172,41 +172,63 @@ void ALFTradeSession::HandleOfferRequest(ULFPersistenceComponent* Requester, int
 	bRequestInFlight = true;
 	SetMessage(TEXT("Sending offer..."));
 
+	// Flush both parties' pending autosaves first (FlushSavesThen): the backend escrows the
+	// offer against the STORED documents, and the post-trade reload replaces the local copies -
+	// recent in-memory gains must be stored before the trade or they would be lost.
 	TWeakObjectPtr<ALFTradeSession> WeakThis(this);
-	Requester->TradeOffer(NewTradeId, PartnerComp->GetAccountUserId(),
-		ULFPersistenceComponent::MakeCharacterId(LocalPartnerName), InGiveCredits, InRequestCredits,
-		[WeakThis](bool bOk, const FString& Message)
+	TWeakObjectPtr<ULFPersistenceComponent> WeakOfferer = Requester;
+	TWeakObjectPtr<ULFPersistenceComponent> WeakPartner = PartnerComp;
+	TSharedPtr<int32> PendingFlushes = MakeShared<int32>(2);
+	auto SendOffer = [WeakThis, WeakOfferer, WeakPartner, PendingFlushes, NewTradeId, InGiveCredits, InRequestCredits, LocalPartnerName]()
+	{
+		if (--(*PendingFlushes) > 0)
 		{
-			ALFTradeSession* Self = WeakThis.Get();
-			if (!Self)
+			return;
+		}
+		ALFTradeSession* Self = WeakThis.Get();
+		ULFPersistenceComponent* OffererPersistence = WeakOfferer.Get();
+		ULFPersistenceComponent* PartnerPersistence = WeakPartner.Get();
+		if (!Self || !OffererPersistence || !PartnerPersistence)
+		{
+			return;
+		}
+		OffererPersistence->TradeOffer(NewTradeId, PartnerPersistence->GetAccountUserId(),
+			ULFPersistenceComponent::MakeCharacterId(LocalPartnerName), InGiveCredits, InRequestCredits,
+			[WeakThis](bool bOk, const FString& Message)
 			{
-				return;
-			}
-			Self->bRequestInFlight = false;
-			if (bOk)
-			{
-				Self->bTradePending = true;
-				Self->bHasTrade = true;
-				Self->TradeStatus = TEXT("pending");
-				Self->SetMessage(FString::Printf(TEXT("Offer sent to %s.%s"),
-					*Self->PartnerName,
-					Self->GiveCredits > 0 || Self->RequestCredits > 0
-						? *FString::Printf(TEXT(" Give %d, request %d."), Self->GiveCredits, Self->RequestCredits)
-						: TEXT("")));
-				// The backend escrowed the offered credits/items immediately. Re-read the
-				// offerer's stored document now so the local balance and inventory (and the
-				// economy revision) match the escrow; otherwise a debounced autosave from the
-				// pre-offer snapshot would be stale (it is now refused as economy_conflict).
-				if (ULFPersistenceComponent* OffererPersistence = Self->OffererComponent.Get())
+				ALFTradeSession* Reply = WeakThis.Get();
+				if (!Reply)
 				{
-					OffererPersistence->ReloadAfterTrade();
+					return;
 				}
-			}
-			else
-			{
-				Self->SetMessage(FString::Printf(TEXT("Offer failed: %s"), *Message));
-			}
-		});
+				Reply->bRequestInFlight = false;
+				if (bOk)
+				{
+					Reply->bTradePending = true;
+					Reply->bHasTrade = true;
+					Reply->TradeStatus = TEXT("pending");
+					Reply->SetMessage(FString::Printf(TEXT("Offer sent to %s.%s"),
+						*Reply->PartnerName,
+						Reply->GiveCredits > 0 || Reply->RequestCredits > 0
+							? *FString::Printf(TEXT(" Give %d, request %d."), Reply->GiveCredits, Reply->RequestCredits)
+							: TEXT("")));
+					// The backend escrowed the offered credits/items immediately. Re-read the
+					// offerer's stored document now so the local balance and inventory (and the
+					// economy revision) match the escrow; otherwise a debounced autosave from the
+					// pre-offer snapshot would be stale (it is now refused as economy_conflict).
+					if (ULFPersistenceComponent* OffererComp = Reply->OffererComponent.Get())
+					{
+						OffererComp->ReloadAfterTrade();
+					}
+				}
+				else
+				{
+					Reply->SetMessage(FString::Printf(TEXT("Offer failed: %s"), *Message));
+				}
+			});
+	};
+	Requester->FlushSavesThen(SendOffer);
+	PartnerComp->FlushSavesThen(SendOffer);
 }
 
 void ALFTradeSession::HandleAcceptRequest(ULFPersistenceComponent* Requester)
@@ -227,37 +249,70 @@ void ALFTradeSession::HandleAcceptRequest(ULFPersistenceComponent* Requester)
 	}
 
 	TWeakObjectPtr<ALFTradeSession> WeakThis(this);
-	Requester->TradeAccept(TradeId, OffererUserId,
-		[WeakThis](bool bOk, const FString& Message)
+	const FString LocalTradeId = TradeId;
+	const FString LocalOffererUserId = OffererUserId;
+	// Flush both parties' pending autosaves before the backend settles the trade; the post-trade
+	// reload replaces both local copies with the stored documents.
+	TWeakObjectPtr<ULFPersistenceComponent> WeakRequester = Requester;
+	TWeakObjectPtr<ULFPersistenceComponent> WeakOfferer = OffererComponent;
+	TArray<TWeakObjectPtr<ULFPersistenceComponent>> Parties;
+	Parties.Add(WeakRequester);
+	if (WeakOfferer.IsValid())
+	{
+		Parties.Add(WeakOfferer);
+	}
+	TSharedPtr<int32> PendingFlushes = MakeShared<int32>(Parties.Num());
+	auto SendAccept = [WeakThis, WeakRequester, LocalTradeId, LocalOffererUserId, PendingFlushes]()
+	{
+		if (--(*PendingFlushes) > 0)
 		{
-			ALFTradeSession* Self = WeakThis.Get();
-			if (!Self)
+			return;
+		}
+		ALFTradeSession* Self = WeakThis.Get();
+		ULFPersistenceComponent* RequesterPersistence = WeakRequester.Get();
+		if (!Self || !RequesterPersistence)
+		{
+			return;
+		}
+		RequesterPersistence->TradeAccept(LocalTradeId, LocalOffererUserId,
+			[WeakThis](bool bOk, const FString& Message)
 			{
-				return;
-			}
-			if (!bOk)
-			{
-				// Pending stays true: the counterparty may still acquire the credits and accept,
-				// or either side may cancel.
-				Self->SetMessage(FString::Printf(TEXT("Accept failed: %s"), *Message));
-				return;
-			}
-			Self->bTradePending = false;
-			Self->TradeStatus = TEXT("accepted");
-			Self->SetMessage(FString::Printf(TEXT("Trade accepted: %s gave %d, received %d."),
-				*Self->OffererName, Self->GiveCredits, Self->RequestCredits));
+				ALFTradeSession* Reply = WeakThis.Get();
+				if (!Reply)
+				{
+					return;
+				}
+				if (!bOk)
+				{
+					// Pending stays true: the counterparty may still acquire the credits and accept,
+					// or either side may cancel.
+					Reply->SetMessage(FString::Printf(TEXT("Accept failed: %s"), *Message));
+					return;
+				}
+				Reply->bTradePending = false;
+				Reply->TradeStatus = TEXT("accepted");
+				Reply->SetMessage(FString::Printf(TEXT("Trade accepted: %s gave %d, received %d."),
+					*Reply->OffererName, Reply->GiveCredits, Reply->RequestCredits));
 
-			// The backend has changed both stored characters. Replace both local copies so a
-			// later save cannot push pre-trade credits back over the traded values.
-			if (ULFPersistenceComponent* A = Self->OffererComponent.Get())
-			{
-				A->ReloadAfterTrade();
-			}
-			if (ULFPersistenceComponent* B = Self->PartnerComponent.Get())
-			{
-				B->ReloadAfterTrade();
-			}
-		});
+				// The backend has changed both stored characters. Replace both local copies so a
+				// later save cannot push pre-trade credits back over the traded values.
+				if (ULFPersistenceComponent* A = Reply->OffererComponent.Get())
+				{
+					A->ReloadAfterTrade();
+				}
+				if (ULFPersistenceComponent* B = Reply->PartnerComponent.Get())
+				{
+					B->ReloadAfterTrade();
+				}
+			});
+	};
+	for (const TWeakObjectPtr<ULFPersistenceComponent>& Party : Parties)
+	{
+		if (ULFPersistenceComponent* P = Party.Get())
+		{
+			P->FlushSavesThen(SendAccept);
+		}
+	}
 }
 
 void ALFTradeSession::HandleCancelRequest(ULFPersistenceComponent* Requester)
@@ -278,6 +333,8 @@ void ALFTradeSession::HandleCancelRequest(ULFPersistenceComponent* Requester)
 	}
 
 	TWeakObjectPtr<ALFTradeSession> WeakThis(this);
+	// Cancel only returns the escrow; it is issued immediately (the harness chains the next wire
+	// probe 2 s after the offer probe). The offer and accept paths flush pending saves first.
 	Requester->TradeCancel(TradeId, OffererUserId,
 		[WeakThis](bool bOk, const FString& Message)
 		{

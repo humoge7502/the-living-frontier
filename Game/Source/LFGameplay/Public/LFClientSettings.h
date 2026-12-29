@@ -1,6 +1,20 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "InputCoreTypes.h"
+
+/** Local-only panel shortcuts a player can rebind in the settings panel. */
+enum class ELFPanelShortcut : uint8
+{
+	Inventory = 0,
+	Map,
+	Crafting,
+	Social,
+	CharacterSheet,
+	Settlement,
+	Mission,
+	Count
+};
 
 /**
  * Client-side presentation settings (never replicated, never gameplay state).
@@ -58,4 +72,42 @@ struct LFGAMEPLAY_API FLFClientSettings
 
 	/** Clamps, writes and flushes [LFAudio] SfxVolume to GGameUserSettingsIni. */
 	static void SetSfxVolume(float NewVolume);
+
+	/**
+	 * Rebindable panel shortcuts (T-138). Stored in GGameUserSettingsIni under [LFControls] as
+	 * InventoryKey / MapKey / CraftingKey / SocialKey / CharacterSheetKey / SettlementKey /
+	 * MissionKey (FKey names such as "I"). These only change which key toggles a local panel on
+	 * this client; they never affect server-authoritative state.
+	 */
+	static FKey GetDefaultPanelKey(ELFPanelShortcut Shortcut);
+
+	/** Human-readable panel name for the rebind UI, e.g. "Character sheet". */
+	static FString GetPanelShortcutName(ELFPanelShortcut Shortcut);
+
+	/** GConfig key name inside [LFControls] for a shortcut, e.g. "InventoryKey". */
+	static FString GetPanelShortcutConfigKey(ELFPanelShortcut Shortcut);
+
+	/** Display label for an FKey, e.g. "I" or "F1"; "Unbound" for an invalid key. */
+	static FString DescribePanelKey(const FKey& Key);
+
+	/** True when the key is a digital keyboard key that no gameplay verb already uses. */
+	static bool IsBindablePanelKey(const FKey& Key);
+
+	/**
+	 * True when Key may be bound to ForShortcut: bindable, not reserved for gameplay, and not
+	 * already the effective key of another panel shortcut.
+	 */
+	static bool IsPanelKeyAllowed(const FKey& Key, ELFPanelShortcut ForShortcut);
+
+	/** Effective panel key: [LFControls] value when valid, otherwise the default (I/M/C/O/K/N/L). */
+	static FKey GetPanelKey(ELFPanelShortcut Shortcut);
+
+	/** Stores Key if IsPanelKeyAllowed; returns false (and stores nothing) when rejected. */
+	static bool SetPanelKey(ELFPanelShortcut Shortcut, const FKey& Key);
+
+	/** Writes the default key for every panel shortcut (all seven, flushed once). */
+	static void ResetPanelKeys();
+
+	/** "I inventory   |   M map   |   ..." summary built from the effective keys. */
+	static FString GetPanelShortcutSummary();
 };

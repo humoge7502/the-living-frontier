@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/PlayerController.h"
 #include "TimerManager.h"
+#include "LFClientSettings.h"
 #include "LFPlayerController.generated.h"
 
 class ULFTradeWidget;
@@ -105,6 +106,14 @@ public:
 	bool IsMissionPanelOpen() const;
 
 	/**
+	 * Re-reads the panel shortcuts stored in [LFControls] (FLFClientSettings::GetPanelKey) and
+	 * rebinds the local key bindings (inventory / map / crafting / social / character sheet /
+	 * settlement / mission). Called after the settings panel changes a shortcut; removes only the
+	 * panel key bindings it previously added, keeping the action bindings intact.
+	 */
+	void RebindPanelShortcutKeys();
+
+	/**
 	 * Account session handed from the signed-in front-end to the game server. The local
 	 * controller reads ULFAccountSubsystem and provides the Nakama session token, the account id
 	 * and the selected character to the server's copy of this controller. Server-authoritative
@@ -133,6 +142,12 @@ public:
 	void RunAccountSelfTest(const FString& Credentials);
 
 private:
+	/** Binds the seven panel toggle keys from FLFClientSettings and records them in BoundPanelKeys. */
+	void BindPanelShortcutKeys();
+
+	/** Keys currently bound by BindPanelShortcutKeys (so a rebind can remove exactly those). */
+	TArray<FKey> BoundPanelKeys;
+
 	/** Sends the local subsystem's account session to the server (no-op without one). */
 	void TryProvideAccountSession();
 	void FinishAccountSelfTest();

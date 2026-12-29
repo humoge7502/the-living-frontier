@@ -347,16 +347,51 @@ void ALFPlayerController::SetupInputComponent()
 		InputComponent->BindAction(TEXT("Trade"), IE_Pressed, this, &ALFPlayerController::ToggleTrade);
 		InputComponent->BindAction(TEXT("Chat"), IE_Pressed, this, &ALFPlayerController::ToggleChat);
 		InputComponent->BindAction(TEXT("ChatEscape"), IE_Pressed, this, &ALFPlayerController::HandleEscape);
-		// Inventory has no Input.ini mapping; bind the key directly so the panel also works in the
-		// cooked run (a config-driven remappable action can replace this later).
-		InputComponent->BindKey(EKeys::I, IE_Pressed, this, &ALFPlayerController::ToggleInventory);
-		InputComponent->BindKey(EKeys::M, IE_Pressed, this, &ALFPlayerController::ToggleMap);
-		InputComponent->BindKey(EKeys::C, IE_Pressed, this, &ALFPlayerController::ToggleCrafting);
-		InputComponent->BindKey(EKeys::O, IE_Pressed, this, &ALFPlayerController::ToggleSocial);
-		InputComponent->BindKey(EKeys::K, IE_Pressed, this, &ALFPlayerController::ToggleCharacterSheet);
-	InputComponent->BindKey(EKeys::N, IE_Pressed, this, &ALFPlayerController::ToggleSettlement);
-	InputComponent->BindKey(EKeys::L, IE_Pressed, this, &ALFPlayerController::ToggleMission);
+		BindPanelShortcutKeys();
 	}
+}
+
+void ALFPlayerController::BindPanelShortcutKeys()
+{
+	if (!InputComponent)
+	{
+		return;
+	}
+	// The panel shortcuts have no Input.ini mapping; they are bound directly from the local
+	// [LFControls] settings (defaults I/M/C/O/K/N/L) so they work in a cooked run and can be
+	// rebound in the settings panel (T-139).
+	auto BindPanelKey = [this](ELFPanelShortcut Shortcut, void (ALFPlayerController::*Handler)())
+	{
+		const FKey Key = FLFClientSettings::GetPanelKey(Shortcut);
+		InputComponent->BindKey(Key, IE_Pressed, this, Handler);
+		BoundPanelKeys.Add(Key);
+	};
+	BindPanelKey(ELFPanelShortcut::Inventory, &ALFPlayerController::ToggleInventory);
+	BindPanelKey(ELFPanelShortcut::Map, &ALFPlayerController::ToggleMap);
+	BindPanelKey(ELFPanelShortcut::Crafting, &ALFPlayerController::ToggleCrafting);
+	BindPanelKey(ELFPanelShortcut::Social, &ALFPlayerController::ToggleSocial);
+	BindPanelKey(ELFPanelShortcut::CharacterSheet, &ALFPlayerController::ToggleCharacterSheet);
+	BindPanelKey(ELFPanelShortcut::Settlement, &ALFPlayerController::ToggleSettlement);
+	BindPanelKey(ELFPanelShortcut::Mission, &ALFPlayerController::ToggleMission);
+}
+
+void ALFPlayerController::RebindPanelShortcutKeys()
+{
+	if (!InputComponent)
+	{
+		return;
+	}
+	// KeyBindings is the public key-binding array of UInputComponent; remove only the panel key
+	// bindings added last time (IE_Pressed on a recorded key), leaving the action bindings alone.
+	for (const FKey& OldKey : BoundPanelKeys)
+	{
+		InputComponent->KeyBindings.RemoveAll([&OldKey](const FInputKeyBinding& Binding)
+		{
+			return Binding.KeyEvent == IE_Pressed && Binding.Chord.Key == OldKey;
+		});
+	}
+	BoundPanelKeys.Reset();
+	BindPanelShortcutKeys();
 }
 
 void ALFPlayerController::ToggleTrade()

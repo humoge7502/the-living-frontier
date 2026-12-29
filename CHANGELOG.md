@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## 2026-12-29 - rebindable panel shortcuts (T-144)
+- Settings -> PANEL SHORTCUTS: seven rebind buttons (Inventory, Map, Crafting, Social, Character sheet, Settlements, Missions), key capture (Esc cancels), inline rejection message, Reset to defaults. Keys stored in GGameUserSettingsIni [LFControls] (defaults I/M/C/O/K/N/L). FLFClientSettings gains the panel-key helpers; ALFPlayerController binds the seven toggles from config and RebindPanelShortcutKeys() re-binds them live; reporter panel probes press the configured keys.
+- New automation test LivingFrontier.Client.PanelKeyBindings: **10/10 automation tests pass** (.git/automation_r115.log).
+- 2-client harness default **26/26** (authority 18/0, .git/harness_r115.md); with staged [LFControls] InventoryKey=U **26/26** (authority 19/0, .git/harness_r115_rebind4.md) - the inventory probe passed pressing U from config, proving the rebind takes effect at runtime.
+- Limits: only the seven panel shortcuts are rebindable; gameplay/menu keys are not; the key-capture UI is not driven by an automated UI test. ACCESSIBILITY.md / TESTING.md updated. Audit 2026-12-29-rebindable-panel-shortcuts.md.
+
+## 2026-12-29 - trade reload no longer discards unsaved progress (T-145)
+- Bug found while verifying T-144: three harness runs failed In-game trade (offer/accept/reload) with partner credits 1 (was 70) - the partner's freshly earned 70 credits (discovery self-check +40, First Light +25) were wiped because the trade settled against the stored document before the 2 s debounced save landed, and ReloadAfterTrade replaced the local copy.
+- Fix: ULFPersistenceComponent::FlushSavesThen(Next) (dirty -> immediate SaveNow, waits for in-flight saves, runs Next from TickComponent) and ALFTradeSession flushes both parties'' pending saves before TradeOffer and TradeAccept. Cancel is left synchronous (flushing there delayed the cancel past the harness''s 2 s wire-probe chain).
+- Verified: harness default **26/26**, authority 19/0, trade PASS offerer 1556 -> 1555, partner 70 -> 71 (.git/harness_r115_tradefix.md); harness with InventoryKey=U **26/26** (.git/harness_r115_rebind4.md). Residual: cancel path; no automation test for FlushSavesThen. KI-038 resolved. Audit 2026-12-29-trade-reload-flush-fix.md.
+
 ## 2026-12-29 - authority check 20: non-owner demolition refused with no refund (T-142)
 - `ALFAutoTestReporter::RunAuthoritySelfCheck` now spawns a complete habitat beside the probe pawn owned by a foreign character id and proves `TryDemolishTarget` refuses it in range: the structure stays standing and the carried refund resource is unchanged. The probe actor is destroyed afterwards. `LFAutoTestReporter.cpp` only (+47 lines, one hunk).
 - Verified: Win64 build exe 11:08:13; 2-client 100 s harness **26/26 gates PASS**, authority **19 passed / 0 failed**; server log `authority check 20 pass - non-owner demolish refused in range, structure still standing, no FerriteShard refund (carried 0)`; the own-structure client demolish wire probe still passes. Not asserted: non-owner demolish via a real client RPC (server path driven directly). Report: `Documentation/AUDITS/2026-12-29-non-owner-demolish-authority.md`.

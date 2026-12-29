@@ -39,11 +39,11 @@ Never disable tests to go green; never hide warnings without documented justific
 
 ## Unreal automation tests
 
-Three Nakama contract tests, two chat-mute tests and one client-settings test run in the Unreal Automation Framework under the group `LivingFrontier` (`LivingFrontier.Networking.*` and `LivingFrontier.Chat.*`). Run them headless with the editor commandlet:
+Three Nakama contract tests, four chat tests, two client-settings tests and one mission-chain contract test run in the Unreal Automation Framework under the group `LivingFrontier` (`LivingFrontier.Networking.*`, `LivingFrontier.Chat.*`, `LivingFrontier.Client.*`, `LivingFrontier.Missions.*`). Run them headless with the editor commandlet:
 
 ```powershell
 & 'C:\Users\shubh\Epic Games\UE_5.7\Engine\Binaries\Win64\UnrealEditor-Cmd.exe' 'C:\Users\shubh\game\Game\LivingFrontier.uproject' -ExecCmds="Automation RunTests LivingFrontier; Quit" -unattended -nullrhi -nosplash -nopause -log -abslog=C:\Users\shubh\game\.git\automation.log
 ```
 
-Look for `Test Completed. Result={Success}` lines. 2026-12-29: **9/9 pass** (3 Networking + 4 Chat + 1 Client look-sensitivity + 1 Missions chain-contract). The tests cover pure serialisation/verdict parsing, the client-local chat mute parser + transcript filter + mute-list serialisation, and the look-sensitivity clamping/multiplier/label/persistence helpers; they do not run a game session.
+Look for `Test Completed. Result={Success}` lines. 2026-12-29: **10/10 pass** (3 Networking + 4 Chat + 2 Client (look-sensitivity, panel key bindings) + 1 Missions chain-contract). The tests cover pure serialisation/verdict parsing, the client-local chat mute parser + transcript filter + mute-list serialisation + /who, the look-sensitivity clamping/multiplier/label/persistence helpers and the panel-shortcut key validation/duplicate/persistence helpers; they do not run a game session.
 
