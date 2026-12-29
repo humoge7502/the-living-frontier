@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 2026-12-29 - HUD compass gives the direction of the nearest uncharted signal (T-149)
+- `ULFGameHUDWidget` now tracks the nearest uncharted `ALFDiscoverySite` and prints its absolute cardinal bearing with the distance (`uncharted signal NE 120m`), using the same N/NE/E/... mapping as the heading and still not naming the site. Read-only presentation; `LFGameHUDWidget.cpp` only (+8/-1).
+- Verified: Win64 build exe 12:40:24; two 2-client 100 s harness runs **26/26 gates PASS**, authority **19 passed / 0 failed**, trade accept/cancel PASS. In both runs the clients joined after 45-56 s so the discovery self-check skipped at its 10 x 2 s retry cap (recorded as KI-039); the previous exe 12:20:50 run still holds discovery A-D 4/0. Not asserted: rendered HUD pixels. Reports: `Documentation/AUDITS/2026-12-29-compass-uncharted-bearing.md` and `...-bearing-2.md`.
+
+
 ## 2026-12-29 - discovery check D waits for a second fresh client; one run now proves per-character discovery and all gates (T-148)
 - `ALFAutoTestReporter::RunDiscoverySelfCheck` now delays checks A-C (2 s timer, up to 10 retries via new `DiscoverySecondWaitRetries`) until a second connected character with an uncharted journal exists, instead of running eagerly at 14 s and sometimes skipping D because client 2 was still joining. If only one character is connected, it proceeds after the wait and D skips as before. Test-only change: `LFAutoTestReporter.h` (+3) and `LFAutoTestReporter.cpp` (+23).
 - Verified in one run on Win64 exe 12:20:50: 2-client 100 s harness **26/26 gates PASS**, authority **19/0**, trade accept/cancel PASS, and discovery self-check **A-D 4/0** (`discovery check D pass ... journal 0 -> 1, credits 0 -> 40`; `discovery self-check complete - 4 passed, 0 failed`). Report: `Documentation/AUDITS/2026-12-29-discovery-check-d-wait.md`.

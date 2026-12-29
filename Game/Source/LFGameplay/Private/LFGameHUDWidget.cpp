@@ -539,6 +539,7 @@ void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 		const ALFDiscoverySite* NearestCharted = nullptr;
 		float BestCharted = TNumericLimits<float>::Max();
 		float BestUncharted = TNumericLimits<float>::Max();
+		FVector UnchartedLocation = FVector::ZeroVector;
 		if (UWorld* World = GetWorld())
 		{
 			for (TActorIterator<ALFDiscoverySite> It(World); It; ++It)
@@ -555,6 +556,7 @@ void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 				else if (Dist < BestUncharted)
 				{
 					BestUncharted = Dist;
+					UnchartedLocation = It->GetActorLocation();
 				}
 			}
 		}
@@ -570,7 +572,12 @@ void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 		}
 		if (BestUncharted < TNumericLimits<float>::Max())
 		{
-			Line += FString::Printf(TEXT("   |   uncharted signal %.0fm"), BestUncharted / 100.f);
+			// Cardinal bearing to the signal (same N/E/S/W mapping as the heading above), so the
+			// distance hint also tells the player which way to walk. The site stays unnamed.
+			const FVector ToSignal = UnchartedLocation - Character->GetActorLocation();
+			const float SignalYaw = FMath::Fmod(FMath::RadiansToDegrees(FMath::Atan2(ToSignal.Y, ToSignal.X)) + 360.f, 360.f);
+			const int32 SignalSector = FMath::RoundToInt(SignalYaw / 45.f) % 8;
+			Line += FString::Printf(TEXT("   |   uncharted signal %s %.0fm"), Cardinals[SignalSector], BestUncharted / 100.f);
 		}
 		// Nearest Aether Beacon this player owns: the anchor DieAndRespawn will pick. Showing the
 		// distance is a navigation aid back to it (the marker is drawn on the map as a cyan B).
