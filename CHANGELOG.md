@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 2026-12-29 - packaged candidate refreshed and verified (T-147)
+- Backed up the T-136 package as `Dist/Windows_2026-12-29_1215_prev` and re-ran `Tools/build-tools/package_windows.ps1` -> **BUILD SUCCESSFUL**; new real exe **12:02:44**, `LivingFrontier-Windows.pak` **12:14:41** (tree at HEAD `10d4404`).
+- Packaged headless self-check (`.git/pkg147_headless.log`): authority checks 12-20 pass, **18/0 then 19/0**, world restored 5 structures / 7 settlements (seq 2031), discovery A/B/C **3/0** (D skipped, single player), First Light, build self-check **4/0** (seq 2033), demolish **3/0** (E non-owner refused, F owner removed), `[SYSTEM] Aether Bloom` at ~33 s.
+- Packaged account E2E (`.git/pkg147_account.log`): fresh account, 0 characters, created `Pathfinder` `char_264c96623042`, seq 1 -> 2, **RESULT PASS**.
+- Visual QA (`.git/pkg147_visualqa.log`): exit 0, 5 fresh PNGs, stats non-degenerate.
+- Audit `Documentation/AUDITS/2026-12-29-package-refresh-full.md`; RELEASE_CHECKLIST row 11 updated. Limits: dev only, no clean-machine test, audio not listened, packaged binary not harnessed 2-client.
+
 ## 2026-12-29 - discovery is per character: every player can chart a world site once (T-146)
 - `ALFDiscoverySite::Discover` no longer refuses when the world-level `bDiscovered` flag is set. That flag now only drives the shared world-known visual and first-chart pulse; the per-character journal (`RecordDiscovery`) remains the gate and each character is paid XP/credits once. Header comments updated. This fixes a shared-world multiplayer bug where the first player to chart a site locked every other player out of charting it for that server session.
 - Added discovery self-check D: after the first fresh character charts the site, a second connected fresh character scans the same world site, records it and is paid once. Build exe 12:02:44: Run A 2-client 100 s harness **26/26 gates PASS**, authority 19/0, trade accept/cancel PASS, but D skipped (join-timing race); Run B same exe: **discovery self-check 4/0** with `discovery check D pass ... credits 0 -> 40`, authority 19/0, but the intermittent trade accept wire probe failed (KI-035) blocking 4 chained gates. Not asserted: check D through a client-originated ServerScan RPC. Report: `Documentation/AUDITS/2026-12-29-per-character-discovery-final.md`.
