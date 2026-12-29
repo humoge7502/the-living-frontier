@@ -1827,6 +1827,29 @@ void ALFAutoTestReporter::RunDiscoverySelfCheck()
 		return;
 	}
 	DiscoverySkipRetries = 0;
+
+	// Check D needs a second connected character that has not charted this site. Clients can
+	// still be joining when the 14 s timer fires, so wait (2 s up to 10 times) before mutating
+	// anything. If only one character is connected, run checks A-C after the wait and let D skip.
+	bool bHasSecondFresh = false;
+	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+	{
+		APlayerController* PC = It->Get();
+		ALivingFrontierCharacter* Candidate = PC ? Cast<ALivingFrontierCharacter>(PC->GetPawn()) : nullptr;
+		if (Candidate && Candidate != Pawn && !Candidate->HasDiscovered(Site->SiteId))
+		{
+			bHasSecondFresh = true;
+			break;
+		}
+	}
+	if (!bHasSecondFresh && DiscoverySecondWaitRetries < 10)
+	{
+		++DiscoverySecondWaitRetries;
+		GetWorldTimerManager().SetTimer(DiscoveryCheckTimer, this, &ALFAutoTestReporter::RunDiscoverySelfCheck, 2.f, false);
+		return;
+	}
+	DiscoverySecondWaitRetries = 0;
+
 	const FVector DiscoveryPawnStart = Pawn->GetActorLocation();
 
 	// The scan verb is gated on the scanner, which is crafted in normal play. Granting it here is

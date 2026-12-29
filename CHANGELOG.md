@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 2026-12-29 - discovery check D waits for a second fresh client; one run now proves per-character discovery and all gates (T-148)
+- `ALFAutoTestReporter::RunDiscoverySelfCheck` now delays checks A-C (2 s timer, up to 10 retries via new `DiscoverySecondWaitRetries`) until a second connected character with an uncharted journal exists, instead of running eagerly at 14 s and sometimes skipping D because client 2 was still joining. If only one character is connected, it proceeds after the wait and D skips as before. Test-only change: `LFAutoTestReporter.h` (+3) and `LFAutoTestReporter.cpp` (+23).
+- Verified in one run on Win64 exe 12:20:50: 2-client 100 s harness **26/26 gates PASS**, authority **19/0**, trade accept/cancel PASS, and discovery self-check **A-D 4/0** (`discovery check D pass ... journal 0 -> 1, credits 0 -> 40`; `discovery self-check complete - 4 passed, 0 failed`). Report: `Documentation/AUDITS/2026-12-29-discovery-check-d-wait.md`.
+
+
 ## 2026-12-29 - packaged candidate refreshed and verified (T-147)
 - Backed up the T-136 package as `Dist/Windows_2026-12-29_1215_prev` and re-ran `Tools/build-tools/package_windows.ps1` -> **BUILD SUCCESSFUL**; new real exe **12:02:44**, `LivingFrontier-Windows.pak` **12:14:41** (tree at HEAD `10d4404`).
 - Packaged headless self-check (`.git/pkg147_headless.log`): authority checks 12-20 pass, **18/0 then 19/0**, world restored 5 structures / 7 settlements (seq 2031), discovery A/B/C **3/0** (D skipped, single player), First Light, build self-check **4/0** (seq 2033), demolish **3/0** (E non-owner refused, F owner removed), `[SYSTEM] Aether Bloom` at ~33 s.

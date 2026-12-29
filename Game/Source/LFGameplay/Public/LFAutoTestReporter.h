@@ -493,6 +493,9 @@ private:
 
 	/** KI-037: attempts left to retry the discovery self-check while waiting for a client with an uncharted journal. */
 	int32 DiscoverySkipRetries = 0;
+
+	/** Check D: attempts spent waiting for a second fresh client before running checks A-C anyway. */
+	int32 DiscoverySecondWaitRetries = 0;
 	FTimerHandle BuildCheckTimer;
 	FTimerHandle RpcProbeTimer;
 	FTimerHandle DemolishProbeTimer;
