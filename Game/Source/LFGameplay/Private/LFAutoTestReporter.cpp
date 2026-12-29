@@ -1790,8 +1790,18 @@ void ALFAutoTestReporter::RunBuildPersistSelfCheck()
 	// successful guard.
 	if (!Registry->HasLoadedWorld())
 	{
+		// The world document is loaded asynchronously from Nakama. This check runs on a fixed
+		// 22 s timer and can fire a moment before a slow load finishes (KI-036: once observed
+		// 0.37 s before the restore completed). Wait for the load instead of failing at once -
+		// up to 15 x 2 s = 30 s extra - and only then report check A as failed.
+		if (++BuildCheckLoadAttempts <= 15)
+		{
+			GetWorldTimerManager().SetTimer(BuildCheckTimer, this, &ALFAutoTestReporter::RunBuildPersistSelfCheck, 2.f, false);
+			return;
+		}
 		++BuildChecksFailed;
-		UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: BUILD CHECK A FAILED - world document was never loaded, so no save can be trusted."));
+		UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: BUILD CHECK A FAILED - world document was never loaded after %d wait(s), so no save can be trusted."),
+			BuildCheckLoadAttempts);
 		return;
 	}
 	++BuildChecksPassed;

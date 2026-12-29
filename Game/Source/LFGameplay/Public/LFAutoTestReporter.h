@@ -436,6 +436,8 @@ private:
 	int32 BuildSaveSeqBaseline = 0;
 	/** Structures present in the registry before the self-check added one. */
 	int32 BuildStructuresBefore = 0;
+	/** Re-arms used while the build self-check waits for the asynchronous world-document load (KI-036). */
+	int32 BuildCheckLoadAttempts = 0;
 	/**
 	 * The structure built by the build self-check. Kept so the demolition check can remove a
 	 * genuinely built, registered building (not only the throwaway probe) and the restart
