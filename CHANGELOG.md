@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 2026-12-29 - HUD compass gives bearings for the respawn beacon and supply kiosk (T-164)
+- The compass fragments now include cardinal bearings: `respawn beacon NE 120m` for the nearest owned Aether Beacon and `supply kiosk SW 80m` for the nearest `ALFVendorTerminal`, using the same 8-sector N/NE/E/... mapping as the heading (matching `uncharted signal NE 120m`). `LFGameHUDWidget.cpp` only (+22/-4), read-only presentation.
+- Verified: Win64 exe 22:43:59 (built with `-NoUBA`); 2-client 100 s harness **26/26 gates PASS**, authority **19/0**, discovery self-check **A-G 7/0**, HUD scale probe PASS. Not asserted: rendered HUD pixels/bearing strings. Report: `Documentation/AUDITS/2026-12-29-compass-beacon-kiosk-bearings.md`.
+
+
 ## 2026-12-29 - UI feedback sound: S_UI tick on panel open/close (T-163)
 - New original synthesized sound `S_UI` in `Art/Source/generate_audio.py` (`ui_click()`: 1250 Hz decaying blip + tiny noise transient, ~0.05 s) and `Art/Source/wav/S_UI.wav`; `import_audio.py` now imports 12 assets (headless log `imported 12/12 asset(s)`).
 - `ALFPlayerController`: `UiClickSound` loaded in BeginPlay + `PlayUiSound()` (local controller only, SfxVolume * 0.6, Sound: Off silent); called at the top of the 20 panel Open*/Close* functions (Trade, Chat, Settings, Inventory, Map, Crafting, Social, CharacterSheet, Settlement, Mission). Presentation only.

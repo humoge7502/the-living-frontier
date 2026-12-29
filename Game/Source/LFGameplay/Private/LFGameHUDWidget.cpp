@@ -582,6 +582,7 @@ void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 		// Nearest Aether Beacon this player owns: the anchor DieAndRespawn will pick. Showing the
 		// distance is a navigation aid back to it (the marker is drawn on the map as a cyan B).
 		float BestOwnBeacon = TNumericLimits<float>::Max();
+		FVector OwnBeaconLocation = FVector::ZeroVector;
 		if (UWorld* BeaconWorld = GetWorld())
 		{
 			const FString BeaconOwnerId = ULFPersistenceComponent::MakeCharacterId(
@@ -591,27 +592,44 @@ void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 				if (It->IsConstructionComplete() && It->GetStructureType() == ELFStructureType::Beacon
 					&& It->GetOwnerId() == BeaconOwnerId)
 				{
-					BestOwnBeacon = FMath::Min(BestOwnBeacon, FVector::Dist2D(It->GetActorLocation(), Character->GetActorLocation()));
+					const float BeaconDist = FVector::Dist2D(It->GetActorLocation(), Character->GetActorLocation());
+					if (BeaconDist < BestOwnBeacon)
+					{
+						BestOwnBeacon = BeaconDist;
+						OwnBeaconLocation = It->GetActorLocation();
+					}
 				}
 			}
 		}
 		if (BestOwnBeacon < TNumericLimits<float>::Max())
 		{
-			Line += FString::Printf(TEXT("   |   respawn beacon %.0fm"), BestOwnBeacon / 100.f);
+			const FVector ToBeacon = OwnBeaconLocation - Character->GetActorLocation();
+			const float BeaconYaw = FMath::Fmod(FMath::RadiansToDegrees(FMath::Atan2(ToBeacon.Y, ToBeacon.X)) + 360.f, 360.f);
+			const int32 BeaconSector = FMath::RoundToInt(BeaconYaw / 45.f) % 8;
+			Line += FString::Printf(TEXT("   |   respawn beacon %s %.0fm"), Cardinals[BeaconSector], BestOwnBeacon / 100.f);
 		}
 		// Nearest supply kiosk (the two ALFVendorTerminal actors by the workbench): a find-it hint so
 		// a new player can locate the medkit and Ferrite-cache kiosks from the compass line.
 		float BestVendor = TNumericLimits<float>::Max();
+		FVector VendorLocation = FVector::ZeroVector;
 		if (UWorld* VendorWorld = GetWorld())
 		{
 			for (TActorIterator<ALFVendorTerminal> It(VendorWorld); It; ++It)
 			{
-				BestVendor = FMath::Min(BestVendor, FVector::Dist2D(It->GetActorLocation(), Character->GetActorLocation()));
+				const float VendorDist = FVector::Dist2D(It->GetActorLocation(), Character->GetActorLocation());
+				if (VendorDist < BestVendor)
+				{
+					BestVendor = VendorDist;
+					VendorLocation = It->GetActorLocation();
+				}
 			}
 		}
 		if (BestVendor < TNumericLimits<float>::Max())
 		{
-			Line += FString::Printf(TEXT("   |   supply kiosk %.0fm"), BestVendor / 100.f);
+			const FVector ToVendor = VendorLocation - Character->GetActorLocation();
+			const float VendorYaw = FMath::Fmod(FMath::RadiansToDegrees(FMath::Atan2(ToVendor.Y, ToVendor.X)) + 360.f, 360.f);
+			const int32 VendorSector = FMath::RoundToInt(VendorYaw / 45.f) % 8;
+			Line += FString::Printf(TEXT("   |   supply kiosk %s %.0fm"), Cardinals[VendorSector], BestVendor / 100.f);
 		}
 
 		CompassText->SetText(FText::FromString(Line));
