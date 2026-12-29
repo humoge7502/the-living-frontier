@@ -598,3 +598,7 @@ Supersedes the snapshots above.
 
 ## 2026-12-29 - backend suites re-run on the current tree (T-138)
 - `node Tests/run_backend_suites.mjs` after the T-137 fix: **6 suites passed, 0 failed** (integration persistence, economy, trade, characters, missions; security authorization probe), EXIT=0. Docs only.
+
+## 2026-12-29 - HUD journal line says (all charted) when every site is charted (T-139)
+- The HUD journal line now reads `Sites charted: N / N (all charted)` once this character has charted every discovery site (the compass uncharted-signal hint is gone at that point). Read-only, `LFGameHUDWidget.cpp` only.
+- Verified: Win64 build (exe 10:17:22); 2-client 100 s harness 26/26 gates PASS, authority 17/0. Not asserted: rendered HUD pixels. Evidence: `Documentation/AUDITS/2026-12-29-hud-journal-all-charted.md`.

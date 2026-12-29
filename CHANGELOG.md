@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-12-29 - HUD journal line says (all charted) when every site is charted (T-139)
+- `ULFGameHUDWidget` journal line: when this character has charted every discovery site the text becomes `Sites charted: %d / %d (all charted)` - at that point the compass no longer shows an "uncharted signal" hint. Otherwise unchanged. Read-only presentation, `LFGameHUDWidget.cpp` only (+8/-3).
+- Verified: Win64 build (exe 10:17:22); 2-client 100 s harness **26/26 gates PASS**, authority **17 passed / 0 failed**. Not asserted: rendered HUD pixels. Evidence: `Documentation/AUDITS/2026-12-29-hud-journal-all-charted.md`.
+
 ## 2026-12-29 - backend suites re-run on the current tree (T-138)
 - `node Tests/run_backend_suites.mjs` after the T-137 fix: **6 suites passed, 0 failed** (integration persistence, economy, trade, characters, missions; security authorization probe), EXIT=0. Docs only; no code change.
 ## 2026-12-29 - KI-037 fixed: discovery self-check waits for a client to join (T-137)

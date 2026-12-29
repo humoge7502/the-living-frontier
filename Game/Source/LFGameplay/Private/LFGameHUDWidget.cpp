@@ -514,9 +514,14 @@ void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 				++TotalSites;
 			}
 		}
-		JournalText->SetText(FText::FromString(TotalSites > 0
-			? FString::Printf(TEXT("Sites charted: %d / %d"), Character->GetDiscoveryCount(), TotalSites)
-			: FString::Printf(TEXT("Sites charted: %d"), Character->GetDiscoveryCount())));
+		const int32 ChartedNow = Character->GetDiscoveryCount();
+		// When every site is charted, say so: the compass's "uncharted signal" hint has gone away.
+		const FString JournalLine = TotalSites > 0
+			? (ChartedNow >= TotalSites
+				? FString::Printf(TEXT("Sites charted: %d / %d (all charted)"), ChartedNow, TotalSites)
+				: FString::Printf(TEXT("Sites charted: %d / %d"), ChartedNow, TotalSites))
+			: FString::Printf(TEXT("Sites charted: %d"), ChartedNow);
+		JournalText->SetText(FText::FromString(JournalLine));
 	}
 
 	if (CompassText)
