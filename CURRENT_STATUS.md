@@ -570,3 +570,7 @@ Supersedes the snapshots above.
 ## 2026-12-29 - 15-client scaling re-check on the current build (T-125)
 - 15-client 100 s harness on the current exe (07:44:02, post-T-098 build): 15 of 15 clients welcomed after 111 s, 311-312 ticks each, **26/26 gates PASS**, authority **17 passed / 0 failed**; all probes PASS. First 15-client evidence on the current build (earlier pass was T-089 at authority 11/0).
 - `RELEASE_CHECKLIST.md` row 5 updated: current build has 2-, 5-, 10- and 15-client 100 s runs at 26/26, 17/0; 25-client not reached (KI-004). Docs only. Evidence: `Documentation/AUDITS/2026-12-29-fifteen-client-regression-post-beacon.md`.
+
+## 2026-12-29 - 25-client scaling attempt on the current build: NOT reached (T-126)
+- 25-client 100 s harness on the current exe (07:44:02): **15 of 25 clients welcomed after 181 s**; clients 16-25 stayed at tick 0, so connection/replication/client-write-refused gates fail. Every server-side check passed: authority 17/0, wire probes, chat, sprint, demolish, panels, world-event chat. Same as T-090 on the older build - the 24 GB machine cannot hold 25 client processes (KI-004). **25-client scale NOT claimed.**
+- Current-build evidence: 2-, 5-, 10- and 15-client 100 s runs 26/26 gates, authority 17/0 (T-120, T-123, T-124, T-125). Docs only. Evidence: `Documentation/AUDITS/2026-12-29-twentyfive-client-post-beacon.md`.
