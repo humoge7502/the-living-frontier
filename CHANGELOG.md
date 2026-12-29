@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 2026-12-29 - runtime verification for The Whole Basin completion and reward (T-155)
+- Added discovery self-check **F** in `ALFAutoTestReporter::RunDiscoverySelfCheck` (+66 lines, `LFMissionComponent.h` include): on the second client it completes the five prerequisite missions, fills the journal from all `ALFDiscoverySite` actors, captures credits/XP, calls `EvaluateNow()`, and asserts `mission_whole_basin` completed, `LastCompletedCount == 1`, credits +150 and XP +300. Missions, journal and credits are restored (XP not restored; ephemeral client).
+- Verified on Win64 exe 17:43:08: 2-client 100 s harness **26/26 gates PASS**, authority **19/0**, mission panel PASS, discovery self-check **A-F 6/0**; log `discovery check F pass - The Whole Basin completed on a full journal with all prerequisites, paying 150 credits / 300 XP (credits 40 -> 190, xp 800 -> 1100)`, `complete - 6 passed, 0 failed`. Not asserted: persistence of the temporary mission/journal (restored), mission text rendering. Report: `Documentation/AUDITS/2026-12-29-whole-basin-mission-runtime.md`.
+
+
 ## 2026-12-29 - new capstone contract: The Whole Basin (T-154)
 - Added a sixth mission `mission_whole_basin` ("The Whole Basin", "Survey every discovery site in the Basin"), following The Long Survey, paying **150 credits / 300 XP**. Its server-side predicate counts `ALFDiscoverySite` actors with `TActorIterator` and succeeds when the character's journal reaches the total; `LFMissionComponent.cpp` includes `EngineUtils.h` and `LFDiscoverySite.h`.
 - Updated `LivingFrontier.Missions.ChainContract` to require at least six contracts and that the chain ends with `mission_whole_basin`. Verified: Win64 build exe 17:18:26; Unreal automation suite **10/10 tests Success, exit 0** including ChainContract; 2-client 100 s harness **26/26 gates PASS**, authority **19/0**, discovery self-check A-E 5/0, mission panel probe PASS. Not asserted: runtime completion of The Whole Basin by a real character (contract test covers definitions/order only). Report: `Documentation/AUDITS/2026-12-29-whole-basin-mission.md`.

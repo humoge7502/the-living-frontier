@@ -17,6 +17,7 @@
 #include "LFGameHUDWidget.h"
 #include "LFGameplay.h"
 #include "LFLandingHUD.h"
+#include "LFMissionComponent.h"
 #include "LFPlayerController.h"
 #include "LFPersistenceComponent.h"
 #include "LFResourceNode.h"
@@ -2026,6 +2027,71 @@ void ALFAutoTestReporter::RunDiscoverySelfCheck()
 		else
 		{
 			UE_LOG(LogLFGameplay, Warning, TEXT("LFAutoTest SERVER: discovery check E skipped - no second fresh character or fewer than two discovery sites."));
+		}
+
+		// Check F (must succeed): the full-survey capstone mission. With all five previous
+		// missions completed and a full journal, one mission evaluation must complete The Whole
+		// Basin and pay its 150 credits / 300 XP exactly once. Missions/journal/credits are
+		// restored; XP is not restored on this ephemeral test client.
+		ULFMissionComponent* Missions = SecondPawn->GetMissions();
+		if (Missions && SiteIds.Num() > 0)
+		{
+			const TArray<FString> SavedMissions = SecondPawn->GetCompletedMissions();
+			const TArray<FString> SavedJournalF = SecondPawn->GetDiscoveries();
+			TArray<FString> WithPrereqs = SavedMissions;
+			TArray<FString> Prereqs = {
+				TEXT("mission_first_light"), TEXT("mission_foothold"), TEXT("mission_cartographer"),
+				TEXT("mission_frontier_steward"), TEXT("mission_long_survey")
+			};
+			for (const FString& Id : Prereqs)
+			{
+				if (!WithPrereqs.Contains(Id))
+				{
+					WithPrereqs.Add(Id);
+				}
+			}
+			TArray<FString> FullJournal;
+			for (const FName SiteId : SiteIds)
+			{
+				FullJournal.Add(SiteId.ToString());
+			}
+			const int32 CreditsBeforeF = SecondPawn->GetCredits();
+			const int32 XpBeforeF = SecondPawn->GetXp();
+			SecondPawn->RestoreMissions(WithPrereqs);
+			SecondPawn->RestoreDiscoveries(FullJournal);
+			Missions->EvaluateNow();
+			const bool bMissionDone = SecondPawn->HasCompletedMission(TEXT("mission_whole_basin"))
+				&& Missions->GetLastCompletedCount() == 1
+				&& SecondPawn->GetCredits() == CreditsBeforeF + 150
+				&& SecondPawn->GetXp() == XpBeforeF + 300;
+			if (bMissionDone)
+			{
+				++DiscoveryChecksPassed;
+				UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: discovery check F pass - The Whole Basin completed on a full journal with all prerequisites, paying 150 credits / 300 XP (credits %d -> %d, xp %d -> %d)."),
+					CreditsBeforeF, SecondPawn->GetCredits(), XpBeforeF, SecondPawn->GetXp());
+			}
+			else
+			{
+				++DiscoveryChecksFailed;
+				UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: DISCOVERY CHECK F FAILED - The Whole Basin did not pay exactly 150 credits / 300 XP (done=%d count=%d, credits %d -> %d, xp %d -> %d)."),
+					SecondPawn->HasCompletedMission(TEXT("mission_whole_basin")) ? 1 : 0, Missions->GetLastCompletedCount(),
+					CreditsBeforeF, SecondPawn->GetCredits(), XpBeforeF, SecondPawn->GetXp());
+			}
+			SecondPawn->RestoreMissions(SavedMissions);
+			SecondPawn->RestoreDiscoveries(SavedJournalF);
+			const int32 CreditsNow = SecondPawn->GetCredits();
+			if (CreditsNow > CreditsBeforeF)
+			{
+				SecondPawn->SpendCredits(CreditsNow - CreditsBeforeF);
+			}
+			else if (CreditsNow < CreditsBeforeF)
+			{
+				SecondPawn->AddCredits(CreditsBeforeF - CreditsNow);
+			}
+		}
+		else
+		{
+			UE_LOG(LogLFGameplay, Warning, TEXT("LFAutoTest SERVER: discovery check F skipped - no mission component or no discovery sites."));
 		}
 
 		SecondPawn->SetActorLocation(SecondStart, false, nullptr, ETeleportType::TeleportPhysics);
