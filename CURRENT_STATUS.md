@@ -550,3 +550,7 @@ Supersedes the snapshots above.
 ## 2026-12-29 - HUD own-beacon prompt names the respawn anchor (T-118)
 - Aiming at an Aether Beacon you own now shows `[X] Demolish Aether Beacon (your respawn anchor)`; own habitats keep `[X] Demolish Habitat`, other structures `<type> owned by <name>`. Warns before dismantling the building `DieAndRespawn` uses. Read-only; `LFGameHUDWidget.cpp` only.
 - Verified: Win64 build (exe 07:28:00; first link LNK1104 on a concurrent process, rebuild succeeded); 2-client 100 s harness 26/26 gates PASS, authority 17/0, demolish probe PASS. Not asserted: rendered prompt pixels. Evidence: `Documentation/AUDITS/2026-12-29-hud-beacon-anchor-prompt.md`.
+
+## 2026-12-29 - HUD compass shows the distance to your nearest Aether Beacon (T-120)
+- The HUD compass line gains `   |   respawn beacon N m` - the 2D distance to the nearest standing Aether Beacon this player owns (construction-complete, `GetOwnerId()` = viewer's `MakeCharacterId`), the anchor `DieAndRespawn` picks. Navigation aid back to the respawn point; read-only, `LFGameHUDWidget.cpp` only.
+- Verified: Win64 build (exe 07:44:02; two link attempts LNK1104 against a concurrent build, retry succeeded); 2-client 100 s harness 26/26 gates PASS, authority 17/0, demolish probe PASS. Not asserted: rendered compass pixels. Evidence: `Documentation/AUDITS/2026-12-29-hud-compass-respawn-beacon.md`.

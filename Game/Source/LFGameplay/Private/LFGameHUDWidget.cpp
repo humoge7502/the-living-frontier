@@ -567,6 +567,26 @@ void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 		{
 			Line += FString::Printf(TEXT("   |   uncharted signal %.0fm"), BestUncharted / 100.f);
 		}
+		// Nearest Aether Beacon this player owns: the anchor DieAndRespawn will pick. Showing the
+		// distance is a navigation aid back to it (the marker is drawn on the map as a cyan B).
+		float BestOwnBeacon = TNumericLimits<float>::Max();
+		if (UWorld* BeaconWorld = GetWorld())
+		{
+			const FString BeaconOwnerId = ULFPersistenceComponent::MakeCharacterId(
+				Character->GetPlayerState() ? Character->GetPlayerState()->GetPlayerName() : Character->GetName());
+			for (TActorIterator<ALFStructure> It(BeaconWorld); It; ++It)
+			{
+				if (It->IsConstructionComplete() && It->GetStructureType() == ELFStructureType::Beacon
+					&& It->GetOwnerId() == BeaconOwnerId)
+				{
+					BestOwnBeacon = FMath::Min(BestOwnBeacon, FVector::Dist2D(It->GetActorLocation(), Character->GetActorLocation()));
+				}
+			}
+		}
+		if (BestOwnBeacon < TNumericLimits<float>::Max())
+		{
+			Line += FString::Printf(TEXT("   |   respawn beacon %.0fm"), BestOwnBeacon / 100.f);
+		}
 
 		CompassText->SetText(FText::FromString(Line));
 	}
