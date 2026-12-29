@@ -21,6 +21,20 @@ class LFAI_API ALFCreature : public ACharacter
 public:
 	ALFCreature();
 
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+	/**
+	 * Creature vocalisations (T-157). The server bumps VoiceSerial and sets VoiceKind each time a
+	 * grazer starts to flee (1) or a predator starts a chase (2); every client plays the local
+	 * sound once on the change (OnRep_VoiceSerial). Presentation only - the behaviour state itself
+	 * stays server-side.
+	 */
+	UPROPERTY(ReplicatedUsing = OnRep_VoiceSerial)
+	int32 VoiceSerial = 0;
+
+	UPROPERTY(Replicated)
+	uint8 VoiceKind = 0;
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
@@ -162,4 +176,23 @@ private:
 	/** Remaining seconds of a herd alarm (grazer) and the threat location it reported. */
 	float HerdAlarmTimer = 0.f;
 	FVector HerdThreatLocation = FVector::ZeroVector;
+
+	/** Client (and host) side: plays the voice that VoiceSerial changed to. */
+	UFUNCTION()
+	void OnRep_VoiceSerial();
+
+	/** Server-only: throttled (2 s per creature) voice event; bumps the replicated serial. */
+	void Vocalize(uint8 Kind);
+
+	/** Plays the voice for Kind near the local player with a manual distance falloff. */
+	void PlayVoiceLocally(uint8 Kind);
+
+	UPROPERTY()
+	TObjectPtr<class USoundBase> GrazerVoiceSound;
+
+	UPROPERTY()
+	TObjectPtr<class USoundBase> PredatorVoiceSound;
+
+	/** World time of the last vocalisation (server throttle). */
+	double LastVoiceTime = -100.0;
 };

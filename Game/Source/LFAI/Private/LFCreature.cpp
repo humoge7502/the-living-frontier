@@ -10,8 +10,12 @@
 #include "LFPlayerController.h"
 #include "TimerManager.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "Kismet/GameplayStatics.h"
 #include "LFAI.h"
+#include "LFClientSettings.h"
 #include "Materials/MaterialInterface.h"
+#include "Net/UnrealNetwork.h"
+#include "Sound/SoundBase.h"
 #include "UObject/ConstructorHelpers.h"
 
 ALFCreature::ALFCreature()
@@ -46,6 +50,13 @@ ALFCreature::ALFCreature()
 	Movement->bRunPhysicsWithNoController = true;
 }
 
+void ALFCreature::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(ALFCreature, VoiceSerial);
+	DOREPLIFETIME(ALFCreature, VoiceKind);
+}
+
 void ALFCreature::BeginPlay()
 {
 	Super::BeginPlay();
@@ -73,6 +84,11 @@ void ALFCreature::BeginPlay()
 	HomeLocation = GetActorLocation();
 	MoveTarget = HomeLocation;
 	UE_LOG(LogLFAI, Display, TEXT("%s spawned at %s"), *GetClass()->GetName(), *HomeLocation.ToString());
+
+	// Creature voices (T-157): original synthesized sounds imported by Art/Source/import_audio.py.
+	// Loaded by path so a missing asset degrades to silence rather than a cook-time warning.
+	GrazerVoiceSound = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/S_GrazerCall.S_GrazerCall"));
+	PredatorVoiceSound = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/S_PredatorGrowl.S_PredatorGrowl"));
 }
 
 void ALFCreature::Tick(float DeltaSeconds)
@@ -340,6 +356,17 @@ void ALFCreature::EnterState(ECreatureState NewState)
 	State = NewState;
 	StateTimer = 0.f;
 	StateDuration = 0.f;
+	// Creature voice (T-157): grazers give a short call when they start to flee, predators a low
+	// growl when they start a chase. Server-only trigger; the replicated VoiceSerial makes every
+	// client play the voice locally (see Vocalize / OnRep_VoiceSerial).
+	if (NewState == ECreatureState::Flee && !bIsPredator)
+	{
+		Vocalize(1);
+	}
+	else if (NewState == ECreatureState::Chase && bIsPredator)
+	{
+		Vocalize(2);
+	}
 	if (NewState == ECreatureState::Feed)
 	{
 		StateDuration = FMath::FRandRange(FeedSeconds * 0.75f, FeedSeconds * 1.25f);
@@ -352,6 +379,57 @@ void ALFCreature::EnterState(ECreatureState NewState)
 	{
 		StateDuration = RegroupSeconds;
 	}
+}
+
+void ALFCreature::Vocalize(uint8 Kind)
+{
+	if (!HasAuthority() || !GetWorld())
+	{
+		return;
+	}
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (Now - LastVoiceTime < 2.0)
+	{
+		return;
+	}
+	LastVoiceTime = Now;
+	VoiceKind = Kind;
+	++VoiceSerial;
+	PlayVoiceLocally(Kind);
+	UE_LOG(LogLFAI, Log, TEXT("LF Ecology: %s voice %d (serial %d)"), *GetName(), static_cast<int32>(Kind), VoiceSerial);
+}
+
+void ALFCreature::OnRep_VoiceSerial()
+{
+	PlayVoiceLocally(VoiceKind);
+}
+
+void ALFCreature::PlayVoiceLocally(uint8 Kind)
+{
+	const float Volume = FLFClientSettings::GetSfxVolume();
+	if (Volume <= 0.f)
+	{
+		return;
+	}
+	USoundBase* Sound = (Kind == 2) ? PredatorVoiceSound.Get() : GrazerVoiceSound.Get();
+	if (!Sound)
+	{
+		return;
+	}
+	// Manual distance falloff from the LOCAL player: full within 600 cm, fading to nothing at
+	// 2600 cm. Keeps a distant herd quiet without needing an attenuation asset.
+	const APawn* LocalPawn = UGameplayStatics::GetPlayerPawn(this, 0);
+	if (!LocalPawn)
+	{
+		return;
+	}
+	const float Distance = FVector::Dist(LocalPawn->GetActorLocation(), GetActorLocation());
+	const float Falloff = FMath::Clamp(1.f - (Distance - 600.f) / 2000.f, 0.f, 1.f);
+	if (Falloff <= 0.02f)
+	{
+		return;
+	}
+	UGameplayStatics::PlaySound2D(this, Sound, Volume * 0.8f * Falloff);
 }
 
 FVector ALFCreature::RandomHomePoint() const

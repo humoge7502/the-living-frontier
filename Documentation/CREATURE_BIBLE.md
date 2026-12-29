@@ -80,7 +80,7 @@ mesh at BeginPlay and keeps the primitive body if the asset is missing. Head is 
   or formation steering), reproduction, dynamic spawning,
   creature progression or environmental (weather/time) responses. Feeding and sleeping are activity-driven, not
   day-night or weather driven; the states are server-only and not yet replicated for animation.
-- No creature sounds, vocalisations, locomotion or attack animation.
+- Creature voices: two synthesized, replicated voice events exist (grazer flee call `S_GrazerCall`, predator chase growl `S_PredatorGrowl`; `ALFCreature::Vocalize` / `OnRep_VoiceSerial`, T-158); no Idle/Feed/Sleep/Regroup calls. No locomotion or attack animation.
 - No Behaviour Trees/Utility AI yet — the current implementation is a lightweight tick-driven state machine
   (intentionally cheap for server performance); BT/StateTree can replace it per species without changing the
   replication contract.

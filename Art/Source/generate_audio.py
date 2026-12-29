@@ -148,6 +148,28 @@ def footstep():
     return mix(low, scuff)
 
 
+def grazer_call():
+    # Two quick rising chirps: a small herd animal calling. ~0.37 s total.
+    first = sweep(520.0, 700.0, 0.16, amp=0.30, decay=14.0)
+    second = sweep(600.0, 820.0, 0.20, amp=0.26, decay=12.0)
+    return add_at(first, second, 0.17)
+
+
+def predator_growl():
+    # Low pulsed growl: a 72 Hz tone with a harmonic and a 9 Hz amplitude wobble plus noise.
+    dur = 0.55
+    n = int(SR * dur)
+    out = []
+    for i in range(n):
+        t = i / SR
+        env = min(1.0, t / 0.04) * math.exp(-3.0 * t)
+        wobble = 0.6 + 0.4 * math.sin(2.0 * math.pi * 9.0 * t)
+        tone = math.sin(2.0 * math.pi * 72.0 * t) + 0.4 * math.sin(2.0 * math.pi * 144.0 * t)
+        out.append(0.35 * env * wobble * tone)
+    noise = noise_burst(dur, amp=0.18, decay=2.5, lowpass=0.05)
+    return mix(out, noise)
+
+
 def ambience_loop(dur=12.0):
     """Slow drifting drone that loops cleanly: LFOs complete whole cycles."""
     n = int(SR * dur)
@@ -173,6 +195,8 @@ def main():
     write_wav("S_Hurt.wav", hurt_thud())
     write_wav("S_Craft.wav", craft_chime())
     write_wav("S_Footstep.wav", footstep())
+    write_wav("S_GrazerCall.wav", grazer_call())
+    write_wav("S_PredatorGrowl.wav", predator_growl())
     write_wav("S_Ambience.wav", ambience_loop())
     print("audio generation complete")
 
