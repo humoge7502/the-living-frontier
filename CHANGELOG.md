@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 2026-12-29 - harness + 5-minute soak on the current dev exe (T-168)
+- No code change. 2-client 100 s harness on exe 23:13:35: **26/26 gates PASS**, authority **19/0**, server log discovery **A-G 7/0**, creature voices fired (predator growl + grazer calls incl. a second call serial 2) - `.git/harness_r124.md`.
+- 5-minute 2-client soak: **PASS**, 292 s, 10 samples, peak working set **1025.4 MB**, first->last 989.7 -> 1025.4 MB (+35.7 MB, extrapolated 439.4 MB/hour), **0** fatal/ensure, **2/2** clients welcomed, DB +0.03 MB (12.04 -> 12.07), storage rows 1480 -> 1485, characters 737 -> 738 - `.git/soak_r124.md` / `.csv`.
+- Exe 23:13:35 included the other agent''s T-167 HUD code (committed ad3ca6e during the runs). Soak is -nullrhi stability/memory only. Audit 2026-12-29-harness-and-soak-r124.md.
+
 ## 2026-12-29 - HUD objectives block shows the last completed contract and reward (T-167)
 - The objectives block now ends with `Last contract: <title> (+N credits, +M XP)` from the replicated completed-missions list and authored `FLFMissionDef` lookup. `LFGameHUDWidget.cpp` only (+20, `LFMissionComponent.h` include), read-only presentation.
 - Verified: Win64 exe 23:13:35 (built with `-NoUBA`); 2-client 100 s harness rerun **26/26 gates PASS**, authority **19/0**, discovery self-check **A-G 7/0**, HUD scale PASS. The first run on this exe failed the In-game trade gate and 6 chained gates because the partner's First Light reward (+25 credits) landed during the trade check; the trade itself was correct (offerer 1796→1795, partner 45→71 = +1 trade +25 mission) — recorded as KI-040 and the immediate rerun passed. Not asserted: rendered HUD pixels. Reports: `Documentation/AUDITS/2026-12-29-hud-last-contract-2.md` (passing), `...-hud-last-contract.md` (trade-race run).
