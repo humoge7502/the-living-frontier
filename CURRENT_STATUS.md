@@ -586,3 +586,6 @@ Supersedes the snapshots above.
 ## 2026-12-29 - map panel marks the supply kiosks as amber V (T-131)
 - The map now shows the two `ALFVendorTerminal` kiosks as amber `V` markers (after structures, beacons and players in the shared object-label pool) and the header explains `V = supply kiosk`. Complements the HUD compass `supply kiosk N m` fragment. Read-only, `LFMapWidget.cpp` only.
 - Verified: Win64 build (exe 09:15:28; first link LNK1104 against a concurrent build, retry succeeded); 2-client 100 s harness 26/26 gates PASS, authority 17/0, map probe PASS. Not asserted: rendered map pixels. Evidence: `Documentation/AUDITS/2026-12-29-map-supply-kiosk-markers.md`.
+
+## 2026-12-29 - known issue KI-037: discovery self-check skipped on repeat runs (T-133)
+- Server log scan: `LFAutoTest SERVER: discovery self-check skipped - this character has already charted every site.` The persisted journal of the server character now holds all nine sites, so `RunDiscoverySelfCheck` returns early and discovery checks A/B/C are skipped on later runs (they pass on a fresh character). Recorded as KI-037 (Minor, test coverage gap) with fix direction; docs only.
