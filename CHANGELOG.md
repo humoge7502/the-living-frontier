@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 2026-12-29 - mission completions are announced in chat as FRONTIER (T-159)
+- `ULFMissionComponent::EvaluateNow` now announces every completed mission in the shared chat relay: `<PlayerState or actor name> completed the contract: <title>.` It is a FRONTIER system line like the survey-completion and world-event notices. `LFMissionComponent.cpp` adds `GameFramework/PlayerState.h` and `LFChatRelay.h` includes (+7 lines).
+- Discovery check F now also asserts the announcement for The Whole Basin: chat relay `AcceptedCount` rises by exactly 1, newest line Speaker `FRONTIER`, text contains `The Whole Basin`; included in `bMissionDone`, failure log reports `announced=%d` (+13/-3). Verified on Win64 exe 20:03:26 (built with `-NoUBA`): 2-client 100 s harness **26/26 gates PASS**, authority **19/0**, discovery self-check **A-F 6/0**; log shows `LF Chat: [SYSTEM] ... completed the contract: The Whole Basin.` plus normal-play First Light announcements. Not asserted: remote client chat HUD rendering of the specific lines. Report: `Documentation/AUDITS/2026-12-29-mission-chat-announcement.md`.
+
+
 ## 2026-12-29 - creature vocalisations: grazer alarm call + predator growl (T-158)
 - Two new original synthesized sounds: `S_GrazerCall` (two rising chirps, ~0.37 s) and `S_PredatorGrowl` (72 Hz + harmonic + wobble + noise, ~0.55 s) in `Art/Source/generate_audio.py` / `wav/`; `import_audio.py` now imports 11 assets (headless log `imported 11/11 asset(s)`).
 - `ALFCreature` replicates `VoiceSerial` (ReplicatedUsing=OnRep_VoiceSerial) + `VoiceKind`; the server calls `Vocalize(1)` when a grazer starts to flee and `Vocalize(2)` when a predator starts a chase (2 s per-creature throttle, `LF Ecology: <name> voice <kind> (serial N)` log); every client plays the voice locally near the local player (SfxVolume-scaled, manual falloff 600 -> 2600 cm, PlaySound2D). Presentation only, no gameplay effect.

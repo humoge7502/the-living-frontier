@@ -1,6 +1,8 @@
 #include "LFMissionComponent.h"
 
 #include "EngineUtils.h"
+#include "GameFramework/PlayerState.h"
+#include "LFChatRelay.h"
 #include "LFDiscoverySite.h"
 #include "LFGameplay.h"
 #include "LFPersistenceComponent.h"
@@ -114,6 +116,11 @@ void ULFMissionComponent::EvaluateNow()
 		++LastCompletedCount;
 		UE_LOG(LogLFGameplay, Log, TEXT("LF Mission: '%s' (%s) completed by %s -> +%d credits, +%d XP."),
 			*Def.Title, *Def.Id, *Character->GetName(), Def.RewardCredits, Def.RewardXp);
+		if (ALFChatRelay* Relay = ALFChatRelay::Get(Character->GetWorld()))
+		{
+			const FString Completer = Character->GetPlayerState() ? Character->GetPlayerState()->GetPlayerName() : Character->GetName();
+			Relay->AnnounceSystem(FString::Printf(TEXT("%s completed the contract: %s."), *Completer, *Def.Title));
+		}
 	}
 }
 

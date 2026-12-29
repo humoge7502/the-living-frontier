@@ -2064,13 +2064,20 @@ void ALFAutoTestReporter::RunDiscoverySelfCheck()
 			}
 			const int32 CreditsBeforeF = SecondPawn->GetCredits();
 			const int32 XpBeforeF = SecondPawn->GetXp();
+			ALFChatRelay* MissionRelay = ALFChatRelay::Get(GetWorld());
+			const int32 MissionChatBefore = MissionRelay ? MissionRelay->AcceptedCount : 0;
 			SecondPawn->RestoreMissions(WithPrereqs);
 			SecondPawn->RestoreDiscoveries(FullJournal);
 			Missions->EvaluateNow();
+			const bool bMissionAnnounced = MissionRelay && MissionRelay->AcceptedCount == MissionChatBefore + 1
+				&& MissionRelay->Lines.Num() > 0
+				&& MissionRelay->Lines.Last().Speaker == TEXT("FRONTIER")
+				&& MissionRelay->Lines.Last().Text.Contains(TEXT("The Whole Basin"));
 			const bool bMissionDone = SecondPawn->HasCompletedMission(TEXT("mission_whole_basin"))
 				&& Missions->GetLastCompletedCount() == 1
 				&& SecondPawn->GetCredits() == CreditsBeforeF + 150
-				&& SecondPawn->GetXp() == XpBeforeF + 300;
+				&& SecondPawn->GetXp() == XpBeforeF + 300
+				&& bMissionAnnounced;
 			if (bMissionDone)
 			{
 				++DiscoveryChecksPassed;
@@ -2080,8 +2087,8 @@ void ALFAutoTestReporter::RunDiscoverySelfCheck()
 			else
 			{
 				++DiscoveryChecksFailed;
-				UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: DISCOVERY CHECK F FAILED - The Whole Basin did not pay exactly 150 credits / 300 XP (done=%d count=%d, credits %d -> %d, xp %d -> %d)."),
-					SecondPawn->HasCompletedMission(TEXT("mission_whole_basin")) ? 1 : 0, Missions->GetLastCompletedCount(),
+				UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: DISCOVERY CHECK F FAILED - The Whole Basin did not pay exactly 150 credits / 300 XP or announce it (done=%d announced=%d count=%d, credits %d -> %d, xp %d -> %d)."),
+					SecondPawn->HasCompletedMission(TEXT("mission_whole_basin")) ? 1 : 0, bMissionAnnounced ? 1 : 0, Missions->GetLastCompletedCount(),
 					CreditsBeforeF, SecondPawn->GetCredits(), XpBeforeF, SecondPawn->GetXp());
 			}
 			SecondPawn->RestoreMissions(SavedMissions);
