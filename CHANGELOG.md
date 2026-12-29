@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-12-29 - truthful docs sync after the beacon/vendor/HUD work (T-121)
+- `Documentation/OPERATIONS.md` harness baseline no longer quotes the stale `26/26 PASS, authority 11/0`: it now reads `(baseline 2026-12-29: 26/26 gates PASS, authority 17/0, exe 07:44:02 - T-120)`.
+- `Documentation/RELEASE_CHECKLIST.md`: row 3 says the server authority checks are 16 passed / 0 failed on the current 2-client run (checks 1-9, 11-18; check 3 client-side, check 10 deferred); row 5 states the current build is the 2-client 100 s run 26/26 gates, authority 17/0, the 5/10/15-client runs passed 26/26 on earlier builds (T-087..T-089, authority 11/0 then) and 25-client is not reached (KI-004).
+- Verification re-run: `node Tests/run_backend_suites.mjs` -> **6 suites passed, 0 failed** (persistence, economy, trade, characters, missions, authorization probe). Docs only; no code change.
 ## 2026-12-29 - HUD compass shows the distance to your nearest Aether Beacon (T-120)
 - The HUD compass line (heading, nearest charted site with bearing, uncharted signal) gains a fourth fragment: `   |   respawn beacon N m`, the 2D distance to the nearest standing Aether Beacon this player owns (construction-complete `Beacon` structures whose `GetOwnerId()` matches this character's `MakeCharacterId`). It is the anchor `DieAndRespawn` picks, so the compass leads the player back to their respawn point; the map already marks beacons as cyan `B`. Read-only presentation, `LFGameHUDWidget.cpp` only.
 - Verified: Win64 build (exe 07:44:02; two link attempts hit LNK1104 against a concurrent build which left the exe missing, the retry succeeded); 2-client 100 s harness **26/26 gates PASS**, authority **17 passed / 0 failed**, demolish probe PASS. Not asserted: rendered compass pixels. Evidence: `Documentation/AUDITS/2026-12-29-hud-compass-respawn-beacon.md`.

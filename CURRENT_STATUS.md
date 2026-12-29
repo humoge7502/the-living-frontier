@@ -554,3 +554,7 @@ Supersedes the snapshots above.
 ## 2026-12-29 - HUD compass shows the distance to your nearest Aether Beacon (T-120)
 - The HUD compass line gains `   |   respawn beacon N m` - the 2D distance to the nearest standing Aether Beacon this player owns (construction-complete, `GetOwnerId()` = viewer's `MakeCharacterId`), the anchor `DieAndRespawn` picks. Navigation aid back to the respawn point; read-only, `LFGameHUDWidget.cpp` only.
 - Verified: Win64 build (exe 07:44:02; two link attempts LNK1104 against a concurrent build, retry succeeded); 2-client 100 s harness 26/26 gates PASS, authority 17/0, demolish probe PASS. Not asserted: rendered compass pixels. Evidence: `Documentation/AUDITS/2026-12-29-hud-compass-respawn-beacon.md`.
+
+## 2026-12-29 - truthful docs sync after the beacon/vendor/HUD work (T-121)
+- OPERATIONS and RELEASE_CHECKLIST no longer quote the stale authority 11/0 / checks 1-11 baseline: baseline is now 26/26 gates, authority 17/0, exe 07:44:02 (T-120); the checklist states the current 2-client run, the earlier 5/10/15-client passes and that 25-client is not reached (KI-004).
+- Verification re-run: `node Tests/run_backend_suites.mjs` -> **6 suites passed, 0 failed**. Docs only.
