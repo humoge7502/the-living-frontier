@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 2026-12-29 - scaling re-validation on exe 21:12:43: 5 and 10 real clients pass (T-161)
+- 5-client 100 s harness: 5/5 joined after 8 s, every client 156 ticks, **26/26 gates PASS**, authority **19/0**, discovery self-check **A-G 7/0**.
+- 10-client 100 s harness: 10/10 joined after 43 s, clients 250-251 ticks, **26/26 gates PASS**, authority **19/0**, discovery self-check **A-G 7/0**.
+- Both on listen-server exe 21:12:43, the build carrying T-160 plus the other agent audio/LFPlayerController WIP then in the shared tree. Reports: `Documentation/AUDITS/2026-12-29-scaling-5client-current-exe.md`, `...-10client-current-exe.md`. Not re-run this round: 15-client (prior 26/26 pass on exe 07:44:02) and 25-client (KI-004); dedicated-server target remains blocked (KI-007).
+
+
 ## 2026-12-29 - new mission Beacon of Hope: build an Aether Beacon (T-160)
 - Added a seventh mission `mission_beacon_of_hope` ("Beacon of Hope", "Build an Aether Beacon"), after The Long Survey and before The Whole Basin, paying **120 credits / 250 XP**. Its predicate finds a construction-complete `ALFStructure` of type `Beacon` owned by the character; The Whole Basin's prerequisite is now `mission_beacon_of_hope`. `LFMissionComponent.cpp` (+29/-1, plus `LFStructure.h` include).
 - `LFMissionChainTest.cpp` now requires at least seven contracts (still ending The Whole Basin). Discovery check G (`LFAutoTestReporter.cpp`, +81/-1) spawns a temporary owned `structb_222_333_444` Beacon, pre-completes the first five missions, calls `EvaluateNow`, and asserts Beacon of Hope completes, pays 120 credits / 250 XP, announces itself in the FRONTIER chat relay, then destroys the probe and restores missions/credits. Check F's prerequisite list now includes Beacon of Hope.
