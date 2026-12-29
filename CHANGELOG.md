@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 2026-12-30 - HUD objectives block shows the next available contract (T-174)
+- After the Last contract line, the objectives block now appends `Next contract: <title> - <objective>` for the first incomplete mission in `ULFMissionComponent::GetMissionDefs()` whose prerequisite is complete; no line when all contracts are done or the next is locked. `LFGameHUDWidget.cpp` only (+14), read-only presentation.
+- Verified: Win64 exe 02:44:58 (built with `-NoUBA`); 2-client 100 s harness **26/26 gates PASS**, authority **19/0**, discovery self-check **A-G 7/0**, HUD scale PASS. Not asserted: rendered HUD text/pixels. Report: `Documentation/AUDITS/2026-12-30-hud-next-contract.md`.
+
+
 ## 2026-12-30 - scaling re-validation on exe 02:08:03: 5 and 10 real clients pass (T-173)
 - 5-client 100 s harness: 5/5 joined after 6 s, client ticks 129-130, **26/26 gates PASS**, authority **19/0**, discovery self-check **A-G 7/0**.
 - 10-client 100 s harness: 10/10 joined after 56 s, client ticks 277-280, **26/26 gates PASS**, authority **19/0**, discovery self-check **A-G 7/0**.

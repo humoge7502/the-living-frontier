@@ -671,3 +671,6 @@ Supersedes the snapshots above.
 - 5-client 100 s harness: 5/5 joined after 6 s, ticks 129-130, **26/26 gates PASS**, authority **19/0**, discovery self-check **A-G 7/0**.
 - 10-client 100 s harness: 10/10 joined after 56 s, ticks 277-280, **26/26 gates PASS**, authority **19/0**, discovery self-check **A-G 7/0**.
 - Both on listen-server exe 02:08:03 (T-172 build). Not re-run this round: 15-client (prior 26/26 on exe 07:44:02, T-125), 25-client (KI-004), dedicated-server target (KI-007). Evidence: `Documentation/AUDITS/2026-12-30-scaling-5client-exe0208.md`, `...-10client-exe0208.md`.
+## 2026-12-30 - HUD objectives block shows the next available contract (T-174)
+- HUD objectives now append `Next contract: <title> - <objective>` for the first incomplete mission whose prerequisite is complete (none when all are complete or the next is locked), after the Last contract line. `LFGameHUDWidget.cpp` (+14), read-only.
+- Verified exe 02:44:58 (built with `-NoUBA`): 2-client 100 s harness **26/26 gates PASS**, authority **19/0**, discovery self-check **A-G 7/0**, HUD scale PASS. Not asserted: rendered HUD text/pixels. Evidence: `Documentation/AUDITS/2026-12-30-hud-next-contract.md`.

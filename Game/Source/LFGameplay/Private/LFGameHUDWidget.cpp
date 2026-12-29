@@ -744,6 +744,20 @@ void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 			}
 			Obj += FString::Printf(TEXT("\nLast contract: %s (+%d credits, +%d XP)"), *LastTitle, LastCredits, LastXp);
 		}
+		// Next available contract: the first incomplete mission whose prerequisite is done.
+		for (const FLFMissionDef& Def : ULFMissionComponent::GetMissionDefs())
+		{
+			if (Character->HasCompletedMission(Def.Id))
+			{
+				continue;
+			}
+			if (!Def.PrerequisiteId.IsEmpty() && !Character->HasCompletedMission(Def.PrerequisiteId))
+			{
+				continue;
+			}
+			Obj += FString::Printf(TEXT("\nNext contract: %s - %s"), *Def.Title, *Def.Objective);
+			break;
+		}
 		ObjectivesText->SetText(FText::FromString(Obj));
 	}
 
