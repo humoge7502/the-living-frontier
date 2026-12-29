@@ -6,6 +6,7 @@
 #include "LFDiscoverySite.h"
 #include "LFGameplay.h"
 #include "LFPersistenceComponent.h"
+#include "LFStructure.h"
 #include "LivingFrontierCharacter.h"
 
 ULFMissionComponent::ULFMissionComponent()
@@ -47,7 +48,33 @@ const TArray<FLFMissionDef>& ULFMissionComponent::GetMissionDefs()
 			[](const ALivingFrontierCharacter* C) { return C && C->GetDiscoveryCount() >= 5 && C->GetProgressionLevel() >= 5; }
 		},
 		{
-			TEXT("mission_whole_basin"), TEXT("The Whole Basin"), TEXT("Survey every discovery site in the Basin"), TEXT("mission_long_survey"), 150, 300,
+			TEXT("mission_beacon_of_hope"), TEXT("Beacon of Hope"), TEXT("Build an Aether Beacon"), TEXT("mission_long_survey"), 120, 250,
+			[](const ALivingFrontierCharacter* C)
+			{
+				if (!C)
+				{
+					return false;
+				}
+				UWorld* World = C->GetWorld();
+				if (!World)
+				{
+					return false;
+				}
+				const FString OwnerName = C->GetPlayerState() ? C->GetPlayerState()->GetPlayerName() : C->GetName();
+				const FString OwnerId = ULFPersistenceComponent::MakeCharacterId(OwnerName);
+				for (TActorIterator<ALFStructure> It(World); It; ++It)
+				{
+					if (It->IsConstructionComplete() && It->GetStructureType() == ELFStructureType::Beacon
+						&& It->GetOwnerId() == OwnerId)
+					{
+						return true;
+					}
+				}
+				return false;
+			}
+		},
+		{
+			TEXT("mission_whole_basin"), TEXT("The Whole Basin"), TEXT("Survey every discovery site in the Basin"), TEXT("mission_beacon_of_hope"), 150, 300,
 			[](const ALivingFrontierCharacter* C)
 			{
 				if (!C)

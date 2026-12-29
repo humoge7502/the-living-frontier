@@ -19,7 +19,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 bool FLFMissionChainContractTest::RunTest(const FString& Parameters)
 {
 	const TArray<FLFMissionDef>& Defs = ULFMissionComponent::GetMissionDefs();
-	TestTrue(TEXT("the chain has at least six contracts"), Defs.Num() >= 6);
+	TestTrue(TEXT("the chain has at least seven contracts"), Defs.Num() >= 7);
 
 	TSet<FString> SeenIds;
 	FString PreviousId;

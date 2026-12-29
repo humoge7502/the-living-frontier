@@ -2048,7 +2048,7 @@ void ALFAutoTestReporter::RunDiscoverySelfCheck()
 			TArray<FString> WithPrereqs = SavedMissions;
 			TArray<FString> Prereqs = {
 				TEXT("mission_first_light"), TEXT("mission_foothold"), TEXT("mission_cartographer"),
-				TEXT("mission_frontier_steward"), TEXT("mission_long_survey")
+				TEXT("mission_frontier_steward"), TEXT("mission_long_survey"), TEXT("mission_beacon_of_hope")
 			};
 			for (const FString& Id : Prereqs)
 			{
@@ -2106,6 +2106,85 @@ void ALFAutoTestReporter::RunDiscoverySelfCheck()
 		else
 		{
 			UE_LOG(LogLFGameplay, Warning, TEXT("LFAutoTest SERVER: discovery check F skipped - no mission component or no discovery sites."));
+		}
+
+		// Check G (must succeed): the Aether Beacon mission. With the first five missions
+		// completed and a standing Beacon owned by this client, one evaluation must complete
+		// Beacon of Hope and pay 120 credits / 250 XP. The probe beacon, missions and credits are
+		// restored; XP is not restored on this ephemeral test client.
+		if (Missions && SiteIds.Num() > 0)
+		{
+			const TArray<FString> SavedMissionsG = SecondPawn->GetCompletedMissions();
+			TArray<FString> WithPrereqsG = SavedMissionsG;
+			TArray<FString> PrereqsG = {
+				TEXT("mission_first_light"), TEXT("mission_foothold"), TEXT("mission_cartographer"),
+				TEXT("mission_frontier_steward"), TEXT("mission_long_survey")
+			};
+			for (const FString& Id : PrereqsG)
+			{
+				if (!WithPrereqsG.Contains(Id))
+				{
+					WithPrereqsG.Add(Id);
+				}
+			}
+			const FString OwnerName = SecondPawn->GetPlayerState() ? SecondPawn->GetPlayerState()->GetPlayerName() : SecondPawn->GetName();
+			const FString OwnerId = ULFPersistenceComponent::MakeCharacterId(OwnerName);
+			FActorSpawnParameters SpawnParams;
+			SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			ALFStructure* ProbeBeacon = GetWorld()->SpawnActor<ALFStructure>(
+				ALFStructure::StaticClass(), SecondPawn->GetActorLocation() + FVector(150.f, 0.f, 0.f),
+				FRotator::ZeroRotator, SpawnParams);
+			const int32 CreditsBeforeG = SecondPawn->GetCredits();
+			const int32 XpBeforeG = SecondPawn->GetXp();
+			ALFChatRelay* BeaconRelay = ALFChatRelay::Get(GetWorld());
+			const int32 BeaconChatBefore = BeaconRelay ? BeaconRelay->AcceptedCount : 0;
+			if (ProbeBeacon)
+			{
+				ProbeBeacon->RestoreOwnership(OwnerId, OwnerName, TEXT("structb_222_333_444"));
+			}
+			SecondPawn->RestoreMissions(WithPrereqsG);
+			Missions->EvaluateNow();
+			const bool bBeaconAnnounced = BeaconRelay && BeaconRelay->AcceptedCount == BeaconChatBefore + 1
+				&& BeaconRelay->Lines.Num() > 0
+				&& BeaconRelay->Lines.Last().Speaker == TEXT("FRONTIER")
+				&& BeaconRelay->Lines.Last().Text.Contains(TEXT("Beacon of Hope"));
+			const bool bBeaconDone = ProbeBeacon && SecondPawn->HasCompletedMission(TEXT("mission_beacon_of_hope"))
+				&& Missions->GetLastCompletedCount() == 1
+				&& SecondPawn->GetCredits() == CreditsBeforeG + 120
+				&& SecondPawn->GetXp() == XpBeforeG + 250
+				&& bBeaconAnnounced;
+			if (bBeaconDone)
+			{
+				++DiscoveryChecksPassed;
+				UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: discovery check G pass - Beacon of Hope completed with a standing owned Beacon, paying 120 credits / 250 XP (credits %d -> %d, xp %d -> %d)."),
+					CreditsBeforeG, SecondPawn->GetCredits(), XpBeforeG, SecondPawn->GetXp());
+			}
+			else
+			{
+				++DiscoveryChecksFailed;
+				UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: DISCOVERY CHECK G FAILED - Beacon of Hope did not complete/pay/announce (beacon=%d done=%d announced=%d count=%d, credits %d -> %d, xp %d -> %d)."),
+					ProbeBeacon ? 1 : 0, SecondPawn->HasCompletedMission(TEXT("mission_beacon_of_hope")) ? 1 : 0,
+					bBeaconAnnounced ? 1 : 0, Missions->GetLastCompletedCount(),
+					CreditsBeforeG, SecondPawn->GetCredits(), XpBeforeG, SecondPawn->GetXp());
+			}
+			if (ProbeBeacon)
+			{
+				ProbeBeacon->Destroy();
+			}
+			SecondPawn->RestoreMissions(SavedMissionsG);
+			const int32 CreditsNow = SecondPawn->GetCredits();
+			if (CreditsNow > CreditsBeforeG)
+			{
+				SecondPawn->SpendCredits(CreditsNow - CreditsBeforeG);
+			}
+			else if (CreditsNow < CreditsBeforeG)
+			{
+				SecondPawn->AddCredits(CreditsBeforeG - CreditsNow);
+			}
+		}
+		else
+		{
+			UE_LOG(LogLFGameplay, Warning, TEXT("LFAutoTest SERVER: discovery check G skipped - no mission component or no discovery sites."));
 		}
 
 		SecondPawn->SetActorLocation(SecondStart, false, nullptr, ETeleportType::TeleportPhysics);
