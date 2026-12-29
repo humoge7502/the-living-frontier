@@ -667,3 +667,7 @@ Supersedes the snapshots above.
 ## 2026-12-30 - new settlement founding announced in chat as FRONTIER (T-172)
 - `ALFSettlementRegistry::RegisterStructure` now calls `ALFChatRelay::AnnounceSystem` when a new settlement is founded: `<founder> founded a new settlement in the Basin.` `LFSettlementRegistry.cpp` only (+5, `LFChatRelay.h` include).
 - Verified exe 02:08:03 (built with `-NoUBA`): 2-client 100 s harness **26/26 gates PASS**, authority **19/0**, discovery self-check **A-G 7/0**; log shows `LF Settlement: 'settlement_1_1' founded by ...` then `LF Chat: [SYSTEM] ... founded a new settlement in the Basin.` Not asserted: the line rendered on remote clients' chat HUDs. Evidence: `Documentation/AUDITS/2026-12-30-settlement-founded-announcement.md`.
+## 2026-12-30 - scaling re-validation on exe 02:08:03: 5 and 10 real clients pass (T-173)
+- 5-client 100 s harness: 5/5 joined after 6 s, ticks 129-130, **26/26 gates PASS**, authority **19/0**, discovery self-check **A-G 7/0**.
+- 10-client 100 s harness: 10/10 joined after 56 s, ticks 277-280, **26/26 gates PASS**, authority **19/0**, discovery self-check **A-G 7/0**.
+- Both on listen-server exe 02:08:03 (T-172 build). Not re-run this round: 15-client (prior 26/26 on exe 07:44:02, T-125), 25-client (KI-004), dedicated-server target (KI-007). Evidence: `Documentation/AUDITS/2026-12-30-scaling-5client-exe0208.md`, `...-10client-exe0208.md`.

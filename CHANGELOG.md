@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 2026-12-30 - scaling re-validation on exe 02:08:03: 5 and 10 real clients pass (T-173)
+- 5-client 100 s harness: 5/5 joined after 6 s, client ticks 129-130, **26/26 gates PASS**, authority **19/0**, discovery self-check **A-G 7/0**.
+- 10-client 100 s harness: 10/10 joined after 56 s, client ticks 277-280, **26/26 gates PASS**, authority **19/0**, discovery self-check **A-G 7/0**.
+- Both on listen-server exe 02:08:03 (T-172 build, includes KI-040 fix, HUD/map/social changes). Reports: `Documentation/AUDITS/2026-12-30-scaling-5client-exe0208.md`, `...-10client-exe0208.md`. Not re-run this round: 15-client (prior 26/26 on exe 07:44:02, T-125), 25-client (KI-004), dedicated-server target (KI-007).
+
+
 ## 2026-12-30 - new settlement founding announced in chat as FRONTIER (T-172)
 - When `ALFSettlementRegistry::RegisterStructure` founds a new settlement, it now calls `ALFChatRelay::AnnounceSystem` with `<founder> founded a new settlement in the Basin.` This joins the FRONTIER system lines for world events, survey completion, mission completion. `LFSettlementRegistry.cpp` only (+5, adds `LFChatRelay.h` include).
 - Verified: Win64 exe 02:08:03 (built with `-NoUBA`); 2-client 100 s harness **26/26 gates PASS**, authority **19/0**, discovery self-check **A-G 7/0**, World event chat announcement PASS. Server log: `LF Settlement: 'settlement_1_1' founded by 'Krishna-81EB8CE19089' ...` then `LF Chat: [SYSTEM] Krishna-81EB8CE19089 founded a new settlement in the Basin.` Not asserted: the line rendered on remote clients' chat HUDs. Report: `Documentation/AUDITS/2026-12-30-settlement-founded-announcement.md`.
