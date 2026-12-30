@@ -69,10 +69,23 @@ Integrity rules enforced server-side:
   healthy -> `lf_market_browse` still lists it -> `lf_market_buy` succeeds (buyer 30 -> 23
   credits, inventory `[Crystal 1, LumenSeed 2]`).
 - Full backend runner `node Tests/run_backend_suites.mjs` -> **TOTAL: 7 suite(s) passed, 0 failed**
-  (persistence 21, economy 18, trade 43, market 58, characters 22, missions 11, authorization 8 =
-  181 checks). `Tests/run_backend_suites.mjs` now includes the market suite in the default run.
-  (After T-184 the authorization probe has 14 checks — 6 new market cross-account isolation checks —
-  so the current total is **187 checks**; re-run 2026-12-30: 7 suites, 0 failed.)
+  (persistence 21, economy 18, trade 43, market 61, characters 22, missions 11, authorization 14 =
+  190 checks; updated after the T-184 cross-account checks and the T-190 economy rate limit below).
+  `Tests/run_backend_suites.mjs` includes the market suite in the default run.
+
+## Economy RPC rate limit (T-190, added 2026-12-30)
+
+Transfer, trade and market RPCs share a fixed-window limit of **120 requests / 60 s per account**
+(`ECONOMY_RATE_LIMIT`, `ECONOMY_RATE_WINDOW_MS` in `Backend/nakama/index.js`). The counter is a
+Nakama storage record (`lf_ratelimit`, key = account id, `{windowStart, count}`): the first attempt
+kept it in module memory and the runtime rejected the assignment (`TypeError: Cannot assign to
+read only property 'economyRateCalls'`) — module-level bindings are frozen and each VM has its own
+scope. Over-limit calls return `{ok:false, error:'rate_limited'}` and do not write; the bucket
+write is best-effort (CAS conflict on a concurrent call = fail open).
+
+Verified by `nakama_market_smoke.mjs` checks 59-61 (fresh account): first 120 `lf_market_browse`
+calls `ok:true`, calls 121-125 `rate_limited`, another account still browses (`ok:true`) ->
+**SUMMARY: 61 passed, 0 failed**.
 
 ## Limits / not done
 
@@ -83,6 +96,7 @@ Integrity rules enforced server-side:
   SQL-backed listing table; documented as a known limit rather than hidden.
 - No listing expiry, no fee/tax, no price-history chart. Listings have no TTL (the seller can
   cancel any time; a sold listing is closed permanently).
-- Per-account rate limiting on market RPCs is not implemented (same as the trade RPCs).
+- Rate limiting is per account only (no per-IP), fixed-window (a burst at the window edge is
+  possible) and adds one storage read + one write per economy call.
 - Pricing is unconstrained gameplay-wise (any price in 1..1e9) — no economy tuning data yet.
 - Listings ARE now exposed read-only in `Tools/build-tools/ops_report.mjs` (added later on 2026-12-30, T-185): overview count, listings by status, highest-priced open listings, and a `LF_OPS_HIGH_LISTING` review flag. No moderation actions (remove/ban) exist for listings.

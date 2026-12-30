@@ -953,6 +953,78 @@ var chatDelete = function (ctx, logger, nk, payload) {
     return JSON.stringify({ ok: true, removed: true, seq: seq, count: messages.length });
 };
 
+// ---------------------------------------------------------------------------------------------
+// Economy RPC rate limit (2026-12-30)
+//
+// Chat has had a per-speaker rate limit since it shipped; the economy RPCs (transfer, trade,
+// market) did not. A fixed-window counter per account bounds bursts: 120 requests per 60 s
+// across all of them.
+//
+// The counter lives in Nakama storage (collection `lf_ratelimit`, key = the account id) rather
+// than in module memory: Nakama's JS runtime freezes module-level bindings AND runs a pool of
+// VMs, so an in-memory counter is neither writable nor shared. Storage is node-independent and
+// survives restarts. The write is best-effort (a CAS conflict on a concurrent call is ignored -
+// the limiter fails open rather than blocking a legitimate request), and over-limit calls do not
+// write at all.
+// ---------------------------------------------------------------------------------------------
+
+var ECONOMY_RATE_LIMIT = 120;
+var ECONOMY_RATE_WINDOW_MS = 60000;
+var ECONOMY_RATE_COLLECTION = 'lf_ratelimit';
+
+function economyRateLimited(ctx, logger, nk, rpcName) {
+    if (!ctx || !ctx.userId) {
+        return false;
+    }
+    var nowMs = Date.now();
+    var rec = null;
+    try {
+        var records = nk.storageRead([{
+            collection: ECONOMY_RATE_COLLECTION,
+            key: ctx.userId,
+            userId: ctx.userId
+        }]);
+        rec = records.length > 0 ? records[0] : null;
+    } catch (e) {
+        logger.warn('lf rate limit read failed for %s: %s (failing open)', ctx.userId, e);
+        return false;
+    }
+
+    var windowStart = rec && rec.value && typeof rec.value.windowStart === 'number' ? rec.value.windowStart : 0;
+    var count = rec && rec.value && typeof rec.value.count === 'number' ? rec.value.count : 0;
+    if (!windowStart || nowMs - windowStart >= ECONOMY_RATE_WINDOW_MS || nowMs < windowStart) {
+        windowStart = nowMs;
+        count = 0;
+    }
+    count += 1;
+    if (count > ECONOMY_RATE_LIMIT) {
+        if (count === ECONOMY_RATE_LIMIT + 1) {
+            logger.warn('lf rate limit hit: %s by %s (%d economy requests within %d ms)',
+                rpcName, ctx.userId, count, ECONOMY_RATE_WINDOW_MS);
+        }
+        return true;
+    }
+
+    try {
+        nk.storageWrite([{
+            collection: ECONOMY_RATE_COLLECTION,
+            key: ctx.userId,
+            userId: ctx.userId,
+            value: { windowStart: windowStart, count: count },
+            version: rec ? rec.version : '*',
+            permissionRead: 1,
+            permissionWrite: 0
+        }]);
+    } catch (e) {
+        // A concurrent economy call from the same account bumped the bucket first: fail open.
+    }
+    return false;
+}
+
+function rateLimitedResponse() {
+    return JSON.stringify(fail('rate_limited', 'too many economy requests; retry shortly'));
+}
+
 /**
  * lf_transfer_credits
  * Body: { fromCharacterId, toCharacterId, amount, idempotencyKey }
@@ -966,6 +1038,9 @@ var chatDelete = function (ctx, logger, nk, payload) {
  * makes the whole batch fail rather than half-apply.
  */
 var transferCredits = function (ctx, logger, nk, payload) {
+    if (economyRateLimited(ctx, logger, nk, 'lf_transfer_credits')) {
+        return rateLimitedResponse();
+    }
     var parsed;
     try {
         parsed = JSON.parse(payload);
@@ -1201,6 +1276,9 @@ function addStacks(inv, stacks) {
  * of escrowing a second time.
  */
 var tradeOffer = function (ctx, logger, nk, payload) {
+    if (economyRateLimited(ctx, logger, nk, 'lf_trade_offer')) {
+        return rateLimitedResponse();
+    }
     var parsed;
     try {
         parsed = JSON.parse(payload);
@@ -1316,6 +1394,9 @@ var tradeOffer = function (ctx, logger, nk, payload) {
  * Only trade.partnerUserId may accept, and only with the character the offer named.
  */
 var tradeAccept = function (ctx, logger, nk, payload) {
+    if (economyRateLimited(ctx, logger, nk, 'lf_trade_accept')) {
+        return rateLimitedResponse();
+    }
     var parsed;
     try {
         parsed = JSON.parse(payload);
@@ -1424,6 +1505,9 @@ var tradeAccept = function (ctx, logger, nk, payload) {
  * Either party may withdraw a pending offer. The escrowed credits return to the offerer.
  */
 var tradeCancel = function (ctx, logger, nk, payload) {
+    if (economyRateLimited(ctx, logger, nk, 'lf_trade_cancel')) {
+        return rateLimitedResponse();
+    }
     var parsed;
     try {
         parsed = JSON.parse(payload);
@@ -1548,6 +1632,9 @@ function publicListing(v, ownerUserId) {
  * listingId is the idempotency key: a replay returns the existing listing instead of escrowing twice.
  */
 var marketList = function (ctx, logger, nk, payload) {
+    if (economyRateLimited(ctx, logger, nk, 'lf_market_list')) {
+        return rateLimitedResponse();
+    }
     var parsed;
     try {
         parsed = JSON.parse(payload);
@@ -1649,6 +1736,9 @@ var marketList = function (ctx, logger, nk, payload) {
  * optional item filter, sorts cheapest first and returns up to `limit` (max 50).
  */
 var marketBrowse = function (ctx, logger, nk, payload) {
+    if (economyRateLimited(ctx, logger, nk, 'lf_market_browse')) {
+        return rateLimitedResponse();
+    }
     var parsed = {};
     if (payload !== undefined && payload !== null && payload !== '') {
         try {
@@ -1699,6 +1789,9 @@ var marketBrowse = function (ctx, logger, nk, payload) {
  * One atomic batch: buyer debited, buyer receives the escrowed stack, seller credited, listing sold.
  */
 var marketBuy = function (ctx, logger, nk, payload) {
+    if (economyRateLimited(ctx, logger, nk, 'lf_market_buy')) {
+        return rateLimitedResponse();
+    }
     var parsed;
     try {
         parsed = JSON.parse(payload);
@@ -1797,6 +1890,9 @@ var marketBuy = function (ctx, logger, nk, payload) {
  * seller character that listed it.
  */
 var marketCancel = function (ctx, logger, nk, payload) {
+    if (economyRateLimited(ctx, logger, nk, 'lf_market_cancel')) {
+        return rateLimitedResponse();
+    }
     var parsed;
     try {
         parsed = JSON.parse(payload);
@@ -1868,6 +1964,9 @@ var marketCancel = function (ctx, logger, nk, payload) {
  * Returns the caller's own listings (open, sold and cancelled), newest first, up to 50.
  */
 var marketMyListings = function (ctx, logger, nk, payload) {
+    if (economyRateLimited(ctx, logger, nk, 'lf_market_my_listings')) {
+        return rateLimitedResponse();
+    }
     var records;
     try {
         records = storageListToArray(nk.storageList(ctx.userId, MARKET_COLLECTION, MARKET_SCAN_LIMIT));

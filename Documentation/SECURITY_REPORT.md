@@ -10,7 +10,7 @@ Raw evidence: `AUDITS/` and `.git/harness_*.md`.
 |---|---|---|
 | Client writes its own inventory / credits / XP | `ALivingFrontierCharacter` mutators no-op without authority; harness gate "Client inventory writes refused" (every client attempts a direct write) | 2/5/10/15-client harness |
 | Spoofed interaction / out-of-range gather / build / scan | Server RPCs re-trace from the server pawn and re-validate range, target, ownership, cost (`ServerInteract`, `ServerScan`, `ServerBuild*`, `ServerDemolish`, `ServerCraft*`, `ServerUseMedkit`, `ServerSetSprinting`) | Server authority checks 19 passed / 0 failed |
-| Duplication via replay / rollback / stale saves | Idempotency keys, monotonic `seq`, `economyRevision` guard on every economy mutation (trade, transfer, **market**), compare-and-swap versions | persistence 21, economy 18, trade 43, market 58 checks |
+| Duplication via replay / rollback / stale saves | Idempotency keys, monotonic `seq`, `economyRevision` guard on every economy mutation (trade, transfer, **market**), compare-and-swap versions | persistence 21, economy 18, trade 43, market 61 checks |
 | Market/trade fraud | Escrow at list/offer time; one atomic versioned batch on accept/buy; seller-only cancel; no self-buy; bounded payloads; `inventory_full` / `insufficient_credits` refusals | `nakama_market_smoke.mjs` incl. two-buyer race + conservation |
 | Shared world document tampering | `lf_save_world` / `lf_load_world` restricted to the world-server Nakama account; other callers `forbidden` | authorization probe 14 PASS (checks 1-5 cover this, KI-032) |
 | Cross-account data access | Character docs are user-scoped; a second account cannot read or overwrite another account's character; a character id from account A cannot be listed, bought with, or cancelled by account B (`lf_market_*` cross-account checks) | authorization probe 14 PASS |
@@ -25,7 +25,10 @@ Raw evidence: `AUDITS/` and `.git/harness_*.md`.
 - **Guest identity**: a player who does not sign in uses a persisted local `Pilot-<hex>` name bridge;
   the server trusts the client-supplied Nakama session token over the reliable RPC (fine for a
   trusted listen host; a dedicated server needs real session validation on the wire).
-- **No rate limiting** on trade/market RPCs (chat has a 0.35 s per-speaker limit).
+- **Economy RPC rate limit** (added 2026-12-30): 120 requests per 60 s per account across
+  `lf_transfer_credits`, `lf_trade_*` and `lf_market_*`, storage-backed (`lf_ratelimit`), fails
+  open on a concurrent-call conflict; over-limit calls get `{ok:false, error:'rate_limited'}` and
+  do not write. Basic abuse guard only — no per-IP limiting and no distributed bucket store.
 - **Not cheat-proof**: no anti-cheat integration; a malicious client can still send arbitrary
   movement inputs (no speed/teleport anomaly detector beyond a world-bounds recovery clamp).
 - **No player-facing moderation** (ban/mute/report UI); ops can read the audit log

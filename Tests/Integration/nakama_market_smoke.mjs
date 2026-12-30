@@ -18,6 +18,8 @@
 //  12. only the seller can cancel; cancelling refunds the stack; a cancelled listing is closed
 //  13. two concurrent buyers cannot both buy the same listing, and items are conserved
 //  14. lf_market_my_listings returns the caller's own open/sold/cancelled listings
+//  15. economy RPC rate limit: after 120 requests in a 60 s window one account gets
+//      {ok:false, error:'rate_limited'} on further economy calls while another account is unaffected
 //
 // Usage: node Tests/Integration/nakama_market_smoke.mjs [base_url] [server_key]
 // Exit 0 = all checks passed.
@@ -406,6 +408,36 @@ async function main() {
   check('open LumenSeed listing cancels cleanly',
     cancelLumen?.ok === true && cancelLumen?.status === 'cancelled', JSON.stringify(cancelLumen));
   check('seller LumenSeed stack refunded', (await invOf(sc, sId)).LumenSeed === 3);
+
+  // --- 15. economy RPC rate limit (120 requests / 60 s per account) ------------------------
+  // A fresh account so its bucket starts empty; browse is the cheapest economy RPC to spam.
+  const spammer = await authenticate(`mkt-spam-${runId}@livingfrontier.local`);
+  const sp = await RpcClient.connect(spammer.token);
+  let allowed = 0;
+  let limited = 0;
+  let firstLimitedAt = -1;
+  let unexpected = null;
+  for (let i = 1; i <= 125; i++) {
+    const r = await sp.call('lf_market_browse', { limit: 5 });
+    if (r?.ok === true) {
+      allowed++;
+      if (limited > 0) { unexpected = { i, r }; break; } // allowed again inside the window
+    } else if (r?.ok === false && r?.error === 'rate_limited') {
+      limited++;
+      if (firstLimitedAt < 0) firstLimitedAt = i;
+    } else {
+      unexpected = { i, r };
+      break;
+    }
+  }
+  check('first 120 economy requests in the window are allowed', allowed === 120 && firstLimitedAt === 121,
+    `allowed=${allowed} firstLimitedAt=${firstLimitedAt} unexpected=${JSON.stringify(unexpected)}`);
+  check('after 120 economy requests the account is rate limited', limited === 5,
+    `limited=${limited} (calls 121-125)`);
+  const otherBrowse = await nc.call('lf_market_browse', { limit: 5 });
+  check('rate limit is per account (another account still browses)', otherBrowse?.ok === true,
+    JSON.stringify(otherBrowse).slice(0, 120));
+  sp.close();
 
   sc.close();
   bc.close();

@@ -16,6 +16,22 @@ Suspected exposure → stop, rotate the credential (history rewrite alone does n
 Production deploys, paid services and credential decisions require explicit owner approval.
 
 
+## 2026-12-30 - economy RPC rate limit
+
+Transfer / trade / market RPCs now share a fixed-window rate limit: **120 requests per 60 s per
+account** (`lf_transfer_credits`, `lf_trade_offer/accept/cancel`, `lf_market_list/browse/buy/
+cancel/my_listings`). The counter lives in Nakama storage collection `lf_ratelimit` (key = account
+id) because Nakama's JS runtime freezes module-level bindings and runs a pool of VMs, so an
+in-memory counter is neither writable nor shared. The bucket write is best-effort (a CAS conflict
+on a concurrent call is ignored — the limiter fails open); over-limit calls return
+`{ok:false, error:'rate_limited', message:'too many economy requests; retry shortly'}` and do not
+write. First attempt with module-level state failed in the runtime with `TypeError: Cannot assign
+to read only property` — recorded so nobody retries it. Verified by `nakama_market_smoke.mjs`
+checks 59-61 (fresh account: first 120 requests allowed, 121-125 `rate_limited`, another account
+unaffected) and a full runner pass (7 suites / 190 checks). Limits: per account only (no per-IP),
+fixed window (burst at the window edge is possible), state is a database record per account
+(one read + one write per economy call), not a substitute for an edge rate limiter.
+
 ## 2026-12-30 - Frontier Exchange market RPCs (backend)
 
 Five new Nakama RPCs (`lf_market_list`, `lf_market_browse`, `lf_market_buy`, `lf_market_cancel`,
