@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 2026-12-30 - packaged T-212 candidate 2-client harness fails 21/27 then 22/27: host persistence offline after startup auth socket error (T-215, KI-047)
+- The T-214 package (exe 17:08:54, pak 17:39:33) was harnessed for the first time (`.git/harness_pkg212.md` 21/27; retry `.git/harness_pkg212b.md` 22/27), 0 fatal/ensure.
+- Both runs: host log `Nakama auth failed: socket error:` -> `Persistence offline for char_Krishna-81EB8CE19089: socket error:` at 12:42:15 / 13:02:20 UTC; clients sign in fine; only 2 `Persistence ready for` lines instead of 3. `HandleAuthResult` sets Failed and never retries.
+- With the host offline, the trade check only has the two clients; the accept/cancel wire probes need another funded player and drain the second client's single credit - run 1 accept failed, run 2 accept passed then cancel failed (`no other funded player to raise the offer`). Dev Nakama was healthy (StartedAt 11:05Z, 0 restarts, no log entries at failure times).
+- Recorded KI-047; suggested fix: bounded auth retry in `ULFPersistenceComponent` (not implemented this round). Audit `Documentation/AUDITS/2026-12-30-packaged-harness-host-auth-failure.md`.
+
 ## 2026-12-30 - packaged candidate refreshed with the T-212 UI render fix; packaged account E2E, 7-shot QA, headless 19/0 (T-214)
 - `Dist\Windows` rebuilt 17:39 from the 17:08:54 exe (pak 17:39, 10.2 MB; previous package kept as `Dist\Windows_2026-12-30_1715_prev`); packaged exe SHA-256 `c67fc6ab...7068c38f` identical to the dev exe.
 - Packaged `-lfaccounttest` PASS (fresh account -> create `char_cacd1ef422d8` 'Pathfinder' -> saved seq 2); packaged `-lfvisualqa` 7 shots incl. `06_spawn_hud` + `07_inventory_panel` (ui=yes); packaged `-lfautotest` headless 0 Fatal/Ensure, world restored 9 structures / 9 settlements seq 2456, authority 19/0, build 4/0 seq 2458, demolish 3/0, discovery 3/0 (A-C, D skipped), First Light + Foothold, Aether Bloom + Salvage Rush windows ran.
