@@ -46,8 +46,10 @@ Server targets — see KI-007).
 - **World**: `lf_world` key `world_main` under the system user, writable only by the world-server
   account (`lf_save_world` / `lf_load_world`); contains structures, settlements and the world-event
   schedule. Debounced saves, flush on shutdown, restore on boot.
-- **Trade / market / chat**: `lf_trade` (two-party escrow), `lf_market` (Frontier Exchange
-  listings, `permissionRead` public), `lf_chat` key `chat_main` (bounded archive, 200 messages).
+- **Trade / market / guilds / chat**: `lf_trade` (two-party escrow), `lf_market` (Frontier Exchange
+  listings, `permissionRead` public), `lf_guild` (shared guild records, public read) +
+  `lf_guild_member` (per-account membership pointer), `lf_ratelimit` (economy RPC fixed-window
+  counters, one per account), `lf_chat` key `chat_main` (bounded archive, 200 messages).
 - **Audit**: `lf_audit_log` SQL table (best effort, never fails a committed write).
 - **Auth**: email accounts via Nakama; `ULFLocalPlayer` provides a persisted dev identity for
   guest play; account flows use `lf_list_characters` / `lf_create_character`.

@@ -18,7 +18,7 @@ in [`TASK_REGISTRY.md`](TASK_REGISTRY.md), with release gates in
 | 6 Settlement building | habitat + Aether Beacon placement, cost, ownership, demolish + half refund, persistence, territory registry | Partial — no storage/power/processing/members |
 | 7 Economy | credits, harvest bounty, kiosk sinks, two-party trade escrow, **Frontier Exchange market backend (2026-12-30)**, economyRevision guard, audit log | Core verified; market has no in-game UI yet |
 | 8 Missions / narrative | 7-contract Frontier Contracts chain, discovery lore, survey completion bonus, settlement founding announcements | Verified (server-side completion, persisted) |
-| 9 Social | global chat relay + archive + local mute + `/tell` private messages, trade panel, social panel | Partial — no parties/guilds/friends list/moderation UI |
+| 9 Social | global chat relay + archive + local mute + `/tell` private messages + `/reply` + PM HUD toast, trade panel, social panel, **Frontier Guilds backend (2026-12-30: create/join/leave/kick/info/list, cap 16)** | Partial — guilds backend only (no UI); no party system, friends list, guild chat channel or moderation UI |
 | 10 Combat | predator attacks, damage, health regen, medkit, respawn | Minimal (survival-loop combat only) |
 | 11 World events | Aether Bloom / Salvage Rush rotation, persisted schedule, chat announcements, HUD countdown | Verified |
 | 12-14 Visual quality / animation / audio | Blender-authored meshes + synthesized audio, imported + cooked; visual lighting/texture pass in flight | **In progress — the weakest gate (KI-011)** |

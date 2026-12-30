@@ -16,6 +16,22 @@ Suspected exposure → stop, rotate the credential (history rewrite alone does n
 Production deploys, paid services and credential decisions require explicit owner approval.
 
 
+## 2026-12-30 - Frontier Guilds RPCs (backend)
+
+Seven new Nakama RPCs (`lf_guild_create/info/list/my/join/leave/kick`) implement persisted player
+guilds: shared guild records in `lf_guild` (owner = system user, key = guildId, public read) and a
+per-account membership pointer in `lf_guild_member`. The guild record is the single source of
+truth and is only ever written compare-and-swap; the pointer is written after the guild write and
+is self-healing (a pointer whose guild is gone or no longer lists the caller is cleared on the next
+read/join). Rules: founder must own the character used; ids safe-bounded; name 1-32 chars with
+control characters stripped/collapsed; tag 2-5 `[A-Z0-9]` unique; one guild per account; cap 16
+members (`guild_full`); only the leader may kick (never self); leader leaving auto-promotes the
+next member; last member leaving disbands and frees the tag; `guildId` is an idempotency key.
+Audit rows `guild_create/join/leave/kick`. Verified `nakama_guild_smoke.mjs` 53/53 (incl. the
+16-member cap and full cleanup), default runner 8 suites / 256 checks, fresh isolated stack
+--world 11 suites / 315 checks. Limits: no in-game UI, not covered by the economy rate limiter,
+no invites/guild bank/ranks/chat channel. Evidence: `AUDITS/2026-12-30-frontier-guilds-backend.md`.
+
 ## 2026-12-30 - economy RPC rate limit
 
 Transfer / trade / market RPCs now share a fixed-window rate limit: **120 requests per 60 s per

@@ -14,19 +14,22 @@ raw reports: [`AUDITS/`](AUDITS/).
 | Integration/nakama_economy_smoke.mjs | 18 | PASS |
 | Integration/nakama_trade_smoke.mjs | 56 | PASS |
 | Integration/nakama_market_smoke.mjs (new 2026-12-30) | 61 | PASS |
+| Integration/nakama_guild_smoke.mjs (new 2026-12-30) | 53 | PASS |
 | Integration/nakama_characters_smoke.mjs | 22 | PASS |
 | Integration/nakama_missions_smoke.mjs | 11 | PASS |
 | Security/nakama_authorization_probe.mjs | 14 | PASS |
-| **Total** | **203** | **7 suites passed, 0 failed** |
+| **Total** | **256** | **8 suites passed, 0 failed** |
 
 World/chat suites (`nakama_world_smoke` 25, `nakama_world_event_smoke` 15, `nakama_chat_smoke` 19)
 are opt-in (`--world`) because they rewrite the shared world/chat documents. Verified on a fresh
 isolated disposable stack (`docker compose -p lfci2 -f .git/ci_fresh_compose_market.yml up -d --wait`,
-alternate ports, `--env-file .env`, torn down with `down -v`) on 2026-12-30: **10 suites, 262
-checks, 0 failed** (log `.git/fresh_stack_world_suites_2026-12-30.log`) — the first full --world
-chain run after the market + rate-limit backend changes. NOTE: an earlier `--world` run on
-2026-12-28 reported 9 suites because the market suite did not exist yet; the trade suite has also
-grown from 43 to 56 checks since the older doc text.
+alternate ports, `--env-file .env`, torn down with `down -v`) on 2026-12-30: **11 suites, 315
+checks, 0 failed** after Frontier Guilds landed (log `.git/fresh_stack_world_suites_guilds_2026-12-30b.log`;
+the 10-suite / 262-check run before guilds is in `.git/fresh_stack_world_suites_2026-12-30.log`).
+One earlier fresh-stack attempt the same day failed trade + market at `authenticate` with
+`fetch failed` timeouts while a concurrent Unreal build was hammering the machine; the immediate
+re-run on a fresh stack was 11/11, so it is recorded as a machine-load flake, not a backend fault.
+NOTE: the trade suite has 56 checks (the old 43-check text was stale).
 Market restart survival verified separately: listing created -> `docker compose restart nakama` ->
 browse still lists it -> buy succeeds (buyer 30 -> 23 credits, +2 LumenSeed).
 

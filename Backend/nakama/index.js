@@ -785,12 +785,14 @@ var health = function (ctx, logger, nk, payload) {
     return JSON.stringify({
         ok: true,
         module: 'livingfrontier-persistence',
-        version: 7,
+        version: 8,
         collection: COLLECTION,
         ledger: LEDGER_COLLECTION,
         trades: TRADE_COLLECTION,
         market: MARKET_COLLECTION,
         marketRpc: true,
+        guilds: GUILD_COLLECTION,
+        guildRpc: true,
         chat: CHAT_COLLECTION,
         chatModeration: true
     });
@@ -1990,6 +1992,450 @@ var marketMyListings = function (ctx, logger, nk, payload) {
     return JSON.stringify({ ok: true, count: Math.min(out.length, MAX_MARKET_BROWSE), listings: out.slice(0, MAX_MARKET_BROWSE) });
 };
 
+// ---------------------------------------------------------------------------------------------
+// Frontier Guilds: persisted player organizations (backend, 2026-12-30)
+//
+//   lf_guild_create  { guildId, name, tag, characterId }   founder creates a guild (idempotency key)
+//   lf_guild_info    { guildId }                            public guild sheet (members, leader)
+//   lf_guild_list    {}                                     up to 50 guild summaries
+//   lf_guild_my      {}                                     the caller's guild (pointer lookup)
+//   lf_guild_join    { guildId, characterId }               join an open guild (cap 16 members)
+//   lf_guild_leave   { guildId }                            leave; leader auto-promotes the next member;
+//                                                           the last member leaving disbands the guild
+//   lf_guild_kick    { guildId, targetUserId }              leader removes a member
+//
+// Storage model:
+//   lf_guild        one shared record per guild (SYSTEM_USER_ID, key = guildId, public read)
+//   lf_guild_member one pointer per account (userId, key 'guild' -> { guildId, joinedAt })
+// The guild record is the single source of truth and is always written compare-and-swap (version),
+// so concurrent joins/kicks cannot lose a member. The pointer record is a lookup index; pointer
+// writes/deletes happen after the guild write and are self-healing: a pointer whose guild is gone
+// or no longer lists the caller is treated as "not in a guild" and cleared on the next read/join.
+// ---------------------------------------------------------------------------------------------
+
+var GUILD_COLLECTION = 'lf_guild';
+var GUILD_MEMBER_COLLECTION = 'lf_guild_member';
+var GUILD_MEMBER_KEY = 'guild';
+var MAX_GUILD_MEMBERS = 16;
+var MAX_GUILD_NAME = 32;
+var MAX_GUILD_LIST = 50;
+var GUILD_TAG_PATTERN = /^[A-Z0-9]{2,5}$/;
+
+function normalizeGuildText(raw, maxLength) {
+    if (typeof raw !== 'string') {
+        return null;
+    }
+    // strip control characters, collapse whitespace, trim
+    var cleaned = raw.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (cleaned.length < 1 || cleaned.length > maxLength) {
+        return null;
+    }
+    return cleaned;
+}
+
+function readGuild(nk, guildId) {
+    var records = nk.storageRead([{
+        collection: GUILD_COLLECTION,
+        key: guildId,
+        userId: SYSTEM_USER_ID
+    }]);
+    return records.length > 0 ? records[0] : null;
+}
+
+function readGuildPointer(nk, userId) {
+    var records = nk.storageRead([{
+        collection: GUILD_MEMBER_COLLECTION,
+        key: GUILD_MEMBER_KEY,
+        userId: userId
+    }]);
+    return records.length > 0 ? records[0] : null;
+}
+
+function publicGuild(v) {
+    var members = [];
+    var list = v.members || [];
+    for (var i = 0; i < list.length; i++) {
+        members.push({
+            name: list[i].name,
+            role: list[i].role,
+            characterId: list[i].characterId,
+            joinedAt: list[i].joinedAt || 0
+        });
+    }
+    return {
+        guildId: v.guildId,
+        name: v.name,
+        tag: v.tag,
+        leaderName: v.leaderName || '',
+        memberCount: members.length,
+        maxMembers: MAX_GUILD_MEMBERS,
+        createdAt: v.createdAt || 0,
+        members: members
+    };
+}
+
+function findGuildMember(guild, userId) {
+    var list = guild.members || [];
+    for (var i = 0; i < list.length; i++) {
+        if (list[i].userId === userId) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+var guildCreate = function (ctx, logger, nk, payload) {
+    var parsed;
+    try {
+        parsed = JSON.parse(payload);
+    } catch (e) {
+        return JSON.stringify(fail('invalid_json', 'payload is not valid JSON'));
+    }
+    if (!parsed || typeof parsed !== 'object') {
+        return JSON.stringify(fail('invalid_payload', 'payload must be a JSON object'));
+    }
+    if (!isSafeId(parsed.guildId)) {
+        return JSON.stringify(fail('invalid_guild_id', 'guildId must match [A-Za-z0-9_-]{1,40}'));
+    }
+    var name = normalizeGuildText(parsed.name, MAX_GUILD_NAME);
+    if (name === null) {
+        return JSON.stringify(fail('invalid_name', 'name must be 1-' + MAX_GUILD_NAME + ' printable characters'));
+    }
+    if (typeof parsed.tag !== 'string' || !GUILD_TAG_PATTERN.test(parsed.tag.trim().toUpperCase())) {
+        return JSON.stringify(fail('invalid_tag', 'tag must be 2-5 letters or digits'));
+    }
+    var tag = parsed.tag.trim().toUpperCase();
+    if (!isSafeId(parsed.characterId)) {
+        return JSON.stringify(fail('invalid_character_id', 'characterId must match [A-Za-z0-9_-]{1,40}'));
+    }
+
+    var existing = readGuild(nk, parsed.guildId);
+    if (existing) {
+        if (existing.value.leaderUserId === ctx.userId) {
+            return JSON.stringify({ ok: true, applied: false, duplicate: true, guildId: parsed.guildId, tag: existing.value.tag });
+        }
+        return JSON.stringify(fail('guild_exists', 'a different guild already uses this guildId'));
+    }
+
+    var pointer = readGuildPointer(nk, ctx.userId);
+    if (pointer && pointer.value && pointer.value.guildId) {
+        var current = readGuild(nk, pointer.value.guildId);
+        if (current && findGuildMember(current.value, ctx.userId) >= 0) {
+            return JSON.stringify(fail('already_in_guild', 'leave your current guild first'));
+        }
+        // stale pointer (guild gone or caller not a member): clear it and continue
+        try {
+            nk.storageDelete([{ collection: GUILD_MEMBER_COLLECTION, key: GUILD_MEMBER_KEY, userId: ctx.userId, version: pointer.version }]);
+        } catch (e) { /* self-heals on the next read */ }
+    }
+
+    var character = readCharacter(nk, ctx.userId, parsed.characterId);
+    if (!character) {
+        return JSON.stringify(fail('character_not_found', 'character must exist and belong to this account'));
+    }
+
+    var all = storageListToArray(nk.storageList(null, GUILD_COLLECTION, 100));
+    for (var i = 0; i < all.length; i++) {
+        var v = all[i].value || {};
+        if (v.tag === tag) {
+            return JSON.stringify(fail('tag_taken', 'guild tag ' + tag + ' is already in use'));
+        }
+    }
+
+    var now = Math.floor(Date.now() / 1000);
+    var memberName = (character.value && character.value.name) ? character.value.name : 'Pilot';
+    var guild = {
+        guildId: parsed.guildId,
+        name: name,
+        tag: tag,
+        leaderUserId: ctx.userId,
+        leaderName: memberName,
+        members: [{
+            userId: ctx.userId,
+            characterId: parsed.characterId,
+            name: memberName,
+            role: 'leader',
+            joinedAt: now
+        }],
+        createdAt: now
+    };
+
+    try {
+        nk.storageWrite([
+            {
+                collection: GUILD_MEMBER_COLLECTION, key: GUILD_MEMBER_KEY, userId: ctx.userId,
+                value: { guildId: parsed.guildId, joinedAt: now }, version: '*', permissionRead: 1, permissionWrite: 0
+            },
+            {
+                collection: GUILD_COLLECTION, key: parsed.guildId, userId: SYSTEM_USER_ID,
+                value: guild, version: '*', permissionRead: 2, permissionWrite: 0
+            }
+        ]);
+    } catch (e) {
+        logger.warn('lf_guild_create failed for %s: %s', parsed.guildId, e);
+        return JSON.stringify(fail('conflict', 'concurrent write detected; reload and retry'));
+    }
+
+    audit(logger, nk, ctx.userId, parsed.characterId, -1, 'guild_create:' + parsed.guildId);
+    return JSON.stringify({ ok: true, applied: true, guildId: parsed.guildId, name: name, tag: tag, memberCount: 1 });
+};
+
+var guildInfo = function (ctx, logger, nk, payload) {
+    var parsed;
+    try {
+        parsed = JSON.parse(payload);
+    } catch (e) {
+        return JSON.stringify(fail('invalid_json', 'payload is not valid JSON'));
+    }
+    if (!parsed || typeof parsed !== 'object' || !isSafeId(parsed.guildId)) {
+        return JSON.stringify(fail('invalid_guild_id', 'guildId must match [A-Za-z0-9_-]{1,40}'));
+    }
+    var rec = readGuild(nk, parsed.guildId);
+    if (!rec) {
+        return JSON.stringify({ ok: true, found: false });
+    }
+    return JSON.stringify({ ok: true, found: true, guild: publicGuild(rec.value) });
+};
+
+var guildList = function (ctx, logger, nk, payload) {
+    var all = storageListToArray(nk.storageList(null, GUILD_COLLECTION, 100));
+    var out = [];
+    for (var i = 0; i < all.length; i++) {
+        var v = all[i].value || {};
+        if (!v.guildId) continue;
+        out.push({
+            guildId: v.guildId,
+            name: v.name,
+            tag: v.tag,
+            leaderName: v.leaderName || '',
+            memberCount: (v.members || []).length,
+            createdAt: v.createdAt || 0
+        });
+    }
+    out.sort(function (a, b) {
+        if (b.memberCount !== a.memberCount) return b.memberCount - a.memberCount;
+        if (a.createdAt !== b.createdAt) return a.createdAt - b.createdAt;
+        return a.guildId < b.guildId ? -1 : (a.guildId > b.guildId ? 1 : 0);
+    });
+    return JSON.stringify({ ok: true, total: out.length, count: Math.min(out.length, MAX_GUILD_LIST), guilds: out.slice(0, MAX_GUILD_LIST) });
+};
+
+var guildMy = function (ctx, logger, nk, payload) {
+    var pointer = readGuildPointer(nk, ctx.userId);
+    if (!pointer || !pointer.value || !pointer.value.guildId) {
+        return JSON.stringify({ ok: true, inGuild: false });
+    }
+    var rec = readGuild(nk, pointer.value.guildId);
+    if (!rec || findGuildMember(rec.value, ctx.userId) < 0) {
+        // stale pointer: best-effort cleanup
+        try {
+            nk.storageDelete([{ collection: GUILD_MEMBER_COLLECTION, key: GUILD_MEMBER_KEY, userId: ctx.userId, version: pointer.version }]);
+        } catch (e) { /* ignore */ }
+        return JSON.stringify({ ok: true, inGuild: false });
+    }
+    return JSON.stringify({ ok: true, inGuild: true, guild: publicGuild(rec.value) });
+};
+
+var guildJoin = function (ctx, logger, nk, payload) {
+    var parsed;
+    try {
+        parsed = JSON.parse(payload);
+    } catch (e) {
+        return JSON.stringify(fail('invalid_json', 'payload is not valid JSON'));
+    }
+    if (!parsed || typeof parsed !== 'object' || !isSafeId(parsed.guildId) || !isSafeId(parsed.characterId)) {
+        return JSON.stringify(fail('invalid_payload', 'guildId and characterId must match [A-Za-z0-9_-]{1,40}'));
+    }
+
+    var pointer = readGuildPointer(nk, ctx.userId);
+    if (pointer && pointer.value && pointer.value.guildId) {
+        var current = readGuild(nk, pointer.value.guildId);
+        if (current && findGuildMember(current.value, ctx.userId) >= 0) {
+            if (pointer.value.guildId === parsed.guildId) {
+                return JSON.stringify({ ok: true, applied: false, duplicate: true, guildId: parsed.guildId });
+            }
+            return JSON.stringify(fail('already_in_guild', 'leave your current guild first'));
+        }
+        // stale pointer: clear and continue
+        try {
+            nk.storageDelete([{ collection: GUILD_MEMBER_COLLECTION, key: GUILD_MEMBER_KEY, userId: ctx.userId, version: pointer.version }]);
+            pointer = null;
+        } catch (e) { pointer = null; }
+    }
+
+    var rec = readGuild(nk, parsed.guildId);
+    if (!rec) {
+        return JSON.stringify(fail('guild_not_found', 'no such guild'));
+    }
+    var guild = rec.value;
+    if (!guild.members) guild.members = [];
+    if (findGuildMember(guild, ctx.userId) >= 0) {
+        return JSON.stringify(fail('already_member', 'already a member of this guild'));
+    }
+    if (guild.members.length >= MAX_GUILD_MEMBERS) {
+        return JSON.stringify(fail('guild_full', 'guild has reached ' + MAX_GUILD_MEMBERS + ' members'));
+    }
+    var character = readCharacter(nk, ctx.userId, parsed.characterId);
+    if (!character) {
+        return JSON.stringify(fail('character_not_found', 'character must exist and belong to this account'));
+    }
+    var now = Math.floor(Date.now() / 1000);
+    guild.members.push({
+        userId: ctx.userId,
+        characterId: parsed.characterId,
+        name: (character.value && character.value.name) ? character.value.name : 'Pilot',
+        role: 'member',
+        joinedAt: now
+    });
+
+    try {
+        nk.storageWrite([
+            {
+                collection: GUILD_COLLECTION, key: parsed.guildId, userId: SYSTEM_USER_ID,
+                value: guild, version: rec.version, permissionRead: 2, permissionWrite: 0
+            },
+            {
+                collection: GUILD_MEMBER_COLLECTION, key: GUILD_MEMBER_KEY, userId: ctx.userId,
+                value: { guildId: parsed.guildId, joinedAt: now }, version: '*', permissionRead: 1, permissionWrite: 0
+            }
+        ]);
+    } catch (e) {
+        logger.warn('lf_guild_join failed for %s: %s', parsed.guildId, e);
+        return JSON.stringify(fail('conflict', 'concurrent write detected; reload and retry'));
+    }
+    audit(logger, nk, ctx.userId, parsed.characterId, -1, 'guild_join:' + parsed.guildId);
+    return JSON.stringify({ ok: true, applied: true, guildId: parsed.guildId, memberCount: guild.members.length });
+};
+
+var guildLeave = function (ctx, logger, nk, payload) {
+    var parsed;
+    try {
+        parsed = JSON.parse(payload);
+    } catch (e) {
+        return JSON.stringify(fail('invalid_json', 'payload is not valid JSON'));
+    }
+    if (!parsed || typeof parsed !== 'object' || !isSafeId(parsed.guildId)) {
+        return JSON.stringify(fail('invalid_guild_id', 'guildId must match [A-Za-z0-9_-]{1,40}'));
+    }
+
+    var pointer = readGuildPointer(nk, ctx.userId);
+    if (!pointer || !pointer.value || pointer.value.guildId !== parsed.guildId) {
+        return JSON.stringify(fail('not_in_guild', 'you are not a member of that guild'));
+    }
+    var rec = readGuild(nk, parsed.guildId);
+    if (!rec) {
+        // guild vanished: clear the pointer
+        try {
+            nk.storageDelete([{ collection: GUILD_MEMBER_COLLECTION, key: GUILD_MEMBER_KEY, userId: ctx.userId, version: pointer.version }]);
+        } catch (e) { /* ignore */ }
+        return JSON.stringify({ ok: true, left: true, disbanded: true });
+    }
+    var guild = rec.value;
+    if (!guild.members) guild.members = [];
+    var idx = findGuildMember(guild, ctx.userId);
+    if (idx < 0) {
+        try {
+            nk.storageDelete([{ collection: GUILD_MEMBER_COLLECTION, key: GUILD_MEMBER_KEY, userId: ctx.userId, version: pointer.version }]);
+        } catch (e) { /* ignore */ }
+        return JSON.stringify(fail('not_in_guild', 'you are not a member of that guild'));
+    }
+    var wasLeader = guild.members[idx].role === 'leader';
+    guild.members.splice(idx, 1);
+    var disbanded = guild.members.length === 0;
+    var newLeaderName = '';
+    if (!disbanded && wasLeader) {
+        guild.members[0].role = 'leader';
+        guild.leaderUserId = guild.members[0].userId;
+        guild.leaderName = guild.members[0].name;
+        newLeaderName = guild.members[0].name;
+    }
+
+    try {
+        if (disbanded) {
+            nk.storageDelete([{ collection: GUILD_COLLECTION, key: parsed.guildId, userId: SYSTEM_USER_ID, version: rec.version }]);
+        } else {
+            nk.storageWrite([{
+                collection: GUILD_COLLECTION, key: parsed.guildId, userId: SYSTEM_USER_ID,
+                value: guild, version: rec.version, permissionRead: 2, permissionWrite: 0
+            }]);
+        }
+    } catch (e) {
+        logger.warn('lf_guild_leave failed for %s: %s', parsed.guildId, e);
+        return JSON.stringify(fail('conflict', 'concurrent write detected; reload and retry'));
+    }
+    // The guild write above is authoritative; a failed pointer delete self-heals on the next read.
+    try {
+        nk.storageDelete([{ collection: GUILD_MEMBER_COLLECTION, key: GUILD_MEMBER_KEY, userId: ctx.userId, version: pointer.version }]);
+    } catch (e) { /* self-heals via lf_guild_my / lf_guild_join */ }
+
+    audit(logger, nk, ctx.userId, guild.leaderUserId || 'guild', -1, 'guild_leave:' + parsed.guildId);
+    return JSON.stringify({
+        ok: true,
+        left: true,
+        disbanded: disbanded,
+        guildId: parsed.guildId,
+        memberCount: guild.members.length,
+        newLeaderName: newLeaderName
+    });
+};
+
+var guildKick = function (ctx, logger, nk, payload) {
+    var parsed;
+    try {
+        parsed = JSON.parse(payload);
+    } catch (e) {
+        return JSON.stringify(fail('invalid_json', 'payload is not valid JSON'));
+    }
+    if (!parsed || typeof parsed !== 'object' || !isSafeId(parsed.guildId) || !isValidUserId(parsed.targetUserId)) {
+        return JSON.stringify(fail('invalid_payload', 'guildId and targetUserId are required'));
+    }
+    if (parsed.targetUserId === ctx.userId) {
+        return JSON.stringify(fail('cannot_kick_self', 'use lf_guild_leave to leave the guild'));
+    }
+
+    var rec = readGuild(nk, parsed.guildId);
+    if (!rec) {
+        return JSON.stringify(fail('guild_not_found', 'no such guild'));
+    }
+    var guild = rec.value;
+    if (!guild.members) guild.members = [];
+    var callerIdx = findGuildMember(guild, ctx.userId);
+    if (callerIdx < 0) {
+        return JSON.stringify(fail('not_in_guild', 'you are not a member of that guild'));
+    }
+    if (guild.members[callerIdx].role !== 'leader') {
+        return JSON.stringify(fail('not_leader', 'only the guild leader may kick a member'));
+    }
+    var targetIdx = findGuildMember(guild, parsed.targetUserId);
+    if (targetIdx < 0) {
+        return JSON.stringify(fail('member_not_found', 'that account is not a member of this guild'));
+    }
+    guild.members.splice(targetIdx, 1);
+
+    try {
+        nk.storageWrite([{
+            collection: GUILD_COLLECTION, key: parsed.guildId, userId: SYSTEM_USER_ID,
+            value: guild, version: rec.version, permissionRead: 2, permissionWrite: 0
+        }]);
+    } catch (e) {
+        logger.warn('lf_guild_kick failed for %s: %s', parsed.guildId, e);
+        return JSON.stringify(fail('conflict', 'concurrent write detected; reload and retry'));
+    }
+    // Remove the kicked account's pointer (best effort; self-heals if this fails).
+    try {
+        var targetPointer = readGuildPointer(nk, parsed.targetUserId);
+        if (targetPointer && targetPointer.value && targetPointer.value.guildId === parsed.guildId) {
+            nk.storageDelete([{
+                collection: GUILD_MEMBER_COLLECTION, key: GUILD_MEMBER_KEY,
+                userId: parsed.targetUserId, version: targetPointer.version
+            }]);
+        }
+    } catch (e) { /* self-heals */ }
+
+    audit(logger, nk, ctx.userId, guild.leaderUserId || 'guild', -1, 'guild_kick:' + parsed.guildId);
+    return JSON.stringify({ ok: true, kicked: true, guildId: parsed.guildId, memberCount: guild.members.length });
+};
+
 function InitModule(ctx, logger, nk, initializer) {
     initializer.registerRpc('lf_health', health);
     initializer.registerRpc('lf_save_character', saveCharacter);
@@ -2005,10 +2451,17 @@ function InitModule(ctx, logger, nk, initializer) {
     initializer.registerRpc('lf_market_buy', marketBuy);
     initializer.registerRpc('lf_market_cancel', marketCancel);
     initializer.registerRpc('lf_market_my_listings', marketMyListings);
+    initializer.registerRpc('lf_guild_create', guildCreate);
+    initializer.registerRpc('lf_guild_info', guildInfo);
+    initializer.registerRpc('lf_guild_list', guildList);
+    initializer.registerRpc('lf_guild_my', guildMy);
+    initializer.registerRpc('lf_guild_join', guildJoin);
+    initializer.registerRpc('lf_guild_leave', guildLeave);
+    initializer.registerRpc('lf_guild_kick', guildKick);
     initializer.registerRpc('lf_save_world', saveWorld);
     initializer.registerRpc('lf_load_world', loadWorld);
     initializer.registerRpc('lf_chat_load', chatLoad);
     initializer.registerRpc('lf_chat_append', chatAppend);
     initializer.registerRpc('lf_chat_delete', chatDelete);
-    logger.info('THE LIVING FRONTIER persistence module loaded (v7: + Frontier Exchange market).');
+    logger.info('THE LIVING FRONTIER persistence module loaded (v8: + Frontier Guilds).');
 }
