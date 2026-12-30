@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 2026-12-30 - T-187 harness gate cleared: 2-client harness 27/27 on the terrain-fixed world (T-197)
+- My 2-client harness run `.git/harness_r130.md` (13:58:16, 2 clients, 100 s, exe 13:44:04 cooked build with the terrain WIP): **27 PASS / 0 FAIL** - authority 19/0, client->server RPC probe PASS (client-originated ServerInteract harvest), demolish RPC, in-game trade + all trade wire probes, chat + private-message wire probes, sprint, all panel/settings probes, world event. Server log pawn grounded at the probe node (Z=98.15) and 0 fatal/ensure.
+- Consistent with the other agent's T-194 (2-client 27/27 on exe 13:59:24) and T-196 (15-client 27/27); the terrain/spawn-pad work is committed as T-195 (`e9d051d`).
+- Still not verified: the respawn toast itself has no log line and was not observed on screen; the server respawn path runs (authority check 14).
+
 ## 2026-12-30 - 15-client scaling revalidated on exe 13:59:24: 27/27 gates, 15/15 joined after 56 s (T-196)
 - 15-client 100 s harness on exe **13:59:24** (built from the shared tree; spawn-pad/terrain code now committed as T-195 `e9d051d`): **27/27 gates PASS**, **15/15** `Join succeeded`, welcomed after 56 s startup wait, client ticks 270-271, server authority **19/0**, discovery self-check **A-G 7/0**, 15/15 client inventory writes refused. RPC probe PASS (ServerInteract at Z=98.15 -> `LFResourceNode_2147482194`, harvests 1 -> 2), In-game trade PASS (`offerer 1887 -> 1886, partner 70 -> 71`), all trade/chat/private-message wire probes PASS, all panel probes PASS, world event chat PASS. Report `Documentation/AUDITS/2026-12-30-scaling-15client-exe1359.md`.
 - This is the latest verified 15-client pass (previous T-179 exe 10:35:21, 26/26) and validates the private-message wire gate / terrain fix at 15 clients. 2-client 27/27 on the same exe (T-194); full Unreal automation 13/13 on exe 13:44:04 (T-192). Not asserted: >15 clients (25-client KI-004), dedicated-server target (KI-007). No code was changed in this task.

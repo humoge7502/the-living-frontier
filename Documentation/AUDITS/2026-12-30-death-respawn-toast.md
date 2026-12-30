@@ -49,3 +49,13 @@ no message at all saying they had died or where they respawned. This adds the mi
 ## Follow-up (13:36) - harness re-run on the rebuilt exe
 
 The other agent rebuilt the Game target at 12:57:57 with their terrain update (SM_BasinTerrain /`LandingBasin` map, `LFBlockoutGenerator.cpp`). A 2-client harness run on that exe (`.git/harness_r129.md`) is still **17 PASS / 10 FAIL**: same `RPC PROBE FAILED - probe armed but no harvest arrived` first failure, same chain; server log `ServerInteract: pawn ... at V(..., Z=-2033.74) resolved target 'none'` (pawn Z oscillating around the ground: -99, -2033, -552, +53) - the terrain collision is still not working. The other agent recorded the same result in their T-189 run-4 commit (`181e32b`: exe 12:57:57 still 17/27, pawn Z -2190.15, terrain collision still blocked). T-187's harness verification stays owed until the world collision works; nothing in this run is attributable to the respawn toast.
+
+## Follow-up (14:25) - harness gate cleared after the terrain fix
+
+The terrain collision work was fixed and committed by the other agent (T-195, `e9d051d`: authored `SM_BasinTerrain` heightfield + hidden spawn pad under the landing site that holds the pawn while the terrain collision bulk data streams in on a cooked build). On that world:
+
+- **My 2-client harness run** (`.git/harness_r130.md`, 2026-12-30 13:58:16, 2 clients, 100 s, exe 13:44:04, cooked build containing the terrain WIP): **27 PASS / 0 FAIL**. Authority 19/0; client->server RPC probe PASS (client-originated `ServerInteract` produced an authoritative harvest); demolish RPC PASS; in-game trade + all three trade wire probes PASS; chat + private-message wire probes PASS; sprint PASS; every panel/settings/HUD-scale probe PASS; world event announcement PASS. Server log: `LF ServerInteract: pawn 'LivingFrontierCharacter_2147482082' at V(X=-8991.74, Y=-5392.00, Z=98.15) resolved target 'LFResource...'` (the pawn is grounded at the probe node now, instead of Z -1560 / -2033), and **0** `Fatal error` / `Ensure condition`.
+- **The other agent's T-194** records 27/27 on the spawn-pad exe 13:59:24 as well (their run, `Documentation/AUDITS/`).
+- This clears T-187's harness gate: the change is in the passing exe and the full 2-client flow passes with it.
+
+Still not verified: the respawn toast text itself has no log line and was **not observed on screen or in a client log**. The server-side respawn path runs (authority check 14: "respawned 180 cm from the Aether Beacon"), and the replicated `RespawnCount` path is what the HUD tick reads, but "toast shown" remains compile/review evidence only. Limits above still stand.
