@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-12-30 - release checklist truth-sync: market panel (P) and guild panel listed; backend suite counts updated (T-224)
+- Row 6 (social): now lists the in-game Frontier Guilds panel (G, T-220) and the in-game Frontier Exchange panel (P, T-223: wallet line, sell form, browse/buy, my listings/cancel, 30 s refresh) instead of backend-only descriptions.
+- Row 9 (testing): backend counts updated to 8 suites / 267 checks default and fresh-stack `--world` 11 suites / 326 checks (T-210).
+
 ## 2026-12-30 - Frontier Exchange in-game panel (P) + shared backend-RPC plumbing (T-223)
 - New all-C++ `ULFMarketWidget` opened with P: wallet line, SELL (item/count/price + `List item for sale`), BUY (numbered `lf_market_browse` rows + buy by number), MY LISTINGS (`lf_market_my_listings` rows with status + cancel by number), Refresh, Close (P / Esc), 30 s auto-refresh while open.
 - `ALFPlayerController::ServerGuildRpc` generalised to `ServerBackendRpc` (allowlist = 7 `lf_guild_*` + 5 `lf_market_*`; payload <= 512); `ClientBackendReply` / `ConsumeBackendReply` replace the Guild-named pair. Server overwrites acting identity fields (`characterId`, `buyerCharacterId`, `sellerUserId`) from its own persistence component; after a settled market list/buy/cancel it calls `ReloadAfterTrade()`.
