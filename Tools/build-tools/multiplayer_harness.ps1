@@ -26,6 +26,17 @@
 .PARAMETER ReportPath
     Markdown report output. Defaults to Documentation/AUDITS/<date>-multiplayer-harness.md
 
+.PARAMETER ExePath
+    Optional executable to verify. Defaults to the dev Game\Binaries\Win64\LivingFrontier.exe.
+    Pass Dist\Windows\LivingFrontier\Binaries\Win64\LivingFrontier.exe to harness a package.
+
+.PARAMETER CookedLogsPath
+    Optional directory for server/client logs (absolute, or relative to the repo root).
+    Defaults to the dev Game/Saved/Cooked/Windows/LivingFrontier/Saved/Logs tree.
+
+.PARAMETER MapPath
+    Map URL passed to the server. Defaults to LandingBasin; a packaged build can use /Game/Maps/LandingBasin.
+
 .EXAMPLE
     pwsh -File Tools/build-tools/multiplayer_harness.ps1 -ClientCount 2 -RunSeconds 60
 #>
@@ -34,6 +45,9 @@ param(
     [int]$ClientCount = 2,
     [int]$RunSeconds = 60,
     [string]$ReportPath,
+    [string]$ExePath,
+    [string]$CookedLogsPath,
+    [string]$MapPath = 'LandingBasin',
     # A cold start after a full cook measured ~10 s to bind, but a busy machine is slower.
     # Generous by default: waiting longer costs nothing, whereas aborting early wastes the run.
     [int]$ServerStartTimeoutSeconds = 180
@@ -43,8 +57,16 @@ $ErrorActionPreference = 'Stop'
 
 # --- Resolve paths from the repo root rather than assuming the caller's cwd ---
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-$exe = Join-Path $repoRoot 'Game\Binaries\Win64\LivingFrontier.exe'
-$cookedLogs = Join-Path $repoRoot 'Game\Saved\Cooked\Windows\LivingFrontier\Saved\Logs'
+if ($ExePath) {
+    $exe = if ([System.IO.Path]::IsPathRooted($ExePath)) { $ExePath } else { Join-Path $repoRoot $ExePath }
+} else {
+    $exe = Join-Path $repoRoot 'Game\Binaries\Win64\LivingFrontier.exe'
+}
+if ($CookedLogsPath) {
+    $cookedLogs = if ([System.IO.Path]::IsPathRooted($CookedLogsPath)) { $CookedLogsPath } else { Join-Path $repoRoot $CookedLogsPath }
+} else {
+    $cookedLogs = Join-Path $repoRoot 'Game\Saved\Cooked\Windows\LivingFrontier\Saved\Logs'
+}
 
 if (-not (Test-Path $exe)) {
     throw "Game executable not found: $exe. Build the Game target first (Tools/build-tools/build.ps1)."
@@ -75,7 +97,7 @@ foreach ($l in $clientLogs) { Remove-Item $l -Force -ErrorAction SilentlyContinu
 $commonArgs = @('-log', '-nullrhi', '-unattended', '-nosound', '-windowed', '-ResX=640', '-ResY=480')
 
 Write-Host "== Starting listen server on 7777 ==" -ForegroundColor Cyan
-$serverArgs = @('"LandingBasin?Listen"', '-port=7777', '-lfautotest', '-lfephemeralidentity') + $commonArgs + @("-abslog=$serverLog")
+$serverArgs = @("`"${MapPath}?Listen`"", '-port=7777', '-lfautotest', '-lfephemeralidentity') + $commonArgs + @("-abslog=$serverLog")
 $server = Start-Process -FilePath $exe -ArgumentList $serverArgs -PassThru -WindowStyle Hidden
 Write-Host "   server pid $($server.Id)"
 

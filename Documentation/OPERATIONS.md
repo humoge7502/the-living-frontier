@@ -32,7 +32,7 @@ node Tests/run_backend_suites.mjs            # 6 suites / 136 checks at 2026-12-
 powershell -File Tools/build-tools/multiplayer_harness.ps1 -ClientCount 2 -RunSeconds 100 -ReportPath Documentation/AUDITS/<name>.md
 ```
 The harness stops stale game processes, starts a listen server on 7777 and 2 real clients, and grades 26 gates from
-server/client logs (baseline 2026-12-30: latest 15-client harness **27/27 gates PASS**, 15/15 joined after 56 s, authority 19/0, discovery A-G 7/0 on exe 13:59:24 - T-196 after spawn-pad/terrain fix committed as T-195 e9d051d; 2-client 27/27 on the same exe T-194; 5-/10-client last exe 02:08:03 T-173; automation 13/13 on exe 13:59:24 (re-run 14:31) and 13:44:04 T-192). Other scripts: `Tools/build-tools/package_windows.ps1`
+server/client logs (baseline 2026-12-30: latest dev 15-client harness **27/27**, 15/15 joined after 56 s, authority 19/0, discovery A-G 7/0 on exe 13:59:24 T-196; dev 2-client 27/27 T-194; **packaged Dist** 2-client 27/27 T-200; 5-/10-client last exe 02:08:03 T-173; automation 13/13 on exe 13:59:24 T-198). Other scripts: `Tools/build-tools/package_windows.ps1`
 (package to `Dist/Windows`), `reconnect_test.ps1`, `world_restart_test.ps1`, `demolition_restart_test.ps1`.
 
 ## Backups and restore

@@ -61,9 +61,7 @@ re-runs the packaged verification suite on the actual output.
   evidenced by cooked content + code/tests, not by a listening test.
 - Verified in the dev environment only (local Nakama on the same machine); no clean-machine
   test, no installer. Dedicated-server target still absent (KI-007).
-- The packaged binary was not itself run through the 2-client harness; the staged exe
-  (13:59:24) is the binary the other agent's T-194 (2-client, 27/27) and T-196 (15-client,
-  27/27) harness runs used.
+- **Packaged binary harnessed directly (T-200):** a 2-client 100 s harness on the actual `Dist\Windows` exe/cooked build passed **27/27 gates** (2/2 joined, ticks 119/119, authority 19/0, trade/chat/private-message wire gates PASS; report `2026-12-30-packaged-2client-harness.md`). The 15-client pass remains dev-exe only.
 - Single-player headless covered discovery checks A/B/C only (D..G need another connected
   character and skip).
 - Visual capture takes world shots only; the settings panel is not pictured.
@@ -75,3 +73,8 @@ re-runs the packaged verification suite on the actual output.
 ## Independent binary identity check (T-199 supplement)
 - SHA-256 of Game\Binaries\Win64\LivingFrontier.exe and Dist\Windows\LivingFrontier\Binaries\Win64\LivingFrontier.exe is identical: **74DD7C86F3E4E5243936CAC8E687D9484F82E08462C69DFEA934A709DC818CF0** (both 278.8 MB). The packaged real binary is byte-identical to the dev exe used for the 2-client 27/27 harness (T-194), 15-client 27/27 harness (T-196) and full 13/13 automation (T-198), so the code binaries are the same; this does not replace running the packaged, cooked content through the multiplayer harness (the pak/ucas content is separate from the dev tree).
 - Rechecked the packaged headless log (.git/pkg179_headless.log): authority self-check 18/0 then 19/0, build 4/0, demolish 3/0, discovery 3/0 (A/B/C), position guard PASS, 0 Fatal error/Ensure condition lines. The log ends at tick 329 at 14:44:36 with no final auto-quit marker, after all the self-checks above completed; account E2E is RESULT PASS and visualqa exited 0 with 5 shots. The Failed to load aqProf.dll/VtuneApi.dll/WinPixGpuCapturer.dll lines are optional tool DLLs, not gameplay failures.
+---
+
+## Packaged 2-client harness (T-200)
+- With the new optional -ExePath, -CookedLogsPath and -MapPath parameters, the harness ran against Dist\Windows\LivingFrontier\Binaries\Win64\LivingFrontier.exe and its cooked content (/Game/Maps/LandingBasin?Listen, logs in .git\pkg_harness_logs): **27/27 gates PASS**, 2/2 clients joined after 0 s, client ticks 119/119, server authority **19/0**, RPC probe PASS, In-game trade PASS, public chat + private-message wire probes PASS, all panel probes PASS, world event chat PASS. Report 2026-12-30-packaged-2client-harness.md; packaged exe SHA-256 matches dev.
+- This closes the packaged-binary harness limit for 2 clients; 15-client verification remains dev exe only (T-196). First packaged attempt failed to bind because $MapPath?Listen interpolation evaluated to an empty map argument; fixed to ${MapPath}?Listen before the passing run. Limits unchanged: 25-client KI-004, dedicated-server target KI-007, no installer/clean-machine test.
