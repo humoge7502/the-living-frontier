@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 2026-12-30 - 5-minute 2-client soak PASS on the terrain world (T-207)
+- `soak_test.ps1 -Minutes 5 -ClientCount 2 -SampleSeconds 30` on dev exe **16:05:57**: **PASS** (`.git/soak_r131.md`) - 293 s, 10 samples, 2/2 clients welcomed, **0 fatal/ensure** on server and clients, working set 1079.4 -> 1059.1 MB (-20.3 MB; no growth), DB 13.35 -> 13.37 MB, rows 2183 -> 2187.
+- Caveat: at t=52.8 s the sampler saw 5 processes (another agent's two extra LivingFrontier instances), so the reported peak 2053.9 MB is not this session's footprint; the 3-process samples were 1016-1079 MB.
+- Limits: -nullrhi memory only, no gameplay probes, 5 min / 2 clients, dev machine. Audit `Documentation/AUDITS/2026-12-30-soak-terrain.md`.
+
 ## 2026-12-30 - release checklist truth-sync: social and recovery rows brought up to current evidence (T-206)
 - Row 6 (social): stale "No parties/guilds/friends/PMs/moderation" replaced with the features that actually exist (private messages /tell + /reply with HUD toast, chat mute T-100, chat archive moderation T-102, market RPCs T-181, guilds backend T-197B) and the remaining gaps (no parties/friends/voice/guild in-game UI/full moderation).
 - Row 8 (recovery): stale "no full Postgres restore drill" replaced with the same-host backup/restore drill (T-188: dump -> fresh DB 0 errors, counts+md5 identical, throwaway Nakama served restored world/market) and lf_health v7; no off-host/DR restore or automated crash-recovery test.
