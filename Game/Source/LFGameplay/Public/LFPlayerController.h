@@ -17,6 +17,7 @@ class ULFSocialWidget;
 class ULFCharacterSheetWidget;
 class ULFSettlementWidget;
 class ULFMissionWidget;
+class ULFGuildWidget;
 
 /**
  * Project player controller. Its only addition over APlayerController is the trading panel:
@@ -104,6 +105,27 @@ public:
 	void OpenMission();
 	void CloseMission();
 	bool IsMissionPanelOpen() const;
+
+	/** Frontier Guilds panel (G): opens or closes the local guild panel. */
+	void ToggleGuild();
+	void OpenGuild();
+	void CloseGuild();
+	bool IsGuildPanelOpen() const;
+
+	/**
+	 * Client -> server: runs one Frontier Guilds backend RPC through this player's own Nakama
+	 * session (the server-side persistence component) and answers with ClientGuildReply. The id
+	 * allowlist is deliberate: without it this RPC would be an open proxy to every backend RPC.
+	 */
+	UFUNCTION(Server, Reliable, WithValidation)
+	void ServerGuildRpc(int32 InRequestId, const FString& InRpcId, const FString& InJsonPayload);
+
+	/** Server -> owning client: the backend reply for a guild RPC (transport flag + raw JSON). */
+	UFUNCTION(Client, Reliable)
+	void ClientGuildReply(int32 InRequestId, bool bTransportOk, const FString& InJsonPayload);
+
+	/** Client-side: takes the oldest unread guild RPC reply (false when none). */
+	bool ConsumeGuildReply(int32& OutRequestId, bool& bOutTransportOk, FString& OutJson);
 
 	/**
 	 * Re-reads the panel shortcuts stored in [LFControls] (FLFClientSettings::GetPanelKey) and
@@ -212,6 +234,18 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<ULFMissionWidget> MissionWidget;
+
+	UPROPERTY()
+	TObjectPtr<ULFGuildWidget> GuildWidget;
+
+	/** One backend reply waiting for the guild panel's next tick (client-side inbox). */
+	struct FLFGuildReply
+	{
+		int32 RequestId = 0;
+		bool bTransportOk = false;
+		FString Json;
+	};
+	TArray<FLFGuildReply> GuildReplyInbox;
 
 	bool bHasAccountSession = false;
 	FString AccountSessionToken;

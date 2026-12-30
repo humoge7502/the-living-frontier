@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 2026-12-30 - Frontier Guilds in-game panel (G): list, my guild, create, join, leave (T-220)
+- New all-C++ `ULFGuildWidget` opened with G: MY GUILD (`lf_guild_my`, members + roles), CREATE OR JOIN (name/tag inputs, `Create guild`, `Join guild by tag`, `Leave my guild`), GUILD DIRECTORY (`lf_guild_list`, tag->id lookup, 10 s auto-refresh while open), `Refresh`, `Close (G / Esc)`.
+- `ALFPlayerController`: Toggle/Open/CloseGuild, `Guild` action = G (`DefaultInput.ini`), Escape closes the panel; `ServerGuildRpc` (Server, Reliable, WithValidation; allowlist of the 7 `lf_guild_*` ids, payload <= 512 chars) -> server-side `ULFPersistenceComponent::CallBackendRpc` on the player's own Nakama session -> `ClientGuildReply` -> client inbox consumed by the widget. New `ULFPersistenceComponent::CallBackendRpc`.
+- HUD legend line 2 adds `G guild` (still fits); social panel text points to G; `LFVisualCapture` shot `18_guild_panel` (18 shots); new automation test `LivingFrontier.Social.GuildWidgetHelpers`.
+- Verified exe 20:51:57: automation 14/14 (`.git/automation_guild2.log`); `-lfvisualqa` 18 shots (`.git/lfqa_guild.log`) with LFQA_18 showing real backend replies for `lf_guild_my` and `lf_guild_list` through the full round trip. Limits: no scripted click test of create/join/leave; kick not exposed (backend hides member userId); placeholder contrast; panel/HUD overlap. Audit `Documentation/AUDITS/2026-12-30-guild-panel-in-game.md`.
+
 ## 2026-12-30 - controlled auth-failure test: KI-047 retry verified; delayed-startup discovery/trade check ordering race (KI-048) (T-219)
 - Dev Nakama was stopped for ~17 s and restarted as soon as the server log showed the auth failure; dev exe 19:53:34, 2-client harness.
 - **KI-047 verified**: `[14.54.50.957] Persistence auth failed for char_Krishna-81EB8CE19089 (no response from backend); retry 1/6 in 2 s.` then `[14.54.52.874] Persistence ready for char_Krishna-81EB8CE19089 (loaded seq 701)` - the retry recovered the host 1.9 s after the failure; both clients then ready too. KI-047 moved to Resolved.

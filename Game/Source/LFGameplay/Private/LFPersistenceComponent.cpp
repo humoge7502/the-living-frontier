@@ -769,6 +769,21 @@ FString ULFPersistenceComponent::GetAccountUserId() const
 	return NakamaClient ? NakamaClient->GetUserId() : FString();
 }
 
+void ULFPersistenceComponent::CallBackendRpc(const FString& RpcId, const FString& JsonPayload,
+	TFunction<void(bool, const FString&)> OnDone)
+{
+	if (!NakamaClient || !NakamaClient->IsAuthenticated())
+	{
+		if (OnDone) { OnDone(false, FString()); }
+		return;
+	}
+	NakamaClient->CallRpc(RpcId, JsonPayload,
+		FLFNakamaRpcDone::CreateLambda([OnDone](bool bTransportOk, const FString& Json)
+		{
+			if (OnDone) { OnDone(bTransportOk, bTransportOk ? Json : FString()); }
+		}));
+}
+
 void ULFPersistenceComponent::TradeOffer(const FString& TradeId, const FString& PartnerUserId,
 	const FString& PartnerCharacterId, int32 GiveCredits, int32 RequestCredits,
 	TFunction<void(bool, const FString&)> OnDone)

@@ -102,6 +102,14 @@ public:
 	FString GetAccountUserId() const;
 
 	/**
+	 * Server-only. Calls a backend RPC through this character's own authenticated Nakama session
+	 * and hands back the raw JSON reply (transport flag + payload). The client reaches this only
+	 * through ALFPlayerController::ServerGuildRpc, whose RPC-id allowlist (lf_guild_*) keeps it
+	 * from becoming an open proxy to every backend RPC.
+	 */
+	void CallBackendRpc(const FString& RpcId, const FString& JsonPayload, TFunction<void(bool, const FString&)> OnDone);
+
+	/**
 	 * Server-only. Re-reads this character's stored document after a trade changed it on the
 	 * backend, so the next save cannot overwrite the traded credits with stale local state.
 	 * Deliberately does not restore the stored position: the player stays where they are.

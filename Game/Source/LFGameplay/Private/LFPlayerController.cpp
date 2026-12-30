@@ -9,6 +9,7 @@
 #include "LFGameHUDWidget.h"
 #include "LFInventoryWidget.h"
 #include "LFGameplay.h"
+#include "LFGuildWidget.h"
 #include "LFLandingHUD.h"
 #include "LFMapWidget.h"
 #include "LFMainMenuWidget.h"
@@ -369,6 +370,7 @@ void ALFPlayerController::SetupInputComponent()
 	if (InputComponent)
 	{
 		InputComponent->BindAction(TEXT("Trade"), IE_Pressed, this, &ALFPlayerController::ToggleTrade);
+		InputComponent->BindAction(TEXT("Guild"), IE_Pressed, this, &ALFPlayerController::ToggleGuild);
 		InputComponent->BindAction(TEXT("Chat"), IE_Pressed, this, &ALFPlayerController::ToggleChat);
 		InputComponent->BindAction(TEXT("ChatEscape"), IE_Pressed, this, &ALFPlayerController::HandleEscape);
 		BindPanelShortcutKeys();
@@ -483,6 +485,148 @@ void ALFPlayerController::CloseTrade()
 		bShowMouseCursor = false;
 		SetInputMode(FInputModeGameOnly());
 	}
+}
+
+void ALFPlayerController::ToggleGuild()
+{
+	if (!IsLocalController())
+	{
+		return;
+	}
+
+	if (GuildWidget && GuildWidget->IsPanelOpen())
+	{
+		CloseGuild();
+		return;
+	}
+	OpenGuild();
+}
+
+void ALFPlayerController::OpenGuild()
+{
+	PlayUiSound();
+	if (!IsLocalController())
+	{
+		return;
+	}
+
+	if (MissionWidget && MissionWidget->IsPanelOpen())
+	{
+		CloseMission();
+	}
+
+	if (!GuildWidget)
+	{
+		GuildWidget = CreateWidget<ULFGuildWidget>(this, ULFGuildWidget::StaticClass());
+		if (GuildWidget)
+		{
+			GuildWidget->AddToViewport(20);
+		}
+	}
+	if (!GuildWidget)
+	{
+		return;
+	}
+
+	GuildWidget->SetPanelOpen(true);
+	bShowMouseCursor = true;
+
+	// GameAndUI, not UIOnly: the world keeps ticking behind the panel and the cursor is shown so
+	// the text fields and buttons are usable.
+	FInputModeGameAndUI Mode;
+	Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+	Mode.SetHideCursorDuringCapture(false);
+	Mode.SetWidgetToFocus(GuildWidget->TakeWidget());
+	SetInputMode(Mode);
+}
+
+void ALFPlayerController::CloseGuild()
+{
+	PlayUiSound();
+	if (GuildWidget)
+	{
+		GuildWidget->SetPanelOpen(false);
+	}
+	if (IsLocalController())
+	{
+		bShowMouseCursor = false;
+		SetInputMode(FInputModeGameOnly());
+	}
+}
+
+bool ALFPlayerController::IsGuildPanelOpen() const
+{
+	return GuildWidget && GuildWidget->IsPanelOpen();
+}
+
+bool ALFPlayerController::ServerGuildRpc_Validate(int32 InRequestId, const FString& InRpcId, const FString& InJsonPayload)
+{
+	// Only the Frontier Guilds family (Backend/nakama/index.js lf_guild_*). The backend validates
+	// every field; the allowlist keeps this RPC from proxying anything else.
+	static const TCHAR* const AllowedRpcs[] = {
+		TEXT("lf_guild_list"), TEXT("lf_guild_my"), TEXT("lf_guild_info"),
+		TEXT("lf_guild_create"), TEXT("lf_guild_join"), TEXT("lf_guild_leave"), TEXT("lf_guild_kick")
+	};
+	bool bAllowed = false;
+	for (const TCHAR* Id : AllowedRpcs)
+	{
+		if (InRpcId == Id)
+		{
+			bAllowed = true;
+			break;
+		}
+	}
+	return bAllowed && InJsonPayload.Len() <= 512;
+}
+
+void ALFPlayerController::ServerGuildRpc_Implementation(int32 InRequestId, const FString& InRpcId, const FString& InJsonPayload)
+{
+	// NOTE: local name cannot be 'Character' - APlayerController already has a member with that name.
+	ALivingFrontierCharacter* PawnCharacter = Cast<ALivingFrontierCharacter>(GetPawn());
+	ULFPersistenceComponent* Persistence = PawnCharacter ? PawnCharacter->GetPersistence() : nullptr;
+	if (!Persistence)
+	{
+		ClientGuildReply(InRequestId, false, FString());
+		return;
+	}
+
+	// The server's persistence component is where this player's authenticated Nakama session
+	// lives (the client copy is disabled by design), so the backend call is made here.
+	Persistence->CallBackendRpc(InRpcId, InJsonPayload,
+		[WeakThis = TWeakObjectPtr<ALFPlayerController>(this), InRequestId](bool bTransportOk, const FString& Reply)
+		{
+			if (ALFPlayerController* Self = WeakThis.Get())
+			{
+				Self->ClientGuildReply(InRequestId, bTransportOk, Reply);
+			}
+		});
+}
+
+void ALFPlayerController::ClientGuildReply_Implementation(int32 InRequestId, bool bTransportOk, const FString& InJsonPayload)
+{
+	FLFGuildReply Reply;
+	Reply.RequestId = InRequestId;
+	Reply.bTransportOk = bTransportOk;
+	Reply.Json = InJsonPayload;
+	GuildReplyInbox.Add(Reply);
+	if (GuildReplyInbox.Num() > 16)
+	{
+		GuildReplyInbox.RemoveAt(0, GuildReplyInbox.Num() - 16);
+	}
+}
+
+bool ALFPlayerController::ConsumeGuildReply(int32& OutRequestId, bool& bOutTransportOk, FString& OutJson)
+{
+	if (GuildReplyInbox.Num() == 0)
+	{
+		return false;
+	}
+	const FLFGuildReply Reply = GuildReplyInbox[0];
+	GuildReplyInbox.RemoveAt(0);
+	OutRequestId = Reply.RequestId;
+	bOutTransportOk = Reply.bTransportOk;
+	OutJson = Reply.Json;
+	return true;
 }
 
 void ALFPlayerController::ToggleChat()
@@ -678,6 +822,11 @@ void ALFPlayerController::HandleEscape()
 	if (MissionWidget && MissionWidget->IsPanelOpen())
 	{
 		CloseMission();
+		return;
+	}
+	if (GuildWidget && GuildWidget->IsPanelOpen())
+	{
+		CloseGuild();
 		return;
 	}
 	OpenSettings();

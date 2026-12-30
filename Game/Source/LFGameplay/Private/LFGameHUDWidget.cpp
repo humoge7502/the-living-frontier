@@ -160,7 +160,7 @@ void ULFGameHUDWidget::NativeOnInitialized()
 	TEXT("WASD move | Mouse look | Shift sprint | Space jump | E interact | F scan | B build | Shift+B beacon | X demolish | H medkit"));
 	Controls->SetColorAndOpacity(FSlateColor(FLinearColor(0.75f, 0.8f, 0.85f)));
 	UTextBlock* PanelControls = MakeLabel(WidgetTree, Stats,
-	TEXT("I inventory | M map | C crafting | O social | K sheet | N settlements | J archive | T trade | Enter chat | Esc settings"));
+	TEXT("I inventory | M map | C crafting | O social | G guild | K sheet | N settlements | J archive | T trade | Enter chat | Esc settings"));
 	PanelControls->SetColorAndOpacity(FSlateColor(FLinearColor(0.75f, 0.8f, 0.85f)));
 
 	PromptText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("PromptText"));

@@ -53,6 +53,7 @@ ALFVisualCapture::ALFVisualCapture()
 		{FVector(-600.f, -600.f, 170.f), FRotator(-8.f, 45.f, 0.f), TEXT("15_trade"), true, static_cast<uint8>(ELFCapturePanel::Trade)},
 		{FVector(-600.f, -600.f, 170.f), FRotator(-8.f, 45.f, 0.f), TEXT("16_chat"), true, static_cast<uint8>(ELFCapturePanel::Chat)},
 		{FVector(-600.f, -600.f, 170.f), FRotator(-8.f, 45.f, 0.f), TEXT("17_main_menu"), true, static_cast<uint8>(ELFCapturePanel::MainMenu)},
+		{FVector(-600.f, -600.f, 170.f), FRotator(-8.f, 45.f, 0.f), TEXT("18_guild_panel"), true, static_cast<uint8>(ELFCapturePanel::Guild)},
 	};
 }
 
@@ -160,6 +161,7 @@ void ALFVisualCapture::ApplyPanel(int32 Index)
 	LFPC->CloseTrade();
 	LFPC->CloseChat();
 	LFPC->CloseMainMenu();
+	LFPC->CloseGuild();
 
 	if (!Shots.IsValidIndex(Index))
 	{
@@ -179,6 +181,7 @@ void ALFVisualCapture::ApplyPanel(int32 Index)
 	case ELFCapturePanel::Trade: LFPC->OpenTrade(); break;
 	case ELFCapturePanel::Chat: LFPC->OpenChat(); break;
 	case ELFCapturePanel::MainMenu: LFPC->OpenMainMenu(); break;
+	case ELFCapturePanel::Guild: LFPC->OpenGuild(); break;
 	default: break;
 	}
 }

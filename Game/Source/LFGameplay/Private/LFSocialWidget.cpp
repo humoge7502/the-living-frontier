@@ -48,7 +48,7 @@ void ULFSocialWidget::NativeOnInitialized()
 	AddText(TEXT("O closes this panel. Names, level and distance from the replicated player list."), 10, FLinearColor(0.6f, 0.7f, 0.75f));
 	AddText(TEXT("SOCIAL"), 13, FLinearColor(0.95f, 0.9f, 0.55f));
 	PlayersText = AddText(FString(), 13, FLinearColor(0.86f, 0.92f, 0.96f));
-	AddText(TEXT("Friends, parties and guilds are not implemented yet."), 10, FLinearColor(0.6f, 0.7f, 0.75f));
+	AddText(TEXT("Guilds: press G for the Frontier Guilds panel. Friends and parties are not implemented yet."), 10, FLinearColor(0.6f, 0.7f, 0.75f));
 
 	SetVisibility(ESlateVisibility::Collapsed);
 }
