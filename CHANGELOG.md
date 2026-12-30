@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 2026-12-31 - packaged candidate on exe 00:37:13 (T-232 guild kick): packaged harness 27/27, 19-shot visual QA (T-234)
+- `Dist\Windows` repackaged: exe **00:37:13** (SHA-256 `0E3348DF9570CC6E4883EC49B315A292C835C0BE1A786A6F3ACCDD1B4FB0187D` = dev exe), pak **00:57:48**, 13 audio re-cooked ~00:57:41. Previous package kept as `Dist\Windows_2026-12-31_0055_prev`.
+- Packaged headless (`.git/pkg234_headless.log`): authority 18/0 then 19/0, build 4/0 (seq 2595), demolish 3/0, discovery 3/0, Aether Bloom, First Light + Foothold, 0 fatal/ensure. Account E2E (`.git/pkg234_account.log`): `pkg234-c057df82e1@...` -> `char_3a9e171f087c`, seq 1->2, **RESULT PASS**.
+- **Packaged 2-client harness 27/27** (`.git/harness_pkg234.md`, report 01:05:43): 2/2 joined, authority 19/0, all wires/panels PASS, host loaded seq 728 + both clients, 0 fatal/ensure; no auth failure this run.
+- Packaged visual QA (`.git/pkg234_visualqa.log`, exit 0): **19 shots** 1280x720, fresh 01:06:31-01:07:34; stats meanLuma 93.5-117, dark% 0-2.3, distinct4bit 157-300. T-232 guild-kick UI not image-reviewed here.
+
 ## 2026-12-31 - truth-sync of PERFORMANCE_REPORT and TEST_RESULTS to the current evidence (T-233)
 - PERFORMANCE_REPORT: added the T-227 (dev) and T-229 (packaged) real-renderer frame-time rows on exe 23:01:23 (3 rendered processes, 640x480; packaged server 4.14-8.57 ms, 0-1 frames >33 ms; dev run 183 -> 72 fps under load), the T-230 soak row (working set 1072.6 -> 1065.3 MB, -7.3 MB, 0 fatal/ensure) and marked the "re-measure after the art pass" budget done.
 - TEST_RESULTS: snapshot updated to the current evidence - 27/27 harness on exe 23:01:23 (packaged headless T-228, packaged rendered T-229, dev rendered T-227), automation **15/15** (`.git/automation_inputstyle.log`), T-228 package (headless 18/0 then 19/0, build 4/0, account E2E PASS, 19 shots 1280x720, packaged 2-client 27/27, clean-path test T-231) replacing the stale exe 11:22:13 / T-178 text; scaling table 2-client and 15-client rows updated.
