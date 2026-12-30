@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 2026-12-30 - audio asset data check: 13 WAVs non-silent, unclipped, seamless music seam (T-203)
+- Stdlib analysis of `Art/Source/wav/*.wav` (44.1 kHz mono 16-bit): all 13 files carry a real signal (RMS -17 to -30 dBFS, peak -1.6 to -17.3 dBFS), 0.00% samples at full scale, DC ~0, silent fractions 1.8-13.4% (attack/tail).
+- `S_Music` 32 s loop: first/last 10 ms RMS 0.0004/0.0003, wrap jump 0.0000, largest adjacent-sample step 0.0094 - no step at the loop wrap.
+- Limits: still **not a listening test** - timbre, musicality, mix, loudness and in-game playback are unheard; source WAV data only. Audit `Documentation/AUDITS/2026-12-30-audio-data-check.md`.
+
 ## 2026-12-30 - clean-path packaged test: the package runs from a directory outside the repo (T-202)
 - Copied the full T-199 package (0.82 GB, exe 13:59:24, pak 14:36:34) to `C:\Users\shubh\lf_clean_test_131`; the copied exe SHA-256 `74DD7C86...` matches `Dist\Windows`.
 - From that copy: packaged headless self-check **authority 18/0 then 19/0, build 4/0 (seq 2413), demolish 3/0, discovery 3/0**, 0 fatal/ensure, 0 repo-path references; account E2E with fresh `clean131-b2d6ef504c@...` -> `char_a85b7a833421`, seq 1->2, **RESULT PASS**, exit 0, 0 repo-path references.
