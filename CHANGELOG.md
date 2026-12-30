@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 2026-12-31 - rendered packaged harness on T-239 exe 02:22:39: 29/29 twice; frame-time shift shown to be machine state, not a code regression (T-241)
+- Rendered packaged harness (real GPU), T-239 package exe 02:22:39, run twice: **29/29 PASS** both, guild + market probes PASS, HUD first-tick in server + both clients, 0 fatal/ensure (`.git/harness_pkg239_rendered.md` 03:08:06, `..._rendered2.md` 03:17:30).
+- Frame times now much worse than the ~00:00 measurements (T-229: server 4.14-8.57 ms): server avg 19.7-63.3 ms (16-44 fps), clients 39-74 ms, p95 up to 139 ms.
+- Control with the same harness on the **older exe 21:47:00** package (`Dist\Windows_2026-12-30_2337_prev`): 27/29 (2 new gates absent on that exe) and the same slow times (server 16.9-65.5 ms, clients 41-70 ms) -> **not a regression from T-232..T-238**; machine/GPU state change (thermal/load/driver - not investigated).
+- Note added to PERFORMANCE_REPORT; one run-1 client stayed alive after the report and was killed manually, run 2 processes exited right after. Audit `Documentation/AUDITS/2026-12-31-rendered-package-harness-perf-drop.md`.
+
 ## 2026-12-31 - T-239 package verification completed: account E2E PASS + 19-shot visual QA on exe 02:22:39 (T-240)
 - Account E2E (`.git/pkg239_account.log`): fresh `pkg239-de2ab147f5@...` -> `char_f7e54ad6d844` ('Pathfinder'), loaded seq 1, saved seq 2, **RESULT PASS**, exit 0.
 - Visual QA (`.git/pkg239_visualqa.log`, exit 0): **19 shots** 1280x720 16:9, fresh 02:59:56-03:01:01; stats meanLuma 93.5-117.1, sd 24.6-75.3, dark% 0-2.2, distinct4bit 158-298 (non-degenerate, in line with the previous set). Images not viewed by me.
