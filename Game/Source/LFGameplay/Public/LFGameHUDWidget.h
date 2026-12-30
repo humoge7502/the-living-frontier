@@ -51,6 +51,9 @@ private:
 	 */
 	void ShowDiscoveryToast(const FString& SiteId);
 
+	/** Transient "respawned at ..." notice, shown in the discovery toast widget (T-179). */
+	void ShowRespawnToast(bool bAtBeacon);
+
 	UPROPERTY()
 	TObjectPtr<UTextBlock> DiscoveryToastText;
 
@@ -91,6 +94,9 @@ private:
 
 	/** Seconds remaining on the red damage flash behind the health readout. */
 	float HealthFlashRemaining = 0.f;
+
+	/** Deaths on the previous tick (replicated RespawnCount); a rise is a respawn. -1 until first tick. */
+	int32 RespawnCountSeen = -1;
 
 	UPROPERTY()
 	TObjectPtr<class USoundBase> AmbienceSound;

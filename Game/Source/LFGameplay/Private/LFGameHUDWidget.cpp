@@ -276,6 +276,20 @@ void ULFGameHUDWidget::ShowDiscoveryToast(const FString& SiteId)
 	}
 }
 
+void ULFGameHUDWidget::ShowRespawnToast(bool bAtBeacon)
+{
+	if (!DiscoveryToastText)
+	{
+		return;
+	}
+	const FString Text = bAtBeacon
+		? FString(TEXT("RESPAWNED at your Aether Beacon\nHealth restored."))
+		: FString(TEXT("RESPAWNED at the basin landing site\nHealth restored."));
+	DiscoveryToastText->SetText(FText::FromString(Text));
+	DiscoveryToastText->SetVisibility(ESlateVisibility::HitTestInvisible);
+	DiscoveryToastRemaining = 4.f;
+}
+
 void ULFGameHUDWidget::ToggleArchive()
 {
 	if (!ArchivePanel)
@@ -458,6 +472,17 @@ void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 		{
 			HealthText->SetColorAndOpacity(FSlateColor(FLinearColor(1.f, 0.55f, 0.5f)));
 		}
+	}
+	// Death/respawn notice (T-179): the replicated RespawnCount rises once per death; the toast
+	// says where the character stood back up (the HUD never sees health reach 0 because the
+	// server restores it in the same call as the teleport).
+	{
+		const int32 RespawnNow = Character->GetRespawnCount();
+		if (RespawnCountSeen >= 0 && RespawnNow > RespawnCountSeen)
+		{
+			ShowRespawnToast(Character->WasLastRespawnAtBeacon());
+		}
+		RespawnCountSeen = RespawnNow;
 	}
 	if (StaminaText)
 	{
