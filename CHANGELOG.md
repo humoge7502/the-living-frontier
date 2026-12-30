@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 2026-12-31 - T-239 package verification completed: account E2E PASS + 19-shot visual QA on exe 02:22:39 (T-240)
+- Account E2E (`.git/pkg239_account.log`): fresh `pkg239-de2ab147f5@...` -> `char_f7e54ad6d844` ('Pathfinder'), loaded seq 1, saved seq 2, **RESULT PASS**, exit 0.
+- Visual QA (`.git/pkg239_visualqa.log`, exit 0): **19 shots** 1280x720 16:9, fresh 02:59:56-03:01:01; stats meanLuma 93.5-117.1, sd 24.6-75.3, dark% 0-2.2, distinct4bit 158-298 (non-degenerate, in line with the previous set). Images not viewed by me.
+- The T-239 package (exe 02:22:39) now has headless 19/0, packaged harness 29/29 (retry), account E2E PASS and 19-shot QA. Audit `Documentation/AUDITS/2026-12-31-package-t239-account-visual.md`.
+
 ## 2026-12-31 - packaged candidate on exe 02:22:39 (T-238 probe-timing fix, 29-gate harness): 29/29 in the retry after a backend socket blip (T-239)
 - `Dist\Windows` repackaged: exe **02:22:39** (SHA-256 `A94B1DBCD5C23767AD3A69555BD289A902FB4C15966C422211CBBB7937E533F5` = dev exe), pak **02:35:50**, 13 audio re-cooked. Previous package kept as `Dist\Windows_2026-12-31_0232_prev`.
 - Packaged headless (`.git/pkg238b_headless.log`): authority 18/0 then 19/0, build 4/0 (seq 2650), demolish 3/0, discovery 3/0, Aether Bloom, First Light + Foothold, 0 fatal/ensure.

@@ -60,3 +60,7 @@ The probe-timing fix (T-238, `76c7b9b`, dev exe 02:22:39) needed a package to ve
   the probe-timing change in `LFAutoTestReporter.cpp`). Not asserted for the new package.
 - Rendered harness/perf (T-229) and clean-path test (T-231) were measured on exe 23:01:23,
   not re-run here. No installer/clean-OS test; audio not listened.
+
+## T-240 follow-up:
+
+Account E2E was re-run on this package: fresh `pkg239-de2ab147f5@...` -> `char_f7e54ad6d844`, seq 1->2, RESULT PASS (`.git/pkg239_account.log`); `-lfvisualqa` exit 0, 19 shots (`.git/pkg239_visualqa.log`), non-degenerate stats. See `2026-12-31-package-t239-account-visual.md`.
