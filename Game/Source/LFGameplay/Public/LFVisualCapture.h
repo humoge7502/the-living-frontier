@@ -5,6 +5,26 @@
 #include "LFVisualCapture.generated.h"
 
 /**
+ * Panel opened for a visual-QA shot. Before the T-212 fix every all-C++ widget rendered an empty
+ * Slate spacer, so every panel gets at least one captured frame (UMG render regression guard).
+ */
+enum class ELFCapturePanel : uint8
+{
+	None = 0,
+	Inventory,
+	Map,
+	Crafting,
+	Social,
+	CharacterSheet,
+	Settlement,
+	Mission,
+	Settings,
+	Trade,
+	Chat,
+	MainMenu
+};
+
+/**
  * Development-only visual QA harness (PHASE 12/19: "inspect the game visually").
  *
  * Spawned by ALivingFrontierGameMode when the process runs with `-lfvisualqa`. It flies a
@@ -52,7 +72,7 @@ private:
 		const TCHAR* Name;
 		/** true = composite the UMG HUD into the frame (RequestScreenshot bShowUI). */
 		bool bShowUI = false;
-		/** 0 = no panel, 1 = inventory panel opened for this shot (UMG render check). */
+		/** ELFCapturePanel value opened for this shot (0 = none; UMG render check). */
 		uint8 Panel = 0;
 	};
 

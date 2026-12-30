@@ -33,6 +33,11 @@ namespace
 		Text->SetText(FText::FromString(InitialText));
 		FSlateFontInfo Font = Text->GetFont();
 		Font.Size = 22;
+		// 1px dark glyph outline: the labels sit directly over bright sky, pale props and lit
+		// terrain and washed out in the T-212/T-215 visual reviews. An outline keeps them
+		// legible without a screen-sized translucent backing panel (see the note above).
+		Font.OutlineSettings.OutlineSize = 1;
+		Font.OutlineSettings.OutlineColor = FLinearColor(0.f, 0.f, 0.f, 0.85f);
 		Text->SetFont(Font);
 		Text->SetColorAndOpacity(FSlateColor(FLinearColor::White));
 		Text->SetShadowOffset(FVector2D(1.5f, 1.5f));
@@ -97,6 +102,10 @@ void ULFGameHUDWidget::NativeOnInitialized()
 	UCanvasPanel* Root = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("RootCanvas"));
 	WidgetTree->RootWidget = Root;
 
+	// NOTE: a translucent UBorder behind the whole column was tried and reverted (T-216): the
+	// column auto-sizes to the longest legend line, so the backing became a screen-sized dark
+	// rectangle covering ~60% of the view. Contrast comes from the 1px glyph outline in
+	// MakeLabel instead.
 	UVerticalBox* Stats = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("StatsBox"));
 	if (UCanvasPanelSlot* StatsSlot = Cast<UCanvasPanelSlot>(Root->AddChild(Stats)))
 	{
@@ -145,9 +154,14 @@ void ULFGameHUDWidget::NativeOnInitialized()
 	NetTestText->SetColorAndOpacity(FSlateColor(FLinearColor(0.4f, 0.9f, 1.f)));
 	NetTestText->SetVisibility(ESlateVisibility::Collapsed);
 
+	// Two lines: the single legend was ~215 characters and clipped at the right edge of a
+	// 1280x720 frame after "M map |" (T-212/T-215 visual reviews).
 	UTextBlock* Controls = MakeLabel(WidgetTree, Stats,
-	TEXT("WASD move | Mouse look | Shift sprint | Space jump | E interact | F scan | B build | Shift+B beacon | X demolish | H medkit | I inventory | M map | C crafting | O social | K sheet | N settlements | J archive | T trade | Enter chat | Esc settings"));
+	TEXT("WASD move | Mouse look | Shift sprint | Space jump | E interact | F scan | B build | Shift+B beacon | X demolish | H medkit"));
 	Controls->SetColorAndOpacity(FSlateColor(FLinearColor(0.75f, 0.8f, 0.85f)));
+	UTextBlock* PanelControls = MakeLabel(WidgetTree, Stats,
+	TEXT("I inventory | M map | C crafting | O social | K sheet | N settlements | J archive | T trade | Enter chat | Esc settings"));
+	PanelControls->SetColorAndOpacity(FSlateColor(FLinearColor(0.75f, 0.8f, 0.85f)));
 
 	PromptText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("PromptText"));
 	{

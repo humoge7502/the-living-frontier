@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 2026-12-30 - all 12 UMG panels + main menu screenshot-verified; HUD contrast/legend, mission pipe, chat hint, disabled-button contrast (T-217)
+- `LFVisualCapture` gains `ELFCapturePanel` and shots 08-17 (map, crafting, social, character sheet, settlement, mission, settings, trade, chat, main menu = 17 shots); each closes all panels then opens its own via `ALFPlayerController::Open*`.
+- Fixes from the review: HUD legend split into two lines (was clipped after `M map |`); 1px dark glyph outline on HUD labels (`MakeLabel`, a translucent backing border was tried and reverted - it auto-sized to the legend line and covered ~60% of the frame); mission panel no stray `|` for Beacon of Hope / The Whole Basin; chat hint shortened to one line; crafting disabled buttons get a dark Disabled brush + white label (measured contrast 2.36 -> 3.79:1).
+- Verified exe 19:53:34: `-lfvisualqa` 17 shots (`.git/lfqa_panels6.log`), vision review of all 10 new frames; Unreal automation 13/13 Success (`.git/automation_exe1953.log`). Limits: clicks not exercised from frames; panel/HUD overlap, `loaded seq 1` line, low-contrast trade fields/placeholders and guild UI remain open. Audit `Documentation/AUDITS/2026-12-30-all-panels-visual-verification.md`.
+
 ## 2026-12-30 - KI-047 fix: dev-bridge auth retried up to 6 times (2 s apart) after a startup failure (T-216)
 - `LFPersistenceComponent::HandleAuthResult`: on a failed dev-bridge auth (`!bUsingAccountSession`, `AuthRetryAttempts < 6`) disconnect/nil the Nakama client, set State Connecting, log `Persistence auth failed for <id> (<err>); retry N/6 in 2 s.` and re-arm `ConnectAndLoad` via IdentityRetryTimer after 2 s; reset on success and on account-session switch; after 6 retries `State=Failed` as before. Account-session (token) path unchanged.
 - Build Both OK: Editor 198.81 s, Game 60.07 s, exe **19:16:48**. 2-client dev harness (`.git/harness_r134.md`): **27/27 PASS**, 0 fatal/ensure; host persistence loaded normally (`seq 695`) so the retry branch was not exercised.

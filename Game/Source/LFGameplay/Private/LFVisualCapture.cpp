@@ -40,7 +40,19 @@ ALFVisualCapture::ALFVisualCapture()
 		{FVector(-600.f, -600.f, 170.f), FRotator(-8.f, 45.f, 0.f), TEXT("06_spawn_hud"), true, 0},
 		// 7. Inventory panel open over the same view: proves a UMG panel (not just the HUD)
 		//    builds a real widget tree and renders (KI-046 regression guard).
-		{FVector(-600.f, -600.f, 170.f), FRotator(-8.f, 45.f, 0.f), TEXT("07_inventory_panel"), true, 1},
+		{FVector(-600.f, -600.f, 170.f), FRotator(-8.f, 45.f, 0.f), TEXT("07_inventory_panel"), true, static_cast<uint8>(ELFCapturePanel::Inventory)},
+		// 8-17. Every remaining all-C++ panel opened for one shot (same guard as shot 7): the
+		//    panels were built blind while all 12 widgets rendered nothing, so each needs a frame.
+		{FVector(-600.f, -600.f, 170.f), FRotator(-8.f, 45.f, 0.f), TEXT("08_map"), true, static_cast<uint8>(ELFCapturePanel::Map)},
+		{FVector(-600.f, -600.f, 170.f), FRotator(-8.f, 45.f, 0.f), TEXT("09_crafting"), true, static_cast<uint8>(ELFCapturePanel::Crafting)},
+		{FVector(-600.f, -600.f, 170.f), FRotator(-8.f, 45.f, 0.f), TEXT("10_social"), true, static_cast<uint8>(ELFCapturePanel::Social)},
+		{FVector(-600.f, -600.f, 170.f), FRotator(-8.f, 45.f, 0.f), TEXT("11_character_sheet"), true, static_cast<uint8>(ELFCapturePanel::CharacterSheet)},
+		{FVector(-600.f, -600.f, 170.f), FRotator(-8.f, 45.f, 0.f), TEXT("12_settlement"), true, static_cast<uint8>(ELFCapturePanel::Settlement)},
+		{FVector(-600.f, -600.f, 170.f), FRotator(-8.f, 45.f, 0.f), TEXT("13_mission"), true, static_cast<uint8>(ELFCapturePanel::Mission)},
+		{FVector(-600.f, -600.f, 170.f), FRotator(-8.f, 45.f, 0.f), TEXT("14_settings"), true, static_cast<uint8>(ELFCapturePanel::Settings)},
+		{FVector(-600.f, -600.f, 170.f), FRotator(-8.f, 45.f, 0.f), TEXT("15_trade"), true, static_cast<uint8>(ELFCapturePanel::Trade)},
+		{FVector(-600.f, -600.f, 170.f), FRotator(-8.f, 45.f, 0.f), TEXT("16_chat"), true, static_cast<uint8>(ELFCapturePanel::Chat)},
+		{FVector(-600.f, -600.f, 170.f), FRotator(-8.f, 45.f, 0.f), TEXT("17_main_menu"), true, static_cast<uint8>(ELFCapturePanel::MainMenu)},
 	};
 }
 
@@ -138,9 +150,36 @@ void ALFVisualCapture::ApplyPanel(int32 Index)
 	}
 	// Close whatever the previous shot opened first so panels never stack across frames.
 	LFPC->CloseInventory();
-	if (Shots.IsValidIndex(Index) && Shots[Index].Panel == 1)
+	LFPC->CloseMap();
+	LFPC->CloseCrafting();
+	LFPC->CloseSocial();
+	LFPC->CloseCharacterSheet();
+	LFPC->CloseSettlement();
+	LFPC->CloseMission();
+	LFPC->CloseSettings();
+	LFPC->CloseTrade();
+	LFPC->CloseChat();
+	LFPC->CloseMainMenu();
+
+	if (!Shots.IsValidIndex(Index))
 	{
-		LFPC->OpenInventory();
+		return;
+	}
+
+	switch (static_cast<ELFCapturePanel>(Shots[Index].Panel))
+	{
+	case ELFCapturePanel::Inventory: LFPC->OpenInventory(); break;
+	case ELFCapturePanel::Map: LFPC->OpenMap(); break;
+	case ELFCapturePanel::Crafting: LFPC->OpenCrafting(); break;
+	case ELFCapturePanel::Social: LFPC->OpenSocial(); break;
+	case ELFCapturePanel::CharacterSheet: LFPC->OpenCharacterSheet(); break;
+	case ELFCapturePanel::Settlement: LFPC->OpenSettlement(); break;
+	case ELFCapturePanel::Mission: LFPC->OpenMission(); break;
+	case ELFCapturePanel::Settings: LFPC->OpenSettings(); break;
+	case ELFCapturePanel::Trade: LFPC->OpenTrade(); break;
+	case ELFCapturePanel::Chat: LFPC->OpenChat(); break;
+	case ELFCapturePanel::MainMenu: LFPC->OpenMainMenu(); break;
+	default: break;
 	}
 }
 

@@ -42,7 +42,7 @@ void ULFCraftingWidget::NativeOnInitialized()
 		return Block;
 	};
 
-	auto AddButton = [this, Box](const FString& Label) -> UButton*
+	auto AddButton = [this, Box](const FString& Label, UTextBlock** OutLabel = nullptr) -> UButton*
 	{
 		UButton* Button = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass());
 		UTextBlock* LabelBlock = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
@@ -53,6 +53,10 @@ void ULFCraftingWidget::NativeOnInitialized()
 		LabelBlock->SetColorAndOpacity(FSlateColor(FLinearColor(0.02f, 0.03f, 0.04f)));
 		Button->AddChild(LabelBlock);
 		Box->AddChildToVerticalBox(Button);
+		if (OutLabel)
+		{
+			*OutLabel = LabelBlock;
+		}
 		return Button;
 	};
 
@@ -69,11 +73,35 @@ void ULFCraftingWidget::NativeOnInitialized()
 
 	StatusText = AddText(FString(), 12, FLinearColor(0.8f, 0.95f, 0.85f));
 
-	CraftButton = AddButton(TEXT("Craft Survey Scanner"));
+	UTextBlock* CraftLabelRaw = nullptr;
+	CraftButton = AddButton(TEXT("Craft Survey Scanner"), &CraftLabelRaw);
+	CraftLabel = CraftLabelRaw;
 	CraftButton->OnClicked.AddDynamic(this, &ULFCraftingWidget::OnCraftClicked);
 	MedkitStatusText = AddText(FString(), 12, FLinearColor(0.8f, 0.95f, 0.85f));
-	MedkitButton = AddButton(TEXT("Craft Field Medkit"));
+	UTextBlock* MedkitLabelRaw = nullptr;
+	MedkitButton = AddButton(TEXT("Craft Field Medkit"), &MedkitLabelRaw);
+	MedkitLabel = MedkitLabelRaw;
 	MedkitButton->OnClicked.AddDynamic(this, &ULFCraftingWidget::OnMedkitClicked);
+
+	// Disabled Slate buttons fade the whole button to 50% (ESlateDrawEffect::DisabledEffect),
+	// which turned the dark label into unreadable grey-on-grey (T-215 visual review). Give the
+	// disabled state an explicit dark brush: Disabled.DrawAs != NoDrawType also stops the fade,
+	// so the pale label set in Refresh() stays legible.
+	auto SetDarkDisabledStyle = [](UButton* Button)
+	{
+		if (!Button)
+		{
+			return;
+		}
+		FButtonStyle Style = Button->GetStyle();
+		FSlateBrush DisabledBrush = Style.Disabled;
+		DisabledBrush.DrawAs = ESlateBrushDrawType::Box;
+		DisabledBrush.TintColor = FSlateColor(FLinearColor(0.03f, 0.04f, 0.05f, 0.95f));
+		Style.SetDisabled(DisabledBrush);
+		Button->SetStyle(Style);
+	};
+	SetDarkDisabledStyle(CraftButton);
+	SetDarkDisabledStyle(MedkitButton);
 	UButton* CloseButton = AddButton(TEXT("Close (C / Esc)"));
 	CloseButton->OnClicked.AddDynamic(this, &ULFCraftingWidget::OnCloseClicked);
 
@@ -132,7 +160,14 @@ void ULFCraftingWidget::Refresh(ALivingFrontierCharacter* Character)
 	{
 		// Enabled when affordable and not owned; whether a workbench is actually in reach is decided
 		// by the server (it finds the nearest one), exactly like an E interaction.
-		CraftButton->SetIsEnabled(Character && !bOwned && Ferrite >= 3);
+		const bool bCraftEnabled = Character && !bOwned && Ferrite >= 3;
+		CraftButton->SetIsEnabled(bCraftEnabled);
+		// A disabled Slate button draws a mid-grey brush; the dark label used for the enabled state
+		// read as unreadable grey-on-grey in the T-215 visual review, so flip it to a pale label.
+		if (CraftLabel)
+		{
+			CraftLabel->SetColorAndOpacity(FSlateColor(bCraftEnabled ? FLinearColor(0.02f, 0.03f, 0.04f) : FLinearColor(1.f, 1.f, 1.f)));
+		}
 	}
 
 	const int32 Medkits = Character ? Character->GetResourceCount(FName(TEXT("Medkit"))) : 0;
@@ -159,7 +194,12 @@ void ULFCraftingWidget::Refresh(ALivingFrontierCharacter* Character)
 	}
 	if (MedkitButton)
 	{
-		MedkitButton->SetIsEnabled(Character && Medkits < 5 && Ferrite >= 2);
+		const bool bMedkitEnabled = Character && Medkits < 5 && Ferrite >= 2;
+		MedkitButton->SetIsEnabled(bMedkitEnabled);
+		if (MedkitLabel)
+		{
+			MedkitLabel->SetColorAndOpacity(FSlateColor(bMedkitEnabled ? FLinearColor(0.02f, 0.03f, 0.04f) : FLinearColor(1.f, 1.f, 1.f)));
+		}
 	}
 }
 

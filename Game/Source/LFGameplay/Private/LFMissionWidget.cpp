@@ -118,8 +118,17 @@ void ULFMissionWidget::Refresh(ALivingFrontierCharacter* Character)
 			Progress = FString::Printf(TEXT("surveyed %d/5 sites, level %d/5"), Character->GetDiscoveryCount(), Character->GetProgressionLevel());
 		}
 
-		FString Line = FString::Printf(TEXT("%s  %s\n     %s\n     %s   |   reward: +%d credits, +%d XP"),
-			Mark, *Def.Title, *Def.Objective, *Progress, Def.RewardCredits, Def.RewardXp);
+		// Contracts without a numeric progress field (Beacon of Hope, The Whole Basin) used to
+		// print a stray leading "|" where the progress counter would be.
+		FString Line = FString::Printf(TEXT("%s  %s\n     %s"), Mark, *Def.Title, *Def.Objective);
+		if (Progress.IsEmpty())
+		{
+			Line += FString::Printf(TEXT("\n     reward: +%d credits, +%d XP"), Def.RewardCredits, Def.RewardXp);
+		}
+		else
+		{
+			Line += FString::Printf(TEXT("\n     %s   |   reward: +%d credits, +%d XP"), *Progress, Def.RewardCredits, Def.RewardXp);
+		}
 		if (!bDone && !bUnlocked)
 		{
 			Line += TEXT("\n     locked - finish the previous contract first");

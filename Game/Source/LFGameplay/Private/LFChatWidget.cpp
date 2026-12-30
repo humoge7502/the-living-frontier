@@ -59,7 +59,9 @@ void ULFChatWidget::NativeOnInitialized()
 	Box->AddChildToVerticalBox(InputBox);
 	InputBox->OnTextCommitted.AddDynamic(this, &ULFChatWidget::OnTextCommitted);
 
-	HintText = AddText(TEXT("Enter to send  -  Esc to leave chat  -  /tell <name> <message> private message (/r replies)  -  /mute <name> hides a speaker on this client, /unmute <name> restores, /help lists commands"), 10, FLinearColor(0.55f, 0.64f, 0.70f));
+	// One short line: the previous hint was ~185 characters and wrapped under the panel edge at
+	// 1280x720 (T-215 visual review). /help still lists the full command set.
+	HintText = AddText(TEXT("Enter send - Esc leave - /tell <name> <msg> - /help"), 10, FLinearColor(0.55f, 0.64f, 0.70f));
 
 	// A hidden panel is not constructed lazily: it stays in the viewport so the transcript is
 	// already there the instant it opens, and hiding costs nothing.

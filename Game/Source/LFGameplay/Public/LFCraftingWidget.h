@@ -41,8 +41,10 @@ private:
 	UPROPERTY() TObjectPtr<UBorder> Panel;
 	UPROPERTY() TObjectPtr<UTextBlock> StatusText;
 	UPROPERTY() TObjectPtr<UButton> CraftButton;
+	UPROPERTY() TObjectPtr<UTextBlock> CraftLabel;
 	UPROPERTY() TObjectPtr<UTextBlock> MedkitStatusText;
 	UPROPERTY() TObjectPtr<UButton> MedkitButton;
+	UPROPERTY() TObjectPtr<UTextBlock> MedkitLabel;
 
 	bool bPanelOpen = false;
 };
