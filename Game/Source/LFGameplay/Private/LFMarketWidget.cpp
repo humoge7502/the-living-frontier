@@ -639,3 +639,75 @@ FString ULFMarketWidget::BuildCancelPayload(const FString& ListingId, const FStr
 	Payload->SetStringField(TEXT("sellerUserId"), SellerUserId);
 	return SerializeJsonObject(Payload);
 }
+
+int32 ULFMarketWidget::ParseWalletCount(const FString& WalletText, const FString& Label)
+{
+	// Wallet line: "You: Credits 12   |   Ferrite Shard 2   |   Field Medkit 0   (...)".
+	const FString Needle = Label + TEXT(" ");
+	int32 Pos = WalletText.Find(Needle, ESearchCase::CaseSensitive);
+	if (Pos == INDEX_NONE)
+	{
+		return -1;
+	}
+	Pos += Needle.Len();
+	int32 Value = 0;
+	bool bAny = false;
+	while (Pos < WalletText.Len() && WalletText[Pos] >= TEXT('0') && WalletText[Pos] <= TEXT('9'))
+	{
+		Value = Value * 10 + (WalletText[Pos] - TEXT('0'));
+		bAny = true;
+		++Pos;
+	}
+	return bAny ? Value : -1;
+}
+
+void ULFMarketWidget::ProbeRunAction(const FString& Action, const FString& Arg1, const FString& Arg2, const FString& Arg3)
+{
+	if (Action == TEXT("list"))
+	{
+		if (ItemInput) { ItemInput->SetText(FText::FromString(Arg1)); }
+		if (CountInput) { CountInput->SetText(FText::FromString(Arg2)); }
+		if (PriceInput) { PriceInput->SetText(FText::FromString(Arg3)); }
+		OnListClicked();
+	}
+	else if (Action == TEXT("buy"))
+	{
+		if (BuyIndexInput) { BuyIndexInput->SetText(FText::FromString(Arg1)); }
+		OnBuyClicked();
+	}
+	else if (Action == TEXT("cancel"))
+	{
+		if (CancelIndexInput) { CancelIndexInput->SetText(FText::FromString(Arg1)); }
+		OnCancelClicked();
+	}
+	else if (Action == TEXT("refresh"))
+	{
+		OnRefreshClicked();
+	}
+}
+
+FString ULFMarketWidget::ProbeGetStatus() const
+{
+	return StatusText ? StatusText->GetText().ToString() : FString();
+}
+
+FString ULFMarketWidget::ProbeGetBrowseText() const
+{
+	return BrowseText ? BrowseText->GetText().ToString() : FString();
+}
+
+FString ULFMarketWidget::ProbeGetMyListingsText() const
+{
+	return MyListingsText ? MyListingsText->GetText().ToString() : FString();
+}
+
+FString ULFMarketWidget::ProbeGetWalletText() const
+{
+	return WalletText ? WalletText->GetText().ToString() : FString();
+}
+
+void ULFMarketWidget::ProbePumpReplies()
+{
+	DispatchReplies();
+	UpdateWallet();
+}

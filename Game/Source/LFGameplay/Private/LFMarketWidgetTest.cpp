@@ -63,6 +63,14 @@ bool FLFMarketWidgetHelpersTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("my listings row text"), Text.Contains(TEXT("1. [open] FerriteShard x4 - 25 credits")) && Text.Contains(TEXT("2. [sold] Medkit x1 - 30 credits")));
 	TestTrue(TEXT("empty my listings"), ULFMarketWidget::ParseMyListings(TEXT("{\"ok\":true,\"count\":0,\"listings\":[]}"), Rows, Text, Message) && Text.Contains(TEXT("no listings")) && Rows.Num() == 0);
 
+	// Wallet line parsing (the market probe reads the carried Ferrite Shard count from it).
+	const FString Wallet = TEXT("You: Credits 12   |   Ferrite Shard 2   |   Field Medkit 0   (listings escrow items from your pack)");
+	TestEqual(TEXT("wallet credits"), ULFMarketWidget::ParseWalletCount(Wallet, TEXT("Credits")), 12);
+	TestEqual(TEXT("wallet ferrite"), ULFMarketWidget::ParseWalletCount(Wallet, TEXT("Ferrite Shard")), 2);
+	TestEqual(TEXT("wallet medkits"), ULFMarketWidget::ParseWalletCount(Wallet, TEXT("Field Medkit")), 0);
+	TestEqual(TEXT("wallet missing label"), ULFMarketWidget::ParseWalletCount(Wallet, TEXT("Lumen Seed")), -1);
+	TestEqual(TEXT("wallet no local character"), ULFMarketWidget::ParseWalletCount(TEXT("No local character yet."), TEXT("Ferrite Shard")), -1);
+
 	// Reply parsing: ok, backend error, transport failure.
 	TestTrue(TEXT("ok reply"), ULFMarketWidget::ParseMarketReply(TEXT("{\"ok\":true,\"applied\":true,\"status\":\"sold\"}"), true, Message) && Message.IsEmpty());
 	TestFalse(TEXT("error reply"), ULFMarketWidget::ParseMarketReply(TEXT("{\"ok\":false,\"error\":\"same_account\",\"message\":\"you cannot buy your own listing\"}"), true, Message));

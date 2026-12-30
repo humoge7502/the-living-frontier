@@ -511,6 +511,17 @@ $results['Guild panel create/leave round trip'] = [pscustomobject]@{
              elseif ($guildFail) { 'GUILD PROBE FAILED - see client logs' }
              else { 'guild probe did not report' }
 }
+# Frontier Exchange panel read probe (T-236): each remote client opens the real market panel
+# with P and the browse read round trip completes through ServerBackendRpc.
+$marketOpen = Select-String -InputObject $clientAll -Pattern 'market probe PASS - market panel opened' -Quiet
+$marketBrowse = Select-String -InputObject $clientAll -Pattern 'market probe PASS - browse read round trip' -Quiet
+$marketFail = Select-String -InputObject $clientAll -Pattern 'MARKET PROBE FAILED' -Quiet
+$results['Market panel read round trip'] = [pscustomobject]@{
+    Pass = ($marketOpen -and $marketBrowse -and -not $marketFail)
+    Detail = if ($marketOpen -and $marketBrowse) { 'market probe PASS - opened (P) + browse read round trip on the remote clients' }
+             elseif ($marketFail) { 'MARKET PROBE FAILED - see client logs' }
+             else { 'market probe did not report' }
+}
 # --- Report ---
 Write-Host ""
 Write-Host "== RESULTS ==" -ForegroundColor Cyan

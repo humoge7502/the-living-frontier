@@ -430,6 +430,14 @@ private:
 	int32 GuildProbeStage = 0;
 	FString GuildProbeTag;
 
+	/**
+	 * Client-side Frontier Exchange probe (T-236): opens the real market panel (P), checks the
+	 * browse read round trip and, when the character carries a Ferrite Shard, lists one, checks
+	 * MY LISTINGS and cancels it. Stage 0..7 (7 = done).
+	 */
+	float MarketProbeElapsed = 0.f;
+	int32 MarketProbeStage = 0;
+
 	float TickAccumulator = 0.f;
 
 	/**

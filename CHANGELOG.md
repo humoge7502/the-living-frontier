@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-12-31 - Frontier Exchange client probe: browse read + list/cancel round trip on a remote client (T-237)
+- LFAutoTestReporter MarketProbe (client, 49-57 s): opens the market panel with P, checks the browse read round trip, reads the carried Ferrite Shard count from the wallet line (`ParseWalletCount`), lists 1 FerriteShard @ 999999 via the panel's own List button, checks MY LISTINGS `[open]`, cancels row 1 via the Cancel button and checks the refund; SKIP (not fail) when carrying 0. Probe hooks on `ULFMarketWidget` + `GetMarketWidget()`.
+- Harness gate `Market panel read round trip` -> **30 gates**. Verified exe 01:51:40: 2-client harness **30/30 all checks passed** (`.git/harness_marketprobe.md`) - client 1 `Listed FerriteShard x1 for 999999 credits.` then `Listing cancelled - 1 item(s) returned to your pack.`; client 2 browse PASS + SKIPPED (carried 0); guild gate still PASS. Automation 15/15 (`.git/automation_marketprobe.log`). Audit `Documentation/AUDITS/2026-12-31-market-panel-probe.md`.
+
 ## 2026-12-31 - release checklist row 2 truth-sync: art/presentation status updated for T-212/T-217/T-225 (T-236)
 - Row 2 now records the T-212 invisible-UMG fix (all 12 widgets render), `SM_VendorTerminal` kiosk mesh replacing the box kiosks + floating sign cubes, lowered crystal emission, stronger fog; T-217 HUD outline/two-line legend, all-panel capture and image review; T-225 dark input fields. Still NOT MET - stylized prototype (KI-011/043/045).
 

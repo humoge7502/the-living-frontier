@@ -116,6 +116,9 @@ public:
 	/** The guild panel widget (null before it is first opened). Used by the client probe. */
 	ULFGuildWidget* GetGuildWidget() const;
 
+	/** The market panel widget (null before it is first opened). Used by the client probe. */
+	ULFMarketWidget* GetMarketWidget() const;
+
 	/**
 	 * Client -> server: runs one Frontier Guilds / Frontier Exchange backend RPC through this
 	 * player's own Nakama session (the server-side persistence component) and answers with

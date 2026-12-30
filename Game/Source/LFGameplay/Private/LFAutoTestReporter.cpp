@@ -16,6 +16,7 @@
 #include "LFChatRelay.h"
 #include "LFGameHUDWidget.h"
 #include "LFGuildWidget.h"
+#include "LFMarketWidget.h"
 #include "LFGameplay.h"
 #include "LFLandingHUD.h"
 #include "LFMissionComponent.h"
@@ -951,6 +952,109 @@ void ALFAutoTestReporter::Tick(float DeltaSeconds)
 					GuildPC->ToggleGuild();
 				}
 				UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest CLIENT: guild probe complete."));
+			}
+		}
+		// Frontier Exchange probe (T-236): opens the real market panel with P on a remote client,
+		// checks the browse read round trip, and when the character carries a Ferrite Shard lists
+		// one for a high price, checks MY LISTINGS, cancels it and checks the refund. Runs after
+		// the guild probe (which closes its panel at 47 s) and finishes by 57 s.
+		if (MarketProbeStage < 7)
+		{
+			MarketProbeElapsed += DeltaSeconds;
+			ALFPlayerController* MarketPC = Cast<ALFPlayerController>(UGameplayStatics::GetPlayerController(this, 0));
+			ULFMarketWidget* MarketWidget = MarketPC ? MarketPC->GetMarketWidget() : nullptr;
+			if (MarketWidget)
+			{
+				// UMG widgets do not tick under -nullrhi: pump replies + wallet by hand.
+				MarketWidget->ProbePumpReplies();
+			}
+			if (MarketProbeStage == 0 && MarketProbeElapsed >= 49.f)
+			{
+				MarketProbeStage = 1;
+				if (MarketPC)
+				{
+					MarketPC->ToggleMarket();
+				}
+			}
+			else if (MarketProbeStage == 1 && MarketProbeElapsed >= 51.5f)
+			{
+				if (MarketPC && MarketPC->IsMarketPanelOpen() && MarketWidget)
+				{
+					UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest CLIENT: market probe PASS - market panel opened (P)."));
+					const FString Browse = MarketWidget->ProbeGetBrowseText();
+					const bool bBrowseOk = !Browse.IsEmpty() && !Browse.Contains(TEXT("unavailable"));
+					if (bBrowseOk)
+					{
+						UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest CLIENT: market probe PASS - browse read round trip ('%s')."), *Browse.Left(90).Replace(TEXT("\n"), TEXT(" | ")));
+					}
+					else
+					{
+						UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest CLIENT: MARKET PROBE FAILED - browse read ('%s')."), *Browse.Left(90));
+					}
+					const FString Wallet = MarketWidget->ProbeGetWalletText();
+					const int32 Shards = ULFMarketWidget::ParseWalletCount(Wallet, TEXT("Ferrite Shard"));
+					if (bBrowseOk && Shards >= 1)
+					{
+						MarketProbeStage = 2;
+						MarketWidget->ProbeRunAction(TEXT("list"), TEXT("FerriteShard"), TEXT("1"), TEXT("999999"));
+						UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest CLIENT: market probe: list requested (FerriteShard x1 @ 999999, carried %d)."), Shards);
+					}
+					else
+					{
+						MarketProbeStage = 6;
+						UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest CLIENT: market probe SKIPPED - list/cancel (carried Ferrite Shard %d, browse ok %d)."), Shards, bBrowseOk ? 1 : 0);
+					}
+				}
+				else
+				{
+					UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest CLIENT: MARKET PROBE FAILED - market panel did not open."));
+					MarketProbeStage = 7;
+				}
+			}
+			else if (MarketProbeStage == 2 && MarketProbeElapsed >= 54.f)
+			{
+				MarketProbeStage = 3;
+				if (MarketWidget)
+				{
+					const FString Status = MarketWidget->ProbeGetStatus();
+					const FString Mine = MarketWidget->ProbeGetMyListingsText();
+					if (Status.Contains(TEXT("Listed")) && Mine.Contains(TEXT("[open]")) && Mine.Contains(TEXT("FerriteShard x1")))
+					{
+						UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest CLIENT: market probe PASS - list round trip (status '%s')."), *Status);
+						MarketWidget->ProbeRunAction(TEXT("cancel"), TEXT("1"), FString(), FString());
+						UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest CLIENT: market probe: cancel requested."));
+					}
+					else
+					{
+						UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest CLIENT: MARKET PROBE FAILED - list round trip (status '%s' mine '%s')."), *Status, *Mine.Left(80));
+						MarketProbeStage = 6;
+					}
+				}
+			}
+			else if (MarketProbeStage == 3 && MarketProbeElapsed >= 56.5f)
+			{
+				MarketProbeStage = 6;
+				if (MarketWidget)
+				{
+					const FString Status = MarketWidget->ProbeGetStatus();
+					if (Status.Contains(TEXT("Listing cancelled")))
+					{
+						UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest CLIENT: market probe PASS - cancel round trip (status '%s')."), *Status);
+					}
+					else
+					{
+						UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest CLIENT: MARKET PROBE FAILED - cancel round trip (status '%s')."), *Status);
+					}
+				}
+			}
+			else if (MarketProbeStage == 6 && MarketProbeElapsed >= 57.f)
+			{
+				MarketProbeStage = 7;
+				if (MarketPC && MarketPC->IsMarketPanelOpen())
+				{
+					MarketPC->ToggleMarket();
+				}
+				UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest CLIENT: market probe complete."));
 			}
 		}
 		TickAccumulator += DeltaSeconds;

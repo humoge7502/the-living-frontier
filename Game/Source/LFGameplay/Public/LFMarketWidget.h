@@ -58,10 +58,28 @@ public:
 	/** true when the reply has ok:true; otherwise OutMessage carries "error: message". */
 	static bool ParseMarketReply(const FString& Json, bool bTransportOk, FString& OutMessage);
 
+	/** Reads the number after `<Label> ` in the wallet line (e.g. "Ferrite Shard 2"); -1 if absent. */
+	static int32 ParseWalletCount(const FString& WalletText, const FString& Label);
+
 	/** JSON payload builders (proper JSON serialisation, so text cannot break out). */
 	static FString BuildListPayload(const FString& ListingId, const FString& CharacterId, const FString& ItemId, int32 Count, int32 Price);
 	static FString BuildBuyPayload(const FString& ListingId, const FString& SellerUserId, const FString& BuyerCharacterId);
 	static FString BuildCancelPayload(const FString& ListingId, const FString& SellerUserId);
+
+	/** Test hook (client probe): fills the form fields and runs the matching button handler. */
+	void ProbeRunAction(const FString& Action, const FString& Arg1, const FString& Arg2, const FString& Arg3);
+
+	/** Test hooks: current status / browse / my-listings / wallet text. */
+	FString ProbeGetStatus() const;
+	FString ProbeGetBrowseText() const;
+	FString ProbeGetMyListingsText() const;
+	FString ProbeGetWalletText() const;
+
+	/**
+	 * Test hook (headless probe): UMG widgets do not tick under -nullrhi, so the probe pumps the
+	 * backend reply inbox and the wallet line itself; in a rendered session NativeTick does both.
+	 */
+	void ProbePumpReplies();
 
 private:
 	UFUNCTION() void OnListClicked();

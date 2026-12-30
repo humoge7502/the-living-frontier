@@ -570,6 +570,11 @@ ULFGuildWidget* ALFPlayerController::GetGuildWidget() const
 	return GuildWidget;
 }
 
+ULFMarketWidget* ALFPlayerController::GetMarketWidget() const
+{
+	return MarketWidget;
+}
+
 bool ALFPlayerController::ServerBackendRpc_Validate(int32 InRequestId, const FString& InRpcId, const FString& InJsonPayload)
 {
 	// Frontier Guilds (lf_guild_*) and Frontier Exchange (lf_market_*) only. The backend validates
