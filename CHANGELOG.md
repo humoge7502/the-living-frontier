@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 2026-12-30 - controlled auth-failure test: KI-047 retry verified; delayed-startup discovery/trade check ordering race (KI-048) (T-219)
+- Dev Nakama was stopped for ~17 s and restarted as soon as the server log showed the auth failure; dev exe 19:53:34, 2-client harness.
+- **KI-047 verified**: `[14.54.50.957] Persistence auth failed for char_Krishna-81EB8CE19089 (no response from backend); retry 1/6 in 2 s.` then `[14.54.52.874] Persistence ready for char_Krishna-81EB8CE19089 (loaded seq 701)` - the retry recovered the host 1.9 s after the failure; both clients then ready too. KI-047 moved to Resolved.
+- Harness **19/27** (`.git/harness_r136_authtest.md`): `TRADE CHECK FAILED - status 'accepted', offerer credits 1944 (was 1945), partner credits 46 (was 5)` - the delayed discovery self-check ran after the trade arm and paid the partner +40 (discovery check B, credits 6 -> 46). Probe-ordering race, not a gameplay bug.
+- KI-048 fix written: `LFAutoTestReporter` keeps `bDiscoverySelfCheckSettled` (set at discovery complete/skip) and `ArmTradeSelfCheck` waits (1 s, up to 150) for it. **Not compiled**: Editor build failed on other-agent `LFPlayerController.cpp(584)` C4458 (guild-UI WIP); Game exe unchanged (19:53:34). Rebuild + controlled rerun owed. Audit `Documentation/AUDITS/2026-12-30-controlled-auth-failure-test.md`.
+
 ## 2026-12-30 - packaged candidate on KI-047 fix + T-217 widget pass: packaged 2-client harness 27/27, 17-shot visual QA (T-218)
 - `Dist\Windows` repackaged: exe **19:53:34** (SHA-256 `271D899A0ABA5F60B0BBC83ED8D877B37F494503E8CCC7FEDAE13A1C8689ED87` = dev exe; the other agent's build of the tree carrying the T-216 KI-047 retry and the T-217 widget pass), pak **19:59:24**, 13 audio re-cooked 19:59:16. Previous package kept as `Dist\Windows_2026-12-30_1955_prev`.
 - Packaged headless (`.git/pkg216_headless.log`): authority 18/0 then 19/0, build 4/0 (seq 2493), demolish 3/0, discovery 3/0, Aether Bloom, First Light + Foothold, 0 fatal/ensure. Account E2E (`.git/pkg216_account.log`): fresh `pkg216-09e8ca271d@...` -> `char_df49a1ea0a0e`, seq 1->2, **RESULT PASS**.

@@ -503,6 +503,10 @@ private:
 
 	/** Check D: attempts spent waiting for a second fresh client before running checks A-C anyway (40 x 2 s = 80 s). */
 	int32 DiscoverySecondWaitRetries = 0;
+	/** KI-048: set once the discovery self-check has finished (or skipped) so the trade check can wait for its credit payouts. */
+	bool bDiscoverySelfCheckSettled = false;
+	/** KI-048: capped 1 s deferrals of the trade check while the discovery self-check is still pending. */
+	int32 TradeDiscoveryWaitRetries = 0;
 	FTimerHandle BuildCheckTimer;
 	FTimerHandle RpcProbeTimer;
 	FTimerHandle DemolishProbeTimer;

@@ -1836,6 +1836,7 @@ void ALFAutoTestReporter::RunDiscoverySelfCheck()
 			return;
 		}
 		UE_LOG(LogLFGameplay, Warning, TEXT("LFAutoTest SERVER: discovery self-check skipped - no client with an uncharted journal connected within 80 s (connected pawns may all have full journals)."));
+		bDiscoverySelfCheckSettled = true;
 		return;
 	}
 	DiscoverySkipRetries = 0;
@@ -2210,6 +2211,7 @@ void ALFAutoTestReporter::RunDiscoverySelfCheck()
 	Pawn->SetActorLocation(DiscoveryPawnStart, false, nullptr, ETeleportType::TeleportPhysics);
 	UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: discovery self-check complete - %d passed, %d failed (journal now %d site(s))."),
 		DiscoveryChecksPassed, DiscoveryChecksFailed, Pawn->GetDiscoveryCount());
+	bDiscoverySelfCheckSettled = true;
 }
 
 void ALFAutoTestReporter::RunBuildPersistSelfCheck()
@@ -2937,6 +2939,19 @@ void ALFAutoTestReporter::ArmTradeSelfCheck()
 	{
 		return;
 	}
+
+	// KI-048: the discovery self-check pays credits (+40 per new site, completion bonuses). If it
+	// runs while this trade check is armed (seen in the T-219 controlled auth-delay test: the
+	// host's delayed persistence load pushed discovery check B past the trade arm), the partner's
+	// credit delta is no longer +1 and the trade check fails falsely. Wait, bounded, until the
+	// discovery self-check has settled, then snapshot the balances.
+	if (!bDiscoverySelfCheckSettled && TradeDiscoveryWaitRetries < 150)
+	{
+		++TradeDiscoveryWaitRetries;
+		GetWorldTimerManager().SetTimer(TradeCheckTimer, this, &ALFAutoTestReporter::ArmTradeSelfCheck, 1.f, false);
+		return;
+	}
+	TradeDiscoveryWaitRetries = 0;
 
 	ALFTradeSession* Session = ALFTradeSession::Get(GetWorld());
 	if (!Session)
