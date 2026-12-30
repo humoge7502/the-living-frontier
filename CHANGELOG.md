@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-12-31 - truth-sync of PERFORMANCE_REPORT and TEST_RESULTS to the current evidence (T-233)
+- PERFORMANCE_REPORT: added the T-227 (dev) and T-229 (packaged) real-renderer frame-time rows on exe 23:01:23 (3 rendered processes, 640x480; packaged server 4.14-8.57 ms, 0-1 frames >33 ms; dev run 183 -> 72 fps under load), the T-230 soak row (working set 1072.6 -> 1065.3 MB, -7.3 MB, 0 fatal/ensure) and marked the "re-measure after the art pass" budget done.
+- TEST_RESULTS: snapshot updated to the current evidence - 27/27 harness on exe 23:01:23 (packaged headless T-228, packaged rendered T-229, dev rendered T-227), automation **15/15** (`.git/automation_inputstyle.log`), T-228 package (headless 18/0 then 19/0, build 4/0, account E2E PASS, 19 shots 1280x720, packaged 2-client 27/27, clean-path test T-231) replacing the stale exe 11:22:13 / T-178 text; scaling table 2-client and 15-client rows updated.
+
 ## 2026-12-31 - guild kick from the panel + member userId in publicGuild (T-232)
 - Backend `publicGuild()` members now carry `userId` (the lf_guild_kick target); `lf_health.version` 8 -> 9, module log v9; Nakama restarted (healthcheck 200). Guild smoke +1 check -> **57/57**; dev-stack runner **8 suites / 268 checks / 0 failed**.
 - `ULFGuildWidget`: new KICK A MEMBER (LEADER ONLY) section (member-number input + Kick member button); member rows numbered (`1. Aria  (leader)`); `ParseMyGuildMembers` / `ParseMemberNumber` / `BuildKickPayload`; `OnKickClicked` refuses non-leader rows and sends `lf_guild_kick` through `ServerBackendRpc` (already allowlisted), then `Kicked <name> from the guild.` + refresh. Helper test extended.
