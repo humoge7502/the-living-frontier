@@ -57,3 +57,8 @@ For comparison: the same rendered harness on exe 23:01:23 at ~00:00 gave server 
   (Stop-Process -Force + wait loop); the run-2 evidence was unaffected (29/29, 0 fatal/ensure).
 - This supersedes the note in T-229 that the T-229 run was on a different exe: the rendered
   harness now passes on the T-239 package exe too.
+## Addendum (03:38) - GPU/CPU state probe
+
+- `nvidia-smi` while idle: 40 C, 9.8 W, SM clock 0. During a rendered `-lfvisualqa` capture (PID 114516) sampled every 3 s: SM clock **2600-2720 MHz** (max 3090), power 26-32 W, 45-51 C, util 44-55 % - **the GPU is not clock-throttled**; adapter selected in both fast (T-229) and slow (T-241) logs is D3D12 adapter 0 = NVIDIA RTX 5050 (same).
+- Machine is **on battery** (Win32_Battery BatteryStatus 1 = discharging, charge 23 % -> 20 % during the probe, power plan Balanced). `Win32_Processor` CurrentClockSpeed reports 2500 = MaxClockSpeed 2500 (nominal - not informative). The battery-mode CPU frequency policy is the remaining plausible explanation but is **not confirmed**; no code change, cause of the frame-time shift still undetermined.
+- No leftover processes after the probe.

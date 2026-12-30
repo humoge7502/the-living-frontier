@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 2026-12-31 - follow-up probe on the frame-time shift: GPU not clock-throttled; machine on battery (T-242)
+- GPU sampled during a rendered `-lfvisualqa` capture: SM clock 2600-2720 MHz (max 3090), power 26-32 W, 45-51 C, util 44-55 %; idle 40 C/9.8 W. Same D3D12 adapter (RTX 5050) chosen in the fast T-229 and slow T-241 logs.
+- Machine is on battery (Win32_Battery discharging, 23 % -> 20 %, Balanced plan). CPU clock not informative (WMI reports 2500 = max nominal). Battery-mode CPU behaviour is a candidate but unconfirmed; cause still undetermined, no code change.
+- T-241 audit addendum; no leftover processes.
+
 ## 2026-12-31 - rendered packaged harness on T-239 exe 02:22:39: 29/29 twice; frame-time shift shown to be machine state, not a code regression (T-241)
 - Rendered packaged harness (real GPU), T-239 package exe 02:22:39, run twice: **29/29 PASS** both, guild + market probes PASS, HUD first-tick in server + both clients, 0 fatal/ensure (`.git/harness_pkg239_rendered.md` 03:08:06, `..._rendered2.md` 03:17:30).
 - Frame times now much worse than the ~00:00 measurements (T-229: server 4.14-8.57 ms): server avg 19.7-63.3 ms (16-44 fps), clients 39-74 ms, p95 up to 139 ms.
