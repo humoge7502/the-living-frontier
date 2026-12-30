@@ -3,15 +3,17 @@
 Original persistent-world sci-fi exploration / survival / civilization-building game.
 **"A world that remembers."** Player actions change regions, ecosystems and settlements persistently.
 
-> Status: **playable persistent multiplayer vertical slice (blockout visuals).** A listen-server
-> session with server-authoritative inventory, crafting, building, trading, chat, missions, world
-> events and persistence runs with 2, 5 and 10 real clients (26/26 harness gates, authority 11/0,
-> 2026-12-28); accounts sign in through Nakama and characters, discoveries, missions and the world
-> document persist. Visuals, animation and audio are still placeholder/limited (see KNOWN_ISSUES).
-> There is **no dedicated-server target** in the installed engine (KI-007) and the packaged build has
-> not been tested on a clean machine - not production-ready. See `CURRENT_STATUS.md`,
-> `Documentation/KNOWN_ISSUES.md` and `Documentation/RELEASE_CHECKLIST.md` for exactly what is and is
-> not done. Build/run/test/package commands: [BUILD_AND_RUN.md](BUILD_AND_RUN.md).
+> Status: **playable persistent multiplayer vertical slice (stylized early-prototype visuals).**
+> A listen-server session with server-authoritative inventory, crafting, building, trading, chat
+> (`/tell`, `/reply`), Frontier Exchange market RPCs, Frontier Guilds RPCs, missions, world events
+> and persistence runs with 2, 5, 10 and 15 real clients (**27/27 harness gates, authority 19/0**,
+> exe 13:59:24, 2026-12-30); accounts sign in through Nakama and characters, discoveries, missions
+> and the world document persist. Art is original but still early: Blender-authored meshes, a sky
+> atmosphere + terrain heightfield + generated regolith textures, synthesized audio; no animation
+> (see KNOWN_ISSUES KI-011). There is **no dedicated-server target** in the installed engine
+> (KI-007) and the packaged build has not been tested on a clean machine - not production-ready.
+> See `CURRENT_STATUS.md`, `Documentation/KNOWN_ISSUES.md` and `Documentation/RELEASE_CHECKLIST.md`
+> for exactly what is and is not done. Build/run/test/package commands: [BUILD_AND_RUN.md](BUILD_AND_RUN.md).
 > Honest scope: PC vertical slice first -> small multiplayer -> persistent world -> scale by measurement.
 > We do **not** attempt a simultaneous global photoreal MMO. Architecture is designed to scale into one.
 
