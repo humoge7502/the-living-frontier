@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-12-30 - release checklist truth-sync: social and recovery rows brought up to current evidence (T-206)
+- Row 6 (social): stale "No parties/guilds/friends/PMs/moderation" replaced with the features that actually exist (private messages /tell + /reply with HUD toast, chat mute T-100, chat archive moderation T-102, market RPCs T-181, guilds backend T-197B) and the remaining gaps (no parties/friends/voice/guild in-game UI/full moderation).
+- Row 8 (recovery): stale "no full Postgres restore drill" replaced with the same-host backup/restore drill (T-188: dump -> fresh DB 0 errors, counts+md5 identical, throwaway Nakama served restored world/market) and lf_health v7; no off-host/DR restore or automated crash-recovery test.
+
 ## 2026-12-30 - respawn toast runtime-verified in a rendered session; headless -nullrhi harness does not tick UMG (T-205)
 - Added a one-time `LF HUD: first tick with character %s (respawn count %d)` log in `ULFGameHUDWidget::NativeTick`; Game build OK (52.42 s), exe **16:05:57**.
 - 2-client harness on 16:05:57 (`.git/harness_r132.md`): **27/27 PASS**, and **no** first-tick line in server or client logs - under `-nullrhi` the UMG HUD never ticks, which explains the missing toast log in T-201.
