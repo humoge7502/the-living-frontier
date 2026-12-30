@@ -101,9 +101,28 @@ def make_terrain_material():
     ts_bc.set_editor_property("texture", tex_bc)
     try_set(ts_bc, "sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_COLOR)
 
-    vc = mel.create_material_expression(mat, unreal.MaterialExpressionVertexColor, -800, 40)
-    tint = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, -520, -160)
-    link(ts_bc, "RGB", tint, "A")
+    # Macro variation: the same regolith tile sampled at 0.115x UV scale (~70 m per tile) and
+    # blended 45/55 into the detail sample breaks the 8 m tile repetition at distance (KI-043).
+    tc = mel.create_material_expression(mat, unreal.MaterialExpressionTextureCoordinate, -1250, 60)
+    mac_scale = mel.create_material_expression(mat, unreal.MaterialExpressionConstant, -1250, 190)
+    mac_scale.set_editor_property("r", 0.115)
+    mac_uv = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, -1050, 90)
+    link(tc, "", mac_uv, "A")
+    link(mac_scale, "", mac_uv, "B")
+    ts_macro = mel.create_material_expression(mat, unreal.MaterialExpressionTextureSample, -800, 60)
+    ts_macro.set_editor_property("texture", tex_bc)
+    try_set(ts_macro, "sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_COLOR)
+    link(mac_uv, "", ts_macro, "UVs")
+    blend = mel.create_material_expression(mat, unreal.MaterialExpressionLinearInterpolate, -600, -160)
+    mac_alpha = mel.create_material_expression(mat, unreal.MaterialExpressionConstant, -600, 140)
+    mac_alpha.set_editor_property("r", 0.45)
+    link(ts_bc, "RGB", blend, "A")
+    link(ts_macro, "RGB", blend, "B")
+    link(mac_alpha, "", blend, "Alpha")
+
+    vc = mel.create_material_expression(mat, unreal.MaterialExpressionVertexColor, -800, 360)
+    tint = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, -400, -160)
+    link(blend, "", tint, "A")
     link(vc, "RGB", tint, "B")
     mel.connect_material_property(tint, "", unreal.MaterialProperty.MP_BASE_COLOR)
 
@@ -174,7 +193,7 @@ def build_environment():
     if sun:
         lc = sun.light_component
         lc.set_mobility(unreal.ComponentMobility.MOVABLE)
-        lc.set_intensity(11.0)
+        lc.set_intensity(9.5)
         try_set(lc, "atmosphere_sun_light", True)
         try_set(lc, "atmosphere_sun_light_index", 0)
         try_set(lc, "light_source_angle", 1.1)             # soft penumbra instead of razor edges
@@ -189,7 +208,7 @@ def build_environment():
     if sky:
         slc = sky.light_component
         slc.set_mobility(unreal.ComponentMobility.MOVABLE)
-        slc.set_intensity(0.80)
+        slc.set_intensity(1.05)
         try_set(slc, "real_time_capture", True)
         try_set(slc, "cast_shadows", True)
         try_set(slc, "sky_distance_threshold", 300000.0)
@@ -203,7 +222,7 @@ def build_environment():
         if fc is None:
             fc = getattr(fog, "component", None)
         if fc:
-            try_set(fc, "fog_density", 0.024)
+            try_set(fc, "fog_density", 0.030)
             try_set(fc, "fog_height_falloff", 0.22)
             try_set(fc, "fog_max_opacity", 0.90)
             try_set(fc, "start_distance", 600.0)
@@ -232,8 +251,8 @@ def build_environment():
             except Exception as exc:  # noqa: BLE001
                 log(f"WARN pp {name}: {exc}")
 
-        ov("auto_exposure_bias", 0.35)
-        ov("bloom_intensity", 0.45)
+        ov("auto_exposure_bias", 0.12)
+        ov("bloom_intensity", 0.22)
         ov("ambient_occlusion_intensity", 0.65)
         ov("ambient_occlusion_radius", 220.0)
         ov("vignette_intensity", 0.28)
@@ -244,11 +263,16 @@ def build_environment():
 
 
 def main():
+    # Emissive world materials are recreated each run so tuned emission values take effect
+    # (make_material reuses an existing asset otherwise). KI-045: crystals blew out to white.
+    crystal_path = f"{MAT_DIR}/M_Crystal"
+    if unreal.EditorAssetLibrary.does_asset_exist(crystal_path):
+        unreal.EditorAssetLibrary.delete_asset(crystal_path)
     make_material("M_Ground", (0.16, 0.22, 0.10), 0.95)
     make_material("M_Rock", (0.32, 0.33, 0.35), 0.9)
     make_material("M_Trunk", (0.30, 0.19, 0.10), 0.9)
     make_material("M_Canopy", (0.10, 0.30, 0.12), 0.9)
-    make_material("M_Crystal", (0.05, 0.45, 0.55), 0.35, emissive=(0.1, 1.6, 1.9))
+    make_material("M_Crystal", (0.03, 0.38, 0.48), 0.35, emissive=(0.03, 0.42, 0.55))
     make_material("M_Grazer", (0.45, 0.38, 0.25), 0.95)
     make_material("M_Predator", (0.42, 0.12, 0.08), 0.85)
 

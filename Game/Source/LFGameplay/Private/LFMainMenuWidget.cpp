@@ -28,9 +28,9 @@ namespace
 	}
 }
 
-void ULFMainMenuWidget::NativeConstruct()
+void ULFMainMenuWidget::NativeOnInitialized()
 {
-	Super::NativeConstruct();
+	Super::NativeOnInitialized();
 
 	UCanvasPanel* Root = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("MainMenuRoot"));
 	WidgetTree->RootWidget = Root;

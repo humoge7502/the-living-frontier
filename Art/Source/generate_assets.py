@@ -171,7 +171,7 @@ def build_explorer():
     ceramic = make_material("M_Explorer_Suit", (0.82, 0.80, 0.74), roughness=0.55)
     dark = make_material("M_Explorer_Under", (0.10, 0.11, 0.13), roughness=0.75)
     amber = make_material("M_Explorer_Visor", (0.95, 0.60, 0.10), roughness=0.15,
-                          metallic=0.4, emission=(1.0, 0.55, 0.08), emission_strength=2.5)
+                          metallic=0.4, emission=(1.0, 0.55, 0.08), emission_strength=1.2)
     bm = bmesh.new()
 
     # Torso + hips: a tapered chest reads as a suit rather than a crate.
@@ -207,7 +207,7 @@ def build_grazer():
     chitin = make_material("M_Grazer_Chitin", (0.30, 0.36, 0.30), roughness=0.7)
     belly = make_material("M_Grazer_Belly", (0.52, 0.54, 0.44), roughness=0.8)
     glow = make_material("M_Grazer_Glow", (0.25, 0.95, 0.85), roughness=0.3,
-                         emission=(0.20, 1.0, 0.85), emission_strength=4.0)
+                         emission=(0.20, 1.0, 0.85), emission_strength=1.3)
     bm = bmesh.new()
 
     # Body: long in -Y (forward), so the creature faces the same way as the pawn.
@@ -242,7 +242,7 @@ def build_predator():
     plate = make_material("M_Predator_Plate", (0.22, 0.13, 0.16), roughness=0.5, metallic=0.15)
     hide = make_material("M_Predator_Hide", (0.10, 0.09, 0.11), roughness=0.8)
     eye = make_material("M_Predator_Eye", (1.0, 0.30, 0.20), roughness=0.2,
-                        emission=(1.0, 0.20, 0.10), emission_strength=5.0)
+                        emission=(1.0, 0.20, 0.10), emission_strength=1.6)
     bm = bmesh.new()
 
     # Hunched torso, leaning forward.
@@ -280,8 +280,8 @@ def build_predator():
 
 def build_ferrite_cluster():
     """Ferrite deposit: angular violet crystal shards, the game's core resource."""
-    crystal = make_material("M_Ferrite_Crystal", (0.52, 0.30, 0.95), roughness=0.10, metallic=0.25,
-                            emission=(0.45, 0.22, 1.0), emission_strength=2.0)
+    crystal = make_material("M_Ferrite_Crystal", (0.34, 0.20, 0.72), roughness=0.16, metallic=0.25,
+                            emission=(0.26, 0.12, 0.62), emission_strength=0.55)
     rock = make_material("M_Ferrite_Rock", (0.24, 0.23, 0.26), roughness=0.85)
     bm = bmesh.new()
 
@@ -381,7 +381,7 @@ def build_workbench():
     """Crafting bench: hard-surface slab with tool rail, so crafting has a real object."""
     body = make_material("M_Bench_Body", (0.34, 0.36, 0.40), roughness=0.45, metallic=0.55)
     trim = make_material("M_Bench_Trim", (0.92, 0.62, 0.16), roughness=0.30, metallic=0.30,
-                         emission=(1.0, 0.55, 0.10), emission_strength=1.5)
+                         emission=(1.0, 0.55, 0.10), emission_strength=1.0)
     bm = bmesh.new()
 
     assign(0, bm_box(bm, (1.40, 0.80, 0.12), loc=(0, 0, 0.95)))
@@ -398,6 +398,31 @@ def build_workbench():
         assign(1, bm_box(bm, (0.10, 0.28, 0.03), loc=(-0.42 + i * 0.42, -0.10, 1.02)))
 
     return finish("SM_Workbench", bm, [body, trim], shade_smooth_angle=math.radians(30))
+
+
+def build_vendor_terminal():
+    """Frontier Supply Terminal: plinth, tapered pedestal, tilted lit screen, amber trim.
+
+    Replaces the two untextured blockout cubes that flanked the workbench at spawn (KI-045):
+    a readable kiosk silhouette (screen face toward -Y, the same forward axis as the bench).
+    """
+    body = make_material("M_Vendor_Body", (0.22, 0.24, 0.27), roughness=0.42, metallic=0.55)
+    screen = make_material("M_Vendor_Screen", (0.05, 0.07, 0.09), roughness=0.18,
+                           emission=(0.10, 0.42, 0.48), emission_strength=0.9)
+    trim = make_material("M_Vendor_Trim", (0.95, 0.62, 0.16), roughness=0.30, metallic=0.20,
+                         emission=(1.0, 0.55, 0.12), emission_strength=1.1)
+    bm = bmesh.new()
+    assign(0, bm_box(bm, (1.20, 0.72, 0.20), loc=(0, 0, 0.10)))               # plinth
+    assign(0, bm_box(bm, (0.82, 0.46, 0.95), loc=(0, 0, 0.675), taper=0.92))  # pedestal
+    assign(0, bm_box(bm, (1.02, 0.40, 0.12), loc=(0, -0.02, 1.24)))           # desk lip
+    assign(2, bm_box(bm, (0.86, 0.06, 0.52), loc=(0, -0.10, 1.56),
+                     rot=(math.radians(-14), 0, 0)))                          # screen housing
+    assign(1, bm_box(bm, (0.76, 0.03, 0.42), loc=(0, -0.15, 1.55),
+                     rot=(math.radians(-14), 0, 0)))                          # lit screen face
+    assign(2, bm_box(bm, (0.92, 0.05, 0.05), loc=(0, -0.24, 1.20)))           # trim strip
+    for sx in (-1, 1):
+        assign(2, bm_box(bm, (0.04, 0.30, 0.04), loc=(sx * 0.43, 0.0, 0.92))) # side vents
+    return finish("SM_VendorTerminal", bm, [body, screen, trim], shade_smooth_angle=math.radians(30))
 
 
 def _terr_hash(ix, iy, seed):
@@ -532,6 +557,7 @@ ASSETS = [
     ("SM_Rock", build_rock),
     ("SM_AlienTree", build_alien_tree),
     ("SM_Workbench", build_workbench),
+    ("SM_VendorTerminal", build_vendor_terminal),
     ("SM_BasinTerrain", build_basin_terrain),
 ]
 

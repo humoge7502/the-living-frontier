@@ -11,9 +11,9 @@
 #include "GameFramework/PlayerState.h"
 #include "LivingFrontierCharacter.h"
 
-void ULFSocialWidget::NativeConstruct()
+void ULFSocialWidget::NativeOnInitialized()
 {
-	Super::NativeConstruct();
+	Super::NativeOnInitialized();
 
 	UCanvasPanel* Root = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("SocialRoot"));
 	WidgetTree->RootWidget = Root;

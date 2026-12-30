@@ -29,9 +29,9 @@ namespace
 	}
 }
 
-void ULFInventoryWidget::NativeConstruct()
+void ULFInventoryWidget::NativeOnInitialized()
 {
-	Super::NativeConstruct();
+	Super::NativeOnInitialized();
 
 	UCanvasPanel* Root = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("InventoryRoot"));
 	WidgetTree->RootWidget = Root;

@@ -9,9 +9,9 @@
 #include "Components/VerticalBox.h"
 #include "LivingFrontierCharacter.h"
 
-void ULFCraftingWidget::NativeConstruct()
+void ULFCraftingWidget::NativeOnInitialized()
 {
-	Super::NativeConstruct();
+	Super::NativeOnInitialized();
 
 	UCanvasPanel* Root = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("CraftingRoot"));
 	WidgetTree->RootWidget = Root;

@@ -9,9 +9,9 @@
 #include "LFMissionComponent.h"
 #include "LivingFrontierCharacter.h"
 
-void ULFMissionWidget::NativeConstruct()
+void ULFMissionWidget::NativeOnInitialized()
 {
-	Super::NativeConstruct();
+	Super::NativeOnInitialized();
 
 	UCanvasPanel* Root = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("MissionRoot"));
 	WidgetTree->RootWidget = Root;

@@ -90,9 +90,9 @@ void ULFGameHUDWidget::ApplyHudScaleIfChanged()
 		SetRenderScale(FVector2D(Wanted, Wanted));
 	}
 }
-void ULFGameHUDWidget::NativeConstruct()
+void ULFGameHUDWidget::NativeOnInitialized()
 {
-	Super::NativeConstruct();
+	Super::NativeOnInitialized();
 
 	UCanvasPanel* Root = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("RootCanvas"));
 	WidgetTree->RootWidget = Root;

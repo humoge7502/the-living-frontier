@@ -3,6 +3,8 @@
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Engine/World.h"
+#include "GameFramework/GameUserSettings.h"
+#include "GenericPlatform/GenericWindow.h"
 #include "HAL/PlatformFileManager.h"
 #include "Kismet/GameplayStatics.h"
 #include "LFGameplay.h"
@@ -23,15 +25,18 @@ ALFVisualCapture::ALFVisualCapture()
 	// Each shot is chosen to answer a specific question rather than to look pretty:
 	Shots = {
 		// 1. Ground-level player view: is the explorer the right size next to the workbench?
-		{FVector(-600.f, -600.f, 170.f), FRotator(-8.f, 45.f, 0.f), TEXT("01_spawn_ground")},
+		{FVector(-600.f, -600.f, 170.f), FRotator(-8.f, 45.f, 0.f), TEXT("01_spawn_ground"), false},
 		// 2. Elevated three-quarter: does the basin read as a place, not a scatter of props?
-		{FVector(-4500.f, -4500.f, 2200.f), FRotator(-22.f, 45.f, 0.f), TEXT("02_basin_wide")},
+		{FVector(-4500.f, -4500.f, 2200.f), FRotator(-22.f, 45.f, 0.f), TEXT("02_basin_wide"), false},
 		// 3. Close on a ferrite cluster: crystal silhouette and emissive read.
-		{FVector(300.f, 300.f, 380.f), FRotator(-25.f, 135.f, 0.f), TEXT("03_ferrite_close")},
+		{FVector(300.f, 300.f, 380.f), FRotator(-25.f, 135.f, 0.f), TEXT("03_ferrite_close"), false},
 		// 4. Tree/rock line: repetition check on the authored scenery.
-		{FVector(6000.f, -3000.f, 900.f), FRotator(-12.f, 150.f, 0.f), TEXT("04_scenery_line")},
+		{FVector(6000.f, -3000.f, 900.f), FRotator(-12.f, 150.f, 0.f), TEXT("04_scenery_line"), false},
 		// 5. Looking back at spawn from range: overall composition and horizon.
-		{FVector(0.f, -9000.f, 3000.f), FRotator(-18.f, 90.f, 0.f), TEXT("05_from_range")},
+		{FVector(0.f, -9000.f, 3000.f), FRotator(-18.f, 90.f, 0.f), TEXT("05_from_range"), false},
+		// 6. Same vantage as 1 with the UMG HUD composited in (KI-044: no capture ever showed
+		//    the HUD, prompts, objectives or toasts — every earlier shot used bShowUI=false).
+		{FVector(-600.f, -600.f, 170.f), FRotator(-8.f, 45.f, 0.f), TEXT("06_spawn_hud"), true},
 	};
 }
 
@@ -42,6 +47,20 @@ void ALFVisualCapture::BeginPlay()
 	UE_LOG(LogLFGameplay, Log,
 		TEXT("LFVisualCapture: %d vantage points queued (dwell %.1fs). Real renderer required."),
 		Shots.Num(), DwellSeconds);
+
+	// KI-044: launched from a 4:3 window (640x480 default) the 3D scene rendered as a 16:9
+	// letterboxed strip with black bars top and bottom. Force a 16:9 1280x720 windowed frame
+	// for unattended captures so every pixel belongs to the scene and shots are comparable.
+	if (FApp::IsUnattended())
+	{
+		if (UGameUserSettings* Settings = UGameUserSettings::GetGameUserSettings())
+		{
+			Settings->SetScreenResolution(FIntPoint(1280, 720));
+			Settings->SetFullscreenMode(EWindowMode::Windowed);
+			Settings->ApplyResolutionSettings(false);
+			UE_LOG(LogLFGameplay, Log, TEXT("LFVisualCapture: capture frame forced to 1280x720 windowed (16:9)."));
+		}
+	}
 
 	// Put a real camera at the first vantage point and make it the view target, otherwise
 	// the shots would be rendered from the player's default third-person view.
@@ -91,11 +110,12 @@ void ALFVisualCapture::Tick(float DeltaSeconds)
 
 		// Name each file by vantage point so a reviewer can tell which check failed.
 		const FString ShotName = FString::Printf(TEXT("%s_%s"), *ShotPrefix, Shots[ShotIndex].Name);
-		FScreenshotRequest::RequestScreenshot(ShotName, /*bShowUI*/ false, /*bAddFilenameSuffix*/ false);
+		FScreenshotRequest::RequestScreenshot(ShotName, Shots[ShotIndex].bShowUI, /*bAddFilenameSuffix*/ false);
 		++ShotsCaptured;
 
-		UE_LOG(LogLFGameplay, Log, TEXT("LFVisualCapture: captured '%s' from %s"),
-			*ShotName, *Shots[ShotIndex].Location.ToCompactString());
+		UE_LOG(LogLFGameplay, Log, TEXT("LFVisualCapture: captured '%s' from %s (ui=%s)"),
+			*ShotName, *Shots[ShotIndex].Location.ToCompactString(),
+			Shots[ShotIndex].bShowUI ? TEXT("yes") : TEXT("no"));
 	}
 
 	// Give the renderer a couple of frames to write the PNG before moving on.

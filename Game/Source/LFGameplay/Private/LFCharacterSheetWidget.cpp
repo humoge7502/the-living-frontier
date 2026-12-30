@@ -15,9 +15,9 @@
 #include "LFPersistenceComponent.h"
 #include "LivingFrontierCharacter.h"
 
-void ULFCharacterSheetWidget::NativeConstruct()
+void ULFCharacterSheetWidget::NativeOnInitialized()
 {
-	Super::NativeConstruct();
+	Super::NativeOnInitialized();
 
 	UCanvasPanel* Root = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("SheetRoot"));
 	WidgetTree->RootWidget = Root;

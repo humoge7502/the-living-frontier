@@ -13,7 +13,7 @@ class LFGAMEPLAY_API ULFGameHUDWidget : public UUserWidget
 	GENERATED_BODY()
 
 public:
-	virtual void NativeConstruct() override;
+	virtual void NativeOnInitialized() override;
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
 
 	/** True while the discovery archive is open. Toggled by the Journal input action. */
@@ -66,7 +66,7 @@ private:
 	UPROPERTY()
 	TObjectPtr<UTextBlock> DiscoveryToastText;
 
-	/** Original synthesized sounds (Art/Source/import_audio.py), loaded in NativeConstruct. */
+	/** Original synthesized sounds (Art/Source/import_audio.py), loaded in NativeOnInitialized. */
 	UPROPERTY()
 	TObjectPtr<class USoundBase> DiscoveryChimeSound;
 
@@ -114,7 +114,7 @@ private:
 	UPROPERTY()
 	TObjectPtr<class UAudioComponent> AmbienceComponent;
 
-	/** Original synthesized music loop (S_Music, 32 s pad chords) loaded in NativeConstruct. */
+	/** Original synthesized music loop (S_Music, 32 s pad chords) loaded in NativeOnInitialized. */
 	UPROPERTY()
 	TObjectPtr<class USoundBase> MusicSound;
 

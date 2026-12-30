@@ -22,7 +22,7 @@ class LFGAMEPLAY_API ULFTradeWidget : public UUserWidget
 	GENERATED_BODY()
 
 public:
-	virtual void NativeConstruct() override;
+	virtual void NativeOnInitialized() override;
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
 
 	void SetPanelOpen(bool bOpen);

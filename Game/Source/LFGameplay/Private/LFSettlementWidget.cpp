@@ -12,9 +12,9 @@
 #include "LFStructure.h"
 #include "LivingFrontierCharacter.h"
 
-void ULFSettlementWidget::NativeConstruct()
+void ULFSettlementWidget::NativeOnInitialized()
 {
-	Super::NativeConstruct();
+	Super::NativeOnInitialized();
 
 	UCanvasPanel* Root = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("SettlementRoot"));
 	WidgetTree->RootWidget = Root;

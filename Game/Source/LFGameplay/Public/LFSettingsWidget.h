@@ -22,7 +22,7 @@ class LFGAMEPLAY_API ULFSettingsWidget : public UUserWidget
 	GENERATED_BODY()
 
 public:
-	virtual void NativeConstruct() override;
+	virtual void NativeOnInitialized() override;
 	virtual FReply NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
 
 	bool IsPanelOpen() const { return bPanelOpen; }

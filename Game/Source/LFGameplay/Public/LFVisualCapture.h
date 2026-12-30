@@ -50,6 +50,8 @@ private:
 		FVector Location;
 		FRotator Rotation;
 		const TCHAR* Name;
+		/** true = composite the UMG HUD into the frame (RequestScreenshot bShowUI). */
+		bool bShowUI = false;
 	};
 
 	void Advance();

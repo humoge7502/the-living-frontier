@@ -28,6 +28,7 @@ ASSETS = [
     "SM_Rock",
     "SM_AlienTree",
     "SM_Workbench",
+    "SM_VendorTerminal",
     "SM_BasinTerrain",
 ]
 
@@ -193,6 +194,16 @@ def main():
         unreal.EditorAssetLibrary.make_directory(TEX_DEST)
 
     ok, failed = [], []
+    # Re-import from a clean destination. AssetImportTask's replace_existing path keeps the old
+    # material slot references on an existing mesh instead of re-importing the FBX materials:
+    # deleting only the generated M_* assets left every older mesh's slot as None (trees/rocks
+    # rendered default grey) while the brand-new SM_VendorTerminal got its materials. Dropping
+    # the whole mesh directory and letting the importer rebuild meshes + material instances
+    # avoids that (the map is rebuilt right after and references the same asset paths).
+    if unreal.EditorAssetLibrary.does_directory_exist(DEST_PATH):
+        deleted = unreal.EditorAssetLibrary.delete_directory(DEST_PATH)
+        log(f"cleared destination {DEST_PATH} (delete_directory={deleted})")
+    unreal.EditorAssetLibrary.make_directory(DEST_PATH)
     for name in ASSETS:
         path = import_one(name)
         (ok if path else failed).append(name)

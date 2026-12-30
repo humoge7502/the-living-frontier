@@ -46,6 +46,19 @@ ALFVendorTerminal::ALFVendorTerminal()
 	SignMesh->SetRelativeScale3D(FVector(1.6f, 0.2f, 0.5f));
 	SignMesh->SetRelativeLocation(FVector(0.f, 0.f, 290.f));
 
+	// Authored supply terminal (Art/Source/generate_assets.py): plinth, tapered pedestal,
+	// tilted screen slab and an emissive trim strip. Replaces the two untextured blockout
+	// cubes that dominated the spawn view (KI-045); the floating sign slab is hidden.
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> KioskMesh(TEXT("/Game/Art/Meshes/SM_VendorTerminal"));
+	if (KioskMesh.Succeeded())
+	{
+		BodyMesh->SetStaticMesh(KioskMesh.Object);
+		BodyMesh->SetRelativeScale3D(FVector(1.f, 1.f, 1.f));
+		BodyMesh->SetRelativeLocation(FVector::ZeroVector);
+		SignMesh->SetVisibility(false);
+		SignMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	}
+
 	for (UStaticMeshComponent* Part : { BodyMesh, SignMesh })
 	{
 		Part->SetCollisionObjectType(ECC_WorldDynamic);

@@ -34,7 +34,7 @@ class LFGAMEPLAY_API ULFMainMenuWidget : public UUserWidget
 	GENERATED_BODY()
 
 public:
-	virtual void NativeConstruct() override;
+	virtual void NativeOnInitialized() override;
 
 	bool IsMenuOpen() const { return bMenuOpen; }
 	void SetMenuOpen(bool bOpen);

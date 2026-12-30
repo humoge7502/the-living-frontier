@@ -27,7 +27,7 @@ class LFGAMEPLAY_API ULFChatWidget : public UUserWidget
 	GENERATED_BODY()
 
 public:
-	virtual void NativeConstruct() override;
+	virtual void NativeOnInitialized() override;
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
 
 	/** True while the input box has focus and typing should not reach the character. */

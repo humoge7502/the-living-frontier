@@ -33,9 +33,9 @@ namespace
 	}
 }
 
-void ULFMapWidget::NativeConstruct()
+void ULFMapWidget::NativeOnInitialized()
 {
-	Super::NativeConstruct();
+	Super::NativeOnInitialized();
 
 	UCanvasPanel* Root = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("MapRoot"));
 	WidgetTree->RootWidget = Root;

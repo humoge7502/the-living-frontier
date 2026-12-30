@@ -21,7 +21,7 @@ class LFGAMEPLAY_API ULFInventoryWidget : public UUserWidget
 	GENERATED_BODY()
 
 public:
-	virtual void NativeConstruct() override;
+	virtual void NativeOnInitialized() override;
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
 
 	bool IsPanelOpen() const { return bPanelOpen; }

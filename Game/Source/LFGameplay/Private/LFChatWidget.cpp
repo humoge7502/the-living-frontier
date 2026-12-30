@@ -15,9 +15,9 @@
 #include "LivingFrontierCharacter.h"
 #include "Misc/ConfigCacheIni.h"
 
-void ULFChatWidget::NativeConstruct()
+void ULFChatWidget::NativeOnInitialized()
 {
-	Super::NativeConstruct();
+	Super::NativeOnInitialized();
 	LoadMutedSpeakersFromConfig();
 
 	UCanvasPanel* Root = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("ChatRoot"));

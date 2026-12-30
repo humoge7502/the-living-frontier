@@ -13,9 +13,9 @@
 #include "LFTradeSession.h"
 #include "LivingFrontierCharacter.h"
 
-void ULFTradeWidget::NativeConstruct()
+void ULFTradeWidget::NativeOnInitialized()
 {
-	Super::NativeConstruct();
+	Super::NativeOnInitialized();
 
 	UCanvasPanel* Root = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("TradeRoot"));
 	WidgetTree->RootWidget = Root;

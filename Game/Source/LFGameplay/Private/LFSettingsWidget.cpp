@@ -14,9 +14,9 @@
 #include "LFLandingHUD.h"
 #include "LFPlayerController.h"
 
-void ULFSettingsWidget::NativeConstruct()
+void ULFSettingsWidget::NativeOnInitialized()
 {
-	Super::NativeConstruct();
+	Super::NativeOnInitialized();
 
 	// Focusable so the widget receives the key press while capturing a new panel shortcut.
 	SetIsFocusable(true);
