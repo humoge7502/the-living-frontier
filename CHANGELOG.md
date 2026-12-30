@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 2026-12-30 - packaged candidate on exe 23:01:23 (T-225 dark input fields): packaged harness 27/27, 19-shot visual QA (T-228)
+- `Dist\Windows` repackaged: exe **23:01:23** (SHA-256 `C07A6CBAAD340DDBD900AC58C74697271013FDB868BD32F5CF1CEA0A5340C0CB` = dev exe), pak **23:39:31**, 13 audio re-cooked ~23:39:21. Previous package kept as `Dist\Windows_2026-12-30_2337_prev`.
+- Packaged headless (`.git/pkg228_headless.log`): authority 18/0 then 19/0, build 4/0 (seq 2561), demolish 3/0, discovery 3/0, Aether Bloom, First Light + Foothold, 0 fatal/ensure. Account E2E (`.git/pkg228_account.log`): `pkg228-49b728df36@...` -> `char_b77967c74de3`, seq 1->2, **RESULT PASS**.
+- **Packaged 2-client harness 27/27** (`.git/harness_pkg228.md`, report 23:47:50): 2/2 joined, authority 19/0, all wires/panels PASS, host loaded seq 719 + both clients, 0 fatal/ensure; no auth failure this run.
+- Packaged visual QA (`.git/pkg228_visualqa.log`, exit 0): **19 shots** 1280x720, fresh 23:49:22-23:50:25; stats meanLuma 93.5-117.1, dark% 0-2.3, distinct4bit 157-301. T-225 dark input fields not image-reviewed in this audit.
+
 ## 2026-12-30 - rendered 2-client harness on exe 23:01:23: 27/27 + real-renderer frame-time windows recorded (T-227)
 - `multiplayer_harness.ps1 -ClientCount 2 -RunSeconds 100 -Rendered` on dev exe **23:01:23** (T-225 build): **27 PASS / 0 FAIL**, 0 fatal/ensure (`.git/harness_r139_rendered.md`, 23:31:27); logs `.git/perf_r139/`.
 - PERF windows (frame time incl. GPU, 10 s): server avg 5.47-13.81 ms (182.8 -> 72.4 fps), p95 8.57-34.90, 220/11237 frames >33 ms; client1 7.08-11.77 ms (141.2 -> 85.0 fps), p95 9.78-35.43; client2 8.22-11.91 ms (121.7 -> 84.0 fps), p95 12.15-33.56; ~2% >33 ms, 9-10% >16 ms; first-window max 318-400 ms (map load).
