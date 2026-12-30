@@ -23,10 +23,11 @@ raw reports: [`AUDITS/`](AUDITS/).
 World/chat suites (`nakama_world_smoke` 25, `nakama_world_event_smoke` 15, `nakama_chat_smoke` 19)
 are opt-in (`--world`) because they rewrite the shared world/chat documents. Verified on a fresh
 isolated disposable stack (`docker compose -p lfci2 -f .git/ci_fresh_compose_market.yml up -d --wait`,
-alternate ports, `--env-file .env`, torn down with `down -v`) on 2026-12-30: **11 suites, 323
-checks, 0 failed** after Frontier Guilds + the guild checks in the authorization probe landed
-(log `.git/fresh_stack_world_suites_guilds_probe_2026-12-30.log`; the earlier 11-suite / 315-check
-run with the 14-check probe is `.git/fresh_stack_world_suites_guilds_2026-12-30b.log`).
+alternate ports, `--env-file .env`, torn down with `down -v`) on 2026-12-30: **11 suites, 326
+checks, 0 failed** after the guild mutation rate-limit test landed (T-210, log
+`.git/fresh_stack_world_suites_t208_2026-12-30.log`; before it: 11 suites / 323 checks
+`.git/fresh_stack_world_suites_guilds_probe_2026-12-30.log`, 11 / 315 before the guild auth-probe
+checks, 10 / 262 before guilds).
 One earlier fresh-stack attempt the same day failed trade + market at `authenticate` with
 `fetch failed` timeouts while a concurrent Unreal build was hammering the machine; the immediate
 re-run on a fresh stack passed 11/11, so it is recorded as a machine-load flake, not a backend fault.

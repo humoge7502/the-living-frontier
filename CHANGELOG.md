@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 2026-12-30 - fresh-stack --world re-run after the guild rate limit: 11 suites / 326 checks (T-210)
+- Disposable stack `lfci2` (alternate ports, `--env-file .env`) + `node Tests/run_backend_suites.mjs --world http://127.0.0.1:17550 defaultkey` -> **11 suites, 326 checks, 0 failed** (21+18+56+61+56+22+11+25+15+19+22; log `.git/fresh_stack_world_suites_t208_2026-12-30.log`), torn down with `down -v`. Closes the T-208 caveat that the 323-check fresh-stack figure predated its test. Default dev-stack runner unchanged at 8 suites / 267 checks. Docs: TEST_RESULTS (326), SECURITY.md guild section. No code change.
+
 ## 2026-12-30 - rendered two-process session: remote client HUD ticks, replication and probes work without -nullrhi (T-209)
 - Dev exe 16:05:57, listen server windowed 1280x720 + remote client 640x480 (manual, no `-nullrhi`): client joined (`Join succeeded: Krishna-8D5CB8A44270`).
 - Remote client log: `LF pawn spawn ... (authority=0, local=1)`, **`LF HUD: first tick with character LivingFrontierCharacter_2147482361 (respawn count 0)`**, `replicated server tick ... authority checks 19 pass / 0 fail, rpc probe 1 pass / 0 fail`, 13 `probe PASS` lines (settings/main menu/inventory/map/crafting/social), 0 probe failures.
