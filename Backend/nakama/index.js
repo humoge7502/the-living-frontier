@@ -785,7 +785,7 @@ var health = function (ctx, logger, nk, payload) {
     return JSON.stringify({
         ok: true,
         module: 'livingfrontier-persistence',
-        version: 8,
+        version: 9,
         collection: COLLECTION,
         ledger: LEDGER_COLLECTION,
         trades: TRADE_COLLECTION,
@@ -2057,6 +2057,7 @@ function publicGuild(v) {
     var list = v.members || [];
     for (var i = 0; i < list.length; i++) {
         members.push({
+            userId: list[i].userId,
             name: list[i].name,
             role: list[i].role,
             characterId: list[i].characterId,
@@ -2476,5 +2477,5 @@ function InitModule(ctx, logger, nk, initializer) {
     initializer.registerRpc('lf_chat_load', chatLoad);
     initializer.registerRpc('lf_chat_append', chatAppend);
     initializer.registerRpc('lf_chat_delete', chatDelete);
-    logger.info('THE LIVING FRONTIER persistence module loaded (v8: + Frontier Guilds).');
+    logger.info('THE LIVING FRONTIER persistence module loaded (v9: + guild member userId for kick).');
 }

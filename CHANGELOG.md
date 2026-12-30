@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 2026-12-31 - guild kick from the panel + member userId in publicGuild (T-232)
+- Backend `publicGuild()` members now carry `userId` (the lf_guild_kick target); `lf_health.version` 8 -> 9, module log v9; Nakama restarted (healthcheck 200). Guild smoke +1 check -> **57/57**; dev-stack runner **8 suites / 268 checks / 0 failed**.
+- `ULFGuildWidget`: new KICK A MEMBER (LEADER ONLY) section (member-number input + Kick member button); member rows numbered (`1. Aria  (leader)`); `ParseMyGuildMembers` / `ParseMemberNumber` / `BuildKickPayload`; `OnKickClicked` refuses non-leader rows and sends `lf_guild_kick` through `ServerBackendRpc` (already allowlisted), then `Kicked <name> from the guild.` + refresh. Helper test extended.
+- Verified exe 00:37:13: automation 15/15 (`.git/automation_kick.log`); `-lfvisualqa` 19 shots (`.git/lfqa_kick.log`) - LFQA_18 shows the kick section, clean layout. Limits: no scripted two-account kick from the panel. Audit `Documentation/AUDITS/2026-12-31-guild-kick-ui.md`.
+
 ## 2026-12-31 - clean-path test of the T-228 package: runs from a directory outside the repo (T-231)
 - Copied `Dist\Windows` (exe 23:01:23, SHA-256 `C07A6CBA...`) to `C:\Users\shubh\lf_clean_test_140`; copied exe hash equal.
 - From the copy: headless self-check **authority 18/0 then 19/0, build 4/0 (seq 2589), demolish 3/0, discovery 3/0**, 0 fatal/ensure, **0 repo-path references**; account E2E `clean140-03d1ca56e8@...` -> `char_81a05bae2f39`, seq 1->2, **RESULT PASS**, 0 repo refs.

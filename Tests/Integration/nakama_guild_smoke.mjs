@@ -212,6 +212,8 @@ async function main() {
     info1?.guild?.tag === starTag && info1?.guild?.memberCount === 1 &&
     info1?.guild?.leaderName === 'Aria' && info1?.guild?.members?.[0]?.role === 'leader',
     JSON.stringify(info1).slice(0, 220));
+  check('guild info members carry the account userId (the kick target)',
+    info1?.guild?.members?.[0]?.userId === founder.userId, JSON.stringify(info1?.guild?.members));
   const infoMissing = await cc.call('lf_guild_info', { guildId: 'gld_missing_' + runId });
   check('unknown guild info is found:false', infoMissing?.ok === true && infoMissing?.found === false, JSON.stringify(infoMissing));
   const list1 = await dc.call('lf_guild_list', {});

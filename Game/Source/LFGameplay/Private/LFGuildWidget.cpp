@@ -141,6 +141,11 @@ void ULFGuildWidget::NativeOnInitialized()
 	AddText(TEXT("MY GUILD"), 13, FLinearColor(0.95f, 0.9f, 0.55f));
 	MyGuildText = AddText(TEXT("Loading guild status..."), 12, FLinearColor(0.86f, 0.92f, 0.96f));
 
+	AddText(TEXT("KICK A MEMBER (LEADER ONLY)"), 13, FLinearColor(0.95f, 0.9f, 0.55f));
+	KickIndexInput = AddInput(TEXT("Member number from the MY GUILD list"));
+	UButton* KickButton = AddButton(TEXT("Kick member"));
+	KickButton->OnClicked.AddDynamic(this, &ULFGuildWidget::OnKickClicked);
+
 	AddText(TEXT("CREATE OR JOIN"), 13, FLinearColor(0.95f, 0.9f, 0.55f));
 	NameInput = AddInput(TEXT("Guild name (1-32 characters)"));
 	TagInput = AddInput(TEXT("Tag (2-5 letters or digits, e.g. LF)"));
@@ -172,6 +177,8 @@ void ULFGuildWidget::SetPanelOpen(bool bOpen)
 		// never overwrite the fresh state, then ask for the directory and my guild.
 		PendingKinds.Reset();
 		bMutationInFlight = false;
+		MyMembers.Reset();
+		PendingKickName.Reset();
 		SetStatus(FString());
 		RefreshAll();
 	}
@@ -279,7 +286,9 @@ void ULFGuildWidget::HandleReply(const FString& Kind, bool bTransportOk, const F
 		}
 		MyGuildId.Reset();
 		MyGuildTag.Reset();
+		MyMembers.Reset();
 		const FString Text = ParseMyGuild(Json, MyGuildId, MyGuildTag);
+		ParseMyGuildMembers(Json, MyMembers);
 		if (MyGuildText)
 		{
 			MyGuildText->SetText(FText::FromString(Text));
@@ -319,6 +328,11 @@ void ULFGuildWidget::HandleReply(const FString& Kind, bool bTransportOk, const F
 				? FString(TEXT("You left the guild."))
 				: FString::Printf(TEXT("You left the guild. New leader: %s."), *NewLeader));
 		}
+	}
+	else if (Kind == TEXT("kick"))
+	{
+		SetStatus(FString::Printf(TEXT("Kicked %s from the guild."), *PendingKickName));
+		PendingKickName.Reset();
 	}
 	RefreshAll();
 }
@@ -430,6 +444,40 @@ void ULFGuildWidget::OnLeaveClicked()
 	bMutationInFlight = true;
 	SetStatus(TEXT("Leaving guild..."));
 	SendGuildRpc(TEXT("lf_guild_leave"), BuildLeavePayload(MyGuildId), TEXT("leave"));
+}
+
+void ULFGuildWidget::OnKickClicked()
+{
+	if (bMutationInFlight)
+	{
+		return;
+	}
+	if (MyGuildId.IsEmpty())
+	{
+		SetStatus(TEXT("You are not in a guild."));
+		return;
+	}
+	const int32 Index = ParseMemberNumber(KickIndexInput ? KickIndexInput->GetText().ToString() : FString(), MyMembers.Num());
+	if (Index < 1 || !MyMembers.IsValidIndex(Index - 1))
+	{
+		SetStatus(TEXT("Enter the number of a member from the MY GUILD list."));
+		return;
+	}
+	const FMember& Member = MyMembers[Index - 1];
+	if (Member.Role == TEXT("leader"))
+	{
+		SetStatus(TEXT("The guild leader cannot be kicked - use Leave my guild instead."));
+		return;
+	}
+	if (Member.UserId.IsEmpty())
+	{
+		SetStatus(TEXT("That member has no account id on record - press Refresh and try again."));
+		return;
+	}
+	bMutationInFlight = true;
+	PendingKickName = Member.Name;
+	SetStatus(FString::Printf(TEXT("Kicking %s..."), *Member.Name));
+	SendGuildRpc(TEXT("lf_guild_kick"), BuildKickPayload(MyGuildId, Member.UserId), TEXT("kick"));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -579,6 +627,8 @@ FString ULFGuildWidget::ParseMyGuild(const FString& Json, FString& OutGuildId, F
 		*Name, *Tag, *Leader, MemberCount, MaxMembers);
 	if (Members)
 	{
+		// Numbered so the KICK A MEMBER field can name a row (same order as ParseMyGuildMembers).
+		int32 MemberNumber = 0;
 		for (const TSharedPtr<FJsonValue>& Value : *Members)
 		{
 			const TSharedPtr<FJsonObject>* Member = nullptr;
@@ -586,11 +636,79 @@ FString ULFGuildWidget::ParseMyGuild(const FString& Json, FString& OutGuildId, F
 			{
 				continue;
 			}
-			Text += FString::Printf(TEXT("\n   %s  (%s)"),
+			++MemberNumber;
+			Text += FString::Printf(TEXT("\n   %d. %s  (%s)"), MemberNumber,
 				*StringField(**Member, TEXT("name")), *StringField(**Member, TEXT("role")));
 		}
 	}
 	return Text;
+}
+
+void ULFGuildWidget::ParseMyGuildMembers(const FString& Json, TArray<FMember>& OutMembers)
+{
+	OutMembers.Reset();
+	const TSharedPtr<FJsonObject> Root = ParseRootObject(Json);
+	if (!Root.IsValid() || !BoolField(*Root, TEXT("inGuild"), false))
+	{
+		return;
+	}
+	const TSharedPtr<FJsonObject>* Guild = nullptr;
+	if (!Root->TryGetObjectField(TEXT("guild"), Guild) || !Guild || !Guild->IsValid())
+	{
+		return;
+	}
+	const TArray<TSharedPtr<FJsonValue>>* Members = nullptr;
+	if (!(*Guild)->TryGetArrayField(TEXT("members"), Members) || !Members)
+	{
+		return;
+	}
+	for (const TSharedPtr<FJsonValue>& Value : *Members)
+	{
+		const TSharedPtr<FJsonObject>* Member = nullptr;
+		if (!Value.IsValid() || !Value->TryGetObject(Member) || !Member || !Member->IsValid())
+		{
+			continue;
+		}
+		FMember Row;
+		Row.UserId = StringField(**Member, TEXT("userId"));
+		Row.Name = StringField(**Member, TEXT("name"));
+		Row.Role = StringField(**Member, TEXT("role"));
+		OutMembers.Add(Row);
+	}
+}
+
+int32 ULFGuildWidget::ParseMemberNumber(const FString& Raw, int32 Count)
+{
+	const FString Trimmed = Raw.TrimStartAndEnd();
+	if (Trimmed.IsEmpty() || Count < 1)
+	{
+		return -1;
+	}
+	for (const TCHAR Ch : Trimmed)
+	{
+		if (Ch < TEXT('0') || Ch > TEXT('9'))
+		{
+			return -1;
+		}
+	}
+	int64 Value = 0;
+	for (const TCHAR Ch : Trimmed)
+	{
+		Value = Value * 10 + (Ch - TEXT('0'));
+		if (Value > Count)
+		{
+			return -1;
+		}
+	}
+	return Value >= 1 ? static_cast<int32>(Value) : -1;
+}
+
+FString ULFGuildWidget::BuildKickPayload(const FString& GuildId, const FString& TargetUserId)
+{
+	TSharedPtr<FJsonObject> Payload = MakeShared<FJsonObject>();
+	Payload->SetStringField(TEXT("guildId"), GuildId);
+	Payload->SetStringField(TEXT("targetUserId"), TargetUserId);
+	return SerializeJsonObject(Payload);
 }
 
 bool ULFGuildWidget::ParseGuildReply(const FString& Json, bool bTransportOk, FString& OutMessage)

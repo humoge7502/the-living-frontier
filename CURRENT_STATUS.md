@@ -747,3 +747,8 @@ Supersedes the snapshots above.
 ## 2026-12-30 - dark input-field style for every text input (T-225)
 - New `LFWidgetStyle.h` helper `LFApplyDarkInputStyle` (dark background brushes + pale foreground) applied to all 9 `UEditableTextBox` inputs in 5 widgets: main menu (email/password/new pilot), chat input, trade give/request, guild (3), market (5).
 - Verified exe 23:01:23: automation 15/15 (`.git/automation_inputstyle.log`); `-lfvisualqa` 19 shots (`.git/lfqa_inputstyle.log`, 23:06); vision review: main-menu and guild inputs are dark fields with light placeholders. Not asserted: typed text / hover / focus colours. Audit `Documentation/AUDITS/2026-12-30-dark-input-style.md`.
+## 2026-12-31 - guild kick from the panel + member userId in publicGuild (T-232)
+- Backend: `publicGuild()` members now include `userId`; module v9 (`lf_health.version` 9, log line v9), Nakama restarted (healthcheck 200). Guild smoke **57/57** (new userId check); dev-stack runner **8 suites / 268 checks / 0 failed**.
+- `ULFGuildWidget`: KICK A MEMBER (LEADER ONLY) section (member-number input + Kick member button); numbered member rows; `ParseMyGuildMembers`, `ParseMemberNumber`, `BuildKickPayload`; `OnKickClicked` sends `lf_guild_kick` via the existing `ServerBackendRpc` allowlist; helper test extended.
+- Verified exe 00:37:13: automation **15/15** (`.git/automation_kick.log`); `-lfvisualqa` 19 shots (`.git/lfqa_kick.log`) - LFQA_18 shows the kick section, layout clean.
+- Not asserted: scripted two-account kick from the panel (backend permissions covered by the guild smoke). Audit `Documentation/AUDITS/2026-12-31-guild-kick-ui.md`.

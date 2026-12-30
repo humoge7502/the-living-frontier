@@ -15,10 +15,10 @@ class ALivingFrontierCharacter;
  *
  * The guild records live on the Nakama backend (lf_guild_create / info / list / my / join /
  * leave / kick, T-197B). This panel is a thin client: every request is sent through the local
- * player controller's ServerGuildRpc (the SERVER's per-player Nakama session is the only
+ * player controller's ServerBackendRpc (the SERVER's per-player Nakama session is the only
  * authenticated one - the client copy of the persistence component is disabled by design) and
  * the panel renders only what the backend answers. Nothing here is authoritative: the backend
- * re-validates names, tags, ownership and the 16-member cap.
+ * re-validates names, tags, ownership, the 16-member cap and that only the leader kicks.
  */
 UCLASS()
 class LFGAMEPLAY_API ULFGuildWidget : public UUserWidget
@@ -61,10 +61,28 @@ public:
 	static FString BuildJoinPayload(const FString& GuildId, const FString& CharacterId);
 	static FString BuildLeavePayload(const FString& GuildId);
 
+	/** One guild member from the lf_guild_my / lf_guild_info sheet (userId is the kick target). */
+	struct FMember
+	{
+		FString UserId;
+		FString Name;
+		FString Role;
+	};
+
+	/** lf_guild_my JSON -> flat member list (same order as the numbered rows ParseMyGuild prints). */
+	static void ParseMyGuildMembers(const FString& Json, TArray<FMember>& OutMembers);
+
+	/** Parses the 1-based member number typed in the kick field; -1 unless a number in [1, Count]. */
+	static int32 ParseMemberNumber(const FString& Raw, int32 Count);
+
+	/** JSON payload for lf_guild_kick (leader only; the backend re-validates everything). */
+	static FString BuildKickPayload(const FString& GuildId, const FString& TargetUserId);
+
 private:
 	UFUNCTION() void OnCreateClicked();
 	UFUNCTION() void OnJoinClicked();
 	UFUNCTION() void OnLeaveClicked();
+	UFUNCTION() void OnKickClicked();
 	UFUNCTION() void OnRefreshClicked();
 	UFUNCTION() void OnCloseClicked();
 
@@ -82,6 +100,7 @@ private:
 	UPROPERTY() TObjectPtr<UEditableTextBox> NameInput;
 	UPROPERTY() TObjectPtr<UEditableTextBox> TagInput;
 	UPROPERTY() TObjectPtr<UEditableTextBox> JoinTagInput;
+	UPROPERTY() TObjectPtr<UEditableTextBox> KickIndexInput;
 
 	/** tag (upper-case) -> guildId, from the last lf_guild_list reply. */
 	TMap<FString, FString> TagToGuildId;
@@ -89,6 +108,9 @@ private:
 	TMap<int32, FString> PendingKinds;
 	FString MyGuildId;
 	FString MyGuildTag;
+	TArray<FMember> MyMembers;
+	/** Name of the member the in-flight kick targets (for the result line). */
+	FString PendingKickName;
 	int32 NextRequestId = 0;
 	double LastRefreshTime = -1000.0;
 	bool bPanelOpen = false;

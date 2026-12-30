@@ -57,14 +57,30 @@ bool FLFGuildWidgetHelpersTest::RunTest(const FString& Parameters)
 
 	// My-guild parsing (lf_guild_my reply shape, publicGuild()).
 	FString MyId, MyTag;
-	const FString MyText = ULFGuildWidget::ParseMyGuild(
-		TEXT("{\"ok\":true,\"inGuild\":true,\"guild\":{\"guildId\":\"gld_LF_1\",\"tag\":\"LF\",\"name\":\"Iron Vanguard\",\"leaderName\":\"Aria\",\"memberCount\":2,\"maxMembers\":16,\"members\":[{\"name\":\"Aria\",\"role\":\"leader\"},{\"name\":\"Bram\",\"role\":\"member\"}]}}"),
-		MyId, MyTag);
+	const FString MyJson = TEXT("{\"ok\":true,\"inGuild\":true,\"guild\":{\"guildId\":\"gld_LF_1\",\"tag\":\"LF\",\"name\":\"Iron Vanguard\",\"leaderName\":\"Aria\",\"memberCount\":2,\"maxMembers\":16,\"members\":[{\"userId\":\"u-ar\",\"name\":\"Aria\",\"role\":\"leader\"},{\"userId\":\"u-br\",\"name\":\"Bram\",\"role\":\"member\"}]}}");
+	const FString MyText = ULFGuildWidget::ParseMyGuild(MyJson, MyId, MyTag);
 	TestEqual(TEXT("my guild id"), MyId, FString(TEXT("gld_LF_1")));
 	TestEqual(TEXT("my guild tag"), MyTag, FString(TEXT("LF")));
 	TestTrue(TEXT("my guild header"), MyText.Contains(TEXT("Iron Vanguard [LF]")) && MyText.Contains(TEXT("2 / 16 members")));
-	TestTrue(TEXT("my guild member lines"), MyText.Contains(TEXT("Aria  (leader)")) && MyText.Contains(TEXT("Bram  (member)")));
+	TestTrue(TEXT("my guild member lines are numbered"), MyText.Contains(TEXT("1. Aria  (leader)")) && MyText.Contains(TEXT("2. Bram  (member)")));
 	TestTrue(TEXT("not-in-guild text clears the id"), ULFGuildWidget::ParseMyGuild(TEXT("{\"ok\":true,\"inGuild\":false}"), MyId, MyTag).Contains(TEXT("Not in a guild")) && MyId.IsEmpty());
+
+	// Member list for the kick field: userId is the kick target exposed by publicGuild().
+	TArray<ULFGuildWidget::FMember> Members;
+	ULFGuildWidget::ParseMyGuildMembers(MyJson, Members);
+	TestEqual(TEXT("member list count"), Members.Num(), 2);
+	TestEqual(TEXT("member 1 is the leader with its userId"), Members[0].UserId + TEXT("/") + Members[0].Role, FString(TEXT("u-ar/leader")));
+	TestEqual(TEXT("member 2 name and userId"), Members[1].Name + TEXT("/") + Members[1].UserId, FString(TEXT("Bram/u-br")));
+	ULFGuildWidget::ParseMyGuildMembers(TEXT("{\"ok\":true,\"inGuild\":false}"), Members);
+	TestTrue(TEXT("not in a guild clears the member list"), Members.Num() == 0);
+	TestEqual(TEXT("kick payload"), ULFGuildWidget::BuildKickPayload(TEXT("gld_LF_1"), TEXT("u-br")), FString(TEXT("{\"guildId\":\"gld_LF_1\",\"targetUserId\":\"u-br\"}")));
+
+	// Member-number field parsing: digits only, 1..Count.
+	TestEqual(TEXT("member number 2 of 3"), ULFGuildWidget::ParseMemberNumber(TEXT("2"), 3), 2);
+	TestEqual(TEXT("member number 0 rejected"), ULFGuildWidget::ParseMemberNumber(TEXT("0"), 3), -1);
+	TestEqual(TEXT("member number above the list rejected"), ULFGuildWidget::ParseMemberNumber(TEXT("4"), 3), -1);
+	TestEqual(TEXT("member number letters rejected"), ULFGuildWidget::ParseMemberNumber(TEXT("2x"), 3), -1);
+	TestEqual(TEXT("member number with empty list rejected"), ULFGuildWidget::ParseMemberNumber(TEXT("1"), 0), -1);
 
 	// Reply parsing: ok, backend error, transport failure, extra flags.
 	FString Message;
