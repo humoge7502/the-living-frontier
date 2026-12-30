@@ -1,4 +1,5 @@
 #include "LFGameHUDWidget.h"
+#include "LFGameplay.h"
 
 #include "Blueprint/WidgetTree.h"
 #include "Components/AudioComponent.h"
@@ -288,6 +289,7 @@ void ULFGameHUDWidget::ShowRespawnToast(bool bAtBeacon)
 	DiscoveryToastText->SetText(FText::FromString(Text));
 	DiscoveryToastText->SetVisibility(ESlateVisibility::HitTestInvisible);
 	DiscoveryToastRemaining = 4.f;
+	UE_LOG(LogLFGameplay, Log, TEXT("LF HUD: respawn toast shown (%s)"), bAtBeacon ? TEXT("Aether Beacon") : TEXT("basin landing site"));
 }
 
 void ULFGameHUDWidget::ShowPrivateMessageToast(const FString& FromName, const FString& Text)

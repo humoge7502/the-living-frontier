@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 2026-12-30 - respawn-toast runtime probe: log line added, still not observed in headless harness (T-201)
+- `LFGameHUDWidget.cpp`: include `LFGameplay.h` and log `LF HUD: respawn toast shown (...)` from `ShowRespawnToast` (diagnostic only).
+- Build Both OK: Editor 191.27 s, Game 64.42 s, exe **15:00:47**. 2-client harness `.git/harness_r131.md`: **27/27 PASS** (authority 19/0, all wires/panel probes).
+- The toast log line appears **0 times** in the server and both client logs although the server log shows authority check 14 respawned the host pawn at its Aether Beacon during the session - under `-nullrhi` the HUD tick never reached `ShowRespawnToast`, so the toast is still not observed. Diagnostic kept for a real-renderer session.
+- Fixed the other agent's harness WIP `${MapPath}?Listen` expansion (the unpacked `$MapPath?Listen` variable made the server drop `?Listen` and never bind 7777); the agent's T-200 commit carries the harness options + the packaged 27/27 run.
+
 ## 2026-12-30 - packaged 2-client harness passes 27/27 on the actual Dist\Windows cooked build (T-200)
 - The multiplayer harness now accepts optional `-ExePath`, `-CookedLogsPath` and `-MapPath` (dev defaults unchanged). Run against `Dist\Windows\LivingFrontier\Binaries\Win64\LivingFrontier.exe` with `/Game/Maps/LandingBasin?Listen`: **27/27 gates PASS** on the packaged exe 13:59:24 / cooked build, 2/2 clients joined after 0 s, client ticks 119/119, authority **19/0**, RPC probe PASS, In-game trade PASS, public chat + private-message wire probes PASS, all panel probes PASS, world event chat PASS. Report `Documentation/AUDITS/2026-12-30-packaged-2client-harness.md`; packaged exe SHA-256 `74DD7C86F3E4E5243936CAC8E687D9484F82E08462C69DFEA934A709DC818CF0` equals the dev exe hash.
 - This closes the T-199 limit for 2-client packaged verification (the 15-client pass remains dev-exe only, T-196). First packaged attempt failed to bind because `$MapPath?Listen` interpolation evaluated to an empty map argument; fixed to `${MapPath}?Listen` before the passing run. No C++/asset code changed; harness script + docs only. Limits: 25-client KI-004; dedicated-server target KI-007; no installer/clean-machine test.
