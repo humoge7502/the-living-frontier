@@ -164,8 +164,9 @@ Dist\Windows\LivingFrontier.exe "LandingBasin" -lfaccounttest=<email>:<password>
 # world restore, missions, build/demolish self-checks, event announcement at ~45 s
 Dist\Windows\LivingFrontier.exe /Game/Maps/LandingBasin -nullrhi -unattended -nosplash -nosound -nop4 -lfautotest -log -abslog=.git\pkg_headless.log
 
-# Visual capture: five 640x480 PNGs into Dist\Windows\LivingFrontier\Saved\Screenshots\Windows, exits 0
-Dist\Windows\LivingFrontier.exe /Game/Maps/LandingBasin -lfvisualqa -windowed -unattended -nosplash -log -abslog=.git\pkg_visualqa.log
+# Visual capture: five 1280x720 full-frame PNGs into Dist\Windows\LivingFrontier\Saved\Screenshots\Windows, exits 0
+# (-ResX/-ResY are required: without them the windowed capture comes out letterboxed - KI-044)
+Dist\Windows\LivingFrontier.exe /Game/Maps/LandingBasin -lfvisualqa -windowed -ResX=1280 -ResY=720 -unattended -nosplash -log -abslog=.git\pkg_visualqa.log
 ```
 
 See the latest `Documentation/AUDITS/2026-12-28-packaged-refresh-*.md` for what those runs

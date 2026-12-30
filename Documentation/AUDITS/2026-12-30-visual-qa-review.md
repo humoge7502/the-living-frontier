@@ -1,10 +1,19 @@
 # Visual QA review of the T-195 environment pass — 2026-12-30
 
 First image-based review of the `-lfvisualqa` capture set (the previous rounds only recorded
-pixel statistics; no one had looked at the frames). Reviewed: the five 1280×720 packaged shots in
-`Dist/Windows/LivingFrontier/Saved/Screenshots/Windows/LFQA_01..05_*.png` (2026-12-30 14:43), i.e.
-the world **after** T-195 (sky atmosphere, 960 m crater-basin terrain, 768 px regolith textures
-from the second pass, forked tree / multi-lobe rock meshes) and T-199 (package refresh).
+pixel statistics; no one had looked at the frames).
+
+**Two capture sets exist and they differ** (found while checking the timeline):
+
+| Set | Files | Time | Framing | Content |
+|---|---|---|---|---|
+| A. Dist package run (`BUILD_AND_RUN.md` packaged command) | `Dist/Windows/LivingFrontier/Saved/Screenshots/Windows/LFQA_*.png` (~430 KB each) | 14:43 | **letterboxed** (black bars) | pre-second-pass content: the pak is 14:36:34, before the 14:52 second env pass (512 px textures, pre-fork tree) |
+| B. Dev exe cooked run (`-ResX=1280 -ResY=720` command) | `Game/Saved/Cooked/Windows/LivingFrontier/Saved/Screenshots/Windows/LFQA_*.png` (~1.6-1.9 MB each) | 14:39 | **full-frame 16:9** (not letterboxed) | cook is 14:38, after the 768 px textures + forked tree were on disk -> second env pass |
+
+The first review pass below (sections A-C) was written from **set A** before that timeline was
+understood. Section D is the re-review of **set B** (the current second-pass content). Where they
+disagree, D wins; A's letterbox finding is a property of the packaged capture command, not of the
+renderer.
 
 Verdict: a large step up from the black-sky blockout, but still stylized early-prototype art
 (≈5–6/10). Two kinds of problems: the QA capture itself, and the art.
@@ -68,6 +77,58 @@ Verdict: a large step up from the black-sky blockout, but still stylized early-p
   a volumetric fog actor (check density/start distance or distance shading in M_Terrain).
 - Sky a flat pale band, no sun disc/clouds; skyline cuts hard against it.
 - Some tiny props look hovering at this distance (no contact shadow).
+
+## D. Re-review — set B, the current second env pass (cooked frames, 14:39, full-frame 1280×720)
+
+Looked at all five cooked-dir frames (`Game/Saved/Cooked/Windows/LivingFrontier/Saved/Screenshots/Windows/`).
+
+**Confirmed improved in the second pass**
+- `03` hero tree: forked trunk with stubby branch prongs under a clustered canopy, cast shadow
+  connects cleanly to the trunk base — the "stamped mushroom" silhouette is gone on the hero tree.
+- `01` spawn: the workbench is now a readable dark-leg table with tool/screen props on top (not a
+  flat slab); the character is readable; sky gradient reads; shadows in this view are soft with
+  good ambient fill.
+- Trees/rocks in `03` no longer look ungrounded; the canopy tops only clip because the camera
+  frames them that way.
+
+**Still broken in the second pass (priority order)**
+1. **The two vendor kiosks are still engine cubes plus a floating sign slab.** `01`: two tall
+   untextured white cuboids flank the bench, and a small blue-white slab hovers at the top edge.
+   `04`/`05`: from range the same pair reads as "two bright white squares floating side by side"
+   above a grey block. Root cause identified: `LFVendorTerminal` looks for
+   `/Game/Art/Meshes/SM_VendorTerminal`, which **does not exist** (`Art/Source/generate_assets.py`
+   lists a `build_vendor_terminal` builder but `Art/Source/fbx/SM_VendorTerminal.fbx` was never
+   exported and `Game/Content/Art/Meshes` has no such asset), so the constructor falls back to the
+   Engine Cube body (120×120×260 cm) and keeps the visible `SignMesh` emissive cube at Z=290
+   (160×20×50 cm) — the floating squares. (The concurrent session was mid-fix on this at review
+   time: it has since added the kiosk builder and re-exported the FBX set.)
+2. **No atmospheric perspective in the basin/range views** (`02`, `05`): hills stay as saturated
+   and crisp as the midground and cut hard against a featureless sky; only `04` shows a little
+   haze on the right-hand hills. Fog density/start distance is not doing visible work at basin
+   scale.
+3. **Terrain texture tiling and moiré** (`02`, `05`, also KI-043): the 768 px regolith repeats in
+   visible grid bands on the far slopes, blurs up close; still one flat UV set with no macro
+   variation or slope blend.
+4. **Shadows inconsistent between views**: `01` looks soft/filled, `02` and `03` drop to
+   near-black cores with hard edges and little bounce — likely exposure/auto-exposure differences
+   between cameras rather than a shadow bug; worth pinning exposure for QA captures.
+5. **Distant ferrite/crystal spires blow out to near-white** from bloom (`03`, `05`); the emissive
+   is too strong for the exposure and facets disappear.
+6. **Tree variety** is still one multi-lobe type repeated (`02`, `05`); scatter is uniform; tree
+   scale next to the character in `01` still reads small.
+7. **Framing**: hero canopy clipped at the top in `03`; bottom-edge props clipped in `05`.
+8. Any HUD: still none (captures use `bShowUI=false`) — KI-044 stands for that part.
+
+## E. Root-cause note for the capture letterbox (KI-044)
+
+`BUILD_AND_RUN.md` documents two visual-QA commands:
+- packaged: `Dist\Windows\LivingFrontier.exe /Game/Maps/LandingBasin -lfvisualqa -windowed -unattended -nosplash ...`
+  (no `-ResX/-ResY`) -> the letterboxed set A frames;
+- dev/cooked: `Game/Binaries/Win64/LivingFrontier.exe /Game/Maps/LandingBasin -lfvisualqa -windowed -ResX=1280 -ResY=720 ...`
+  -> the full-frame set B frames.
+So the letterbox comes from the packaged command not pinning the resolution/aspect. The packaged
+command was updated to `-ResX=1280 -ResY=720` in the same change as this note; the HUD-less
+capture (`bShowUI=false` in `ALFVisualCapture`) remains a separate open gap.
 
 ## C. Prioritized fix list (suggested for the next art pass)
 
