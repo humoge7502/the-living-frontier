@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 2026-12-30 - rendered two-process session: remote client HUD ticks, replication and probes work without -nullrhi (T-209)
+- Dev exe 16:05:57, listen server windowed 1280x720 + remote client 640x480 (manual, no `-nullrhi`): client joined (`Join succeeded: Krishna-8D5CB8A44270`).
+- Remote client log: `LF pawn spawn ... (authority=0, local=1)`, **`LF HUD: first tick with character LivingFrontierCharacter_2147482361 (respawn count 0)`**, `replicated server tick ... authority checks 19 pass / 0 fail, rpc probe 1 pass / 0 fail`, 13 `probe PASS` lines (settings/main menu/inventory/map/crafting/social), 0 probe failures.
+- Server log: host `first tick` at 11.07.13, `respawn toast shown (Aether Beacon)` at 11.07.21, Join succeeded 11.07.23, authority 18/0 then 19/0, build 4/0, demolish 3/0. **0 fatal/ensure** on both logs.
+- Limits: stopped at ~server tick 31, so not the full 27-gate harness (headless 27/27 is `harness_r132.md`); one remote client; no FPS measurement. Logs `.git/render2p/server.log`, `client.log`. Audit `Documentation/AUDITS/2026-12-30-rendered-two-process-session.md`.
+
 ## 2026-12-30 - guild mutation RPCs share the per-account rate limit (T-208)
 - `Backend/nakama/index.js`: `lf_guild_create`, `lf_guild_join`, `lf_guild_leave` and `lf_guild_kick` now call the same storage-backed fixed-window limiter as the economy RPCs (120 requests / 60 s per account, `lf_ratelimit`); over-limit returns `{ok:false, error:'rate_limited'}` without writing. Guild reads (`lf_guild_info/list/my`) stay unlimited.
 - `Tests/Integration/nakama_guild_smoke.mjs` +3 checks (fresh account: 120 well-formed `lf_guild_kick` calls for a missing guild answer `guild_not_found`, calls 121-125 `rate_limited`, another account still reads `lf_guild_my` fine) -> **56 passed, 0 failed**. Dev-stack runner: **8 suites, 267 checks, 0 failed** (21+18+56+61+56+22+11+22). Docs: SECURITY (guild section + rate-limit note), SECURITY_REPORT (gaps line + guild row), guild audit limit, TEST_RESULTS, runner header. Limits: guild reads unlimited; fixed-window and per-account as before; the fresh-stack 323-check figure predates this test (not re-run).
