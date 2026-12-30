@@ -39,3 +39,5 @@ The toast is transient text only (5 s); there is no unread count, badge, persist
 toast if the HUD widget is unavailable or chat is open. Muted senders' private messages are suppressed. The
 HUD message text is not wrapped/truncated beyond the chat relay's 160-character limit. The notification is local to
 the receiving client and is not persisted or replayed after reconnect.
+## Harness follow-up (T-194)
+- After the other agent's spawn-pad fix and exe 13:59:24, the 2-client 100 s harness passed **27/27 gates**, including the private-message wire gate; T-192's harness gate is cleared. Report \2026-12-30-private-message-reply-terrainfix.md\. The toast's pure formatter is covered by the 13/13 automation run; a rendered-widget screenshot check is still not included.
