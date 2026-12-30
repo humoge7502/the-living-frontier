@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 2026-12-30 - first image-based visual QA review of the T-195 environment shots: capture + art defects recorded (KI-044, KI-045) (T-199B)
+- Reviewed the five 1280x720 `-lfvisualqa` frames in `Dist/Windows/LivingFrontier/Saved/Screenshots/Windows/` (14:43) by eye (vision), the first time the QA images have actually been inspected rather than statistically checked. The sky/terrain pass is a big improvement over the black-sky blockout, but the set is still early-prototype art and the capture itself is faulty.
+- **QA capture defects (new KI-044):** every frame is heavily letterboxed (thick black bars, active render a wide strip, foreground props cut) and `ALFVisualCapture` captures with `bShowUI=false`, so no screenshot has ever shown the HUD/panels/prompts.
+- **Art defects (new KI-045):** crushed near-black shadows + detached-looking cap shadow; no visible atmospheric perspective; ferrite crystals clip to flat white/pink; the two kiosks at spawn are untextured boxes; tree silhouette is one stamped mushroom shape with uniform scatter; two floating bright cyan squares in shot 04; thin-prop aliasing. Ties to KI-043 (tiling).
+- Full per-shot notes and a prioritized fix list: `Documentation/AUDITS/2026-12-30-visual-qa-review.md`. No code or asset change.
+
 ## 2026-12-30 - authorization probe: guild cross-account isolation checks (14 -> 22), fresh-stack --world 11 suites / 323 checks (T-198B)
 - `Tests/Security/nakama_authorization_probe.mjs` gains 8 guild checks: account A creates a guild; account B cannot create or join with account A's private character (`character_not_found`); account B joins A's guild as its own character (2 members); a member cannot kick the leader (`not_leader`); B leaves (not disbanded); B leaving again is `not_in_guild`; A (last member) leaving disbands the guild so no test state is left behind. Probe -> **22 passed, 0 failed**.
 - Default runner: **8 suites, 264 checks, 0 failed** (probe 22). Fresh isolated stack `lfci2` `--world`: **11 suites, 323 checks, 0 failed** (`.git/fresh_stack_world_suites_guilds_probe_2026-12-30.log`), stack torn down with `down -v`. Docs: runner header, TEST_RESULTS, SECURITY_REPORT (probe 22 + guild cross-account row). No backend code change.
