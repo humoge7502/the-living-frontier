@@ -34,7 +34,7 @@ C++ UMG interface. The checklist below maps the definition-of-finished-game requ
 - [ ] Dedicated-server target built (blocked: KI-007 engine platform) or explicitly waived.
 - [ ] Art/audio/animation replacement for placeholders completed (KI-011).
 - [ ] Real-renderer stability confirmed over repeated launches (KI-031).
-- [ ] Backup/restore drill performed and recorded.
+- [x] Backup/restore drill performed and recorded — same-host drill 2026-12-30 (`Documentation/AUDITS/2026-12-30-backup-restore-drill.md`): dump -> fresh DB restore 0 errors, counts + document md5 identical, throwaway Nakama served the restored world/market. Off-host backup copy and clean-machine restore still open.
 - [ ] `Documentation/ASSET_LICENCES.md`, required docs set current; KNOWN_ISSUES reviewed.
 - [ ] Release notes + version tag + rollback plan; no production deploy without owner approval.
 
@@ -44,7 +44,7 @@ C++ UMG interface. The checklist below maps the definition-of-finished-game requ
 - KI-011 placeholder art, no animation; synthesized audio not audibly verified.
 - KI-031 intermittent startup access violation in dxilconv.dll with the real renderer.
 - KI-028 chat is a single global channel; archive persistence was being added separately.
-- Remote publishing not performed: no GitHub remote / credentials are configured; nothing has been pushed.
+- Remote publishing not performed: a git remote `origin` exists (github.com/humoge7502/the-living-frontier) but the branch is ahead of it and nothing has been pushed; no publish without owner approval.
 
 ## Rollback
 

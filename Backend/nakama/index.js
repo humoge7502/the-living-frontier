@@ -785,10 +785,12 @@ var health = function (ctx, logger, nk, payload) {
     return JSON.stringify({
         ok: true,
         module: 'livingfrontier-persistence',
-        version: 6,
+        version: 7,
         collection: COLLECTION,
         ledger: LEDGER_COLLECTION,
         trades: TRADE_COLLECTION,
+        market: MARKET_COLLECTION,
+        marketRpc: true,
         chat: CHAT_COLLECTION,
         chatModeration: true
     });

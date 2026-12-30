@@ -39,7 +39,8 @@ server/client logs (baseline 2026-12-30: latest passing 2-client harness 27/27 g
 
 - Backup: `docker compose exec -T postgres pg_dump -U livingfrontier -d nakama > nakama-backup.sql` (adjust user/db to `.env`).
 - Restore: `docker compose exec -T postgres psql -U livingfrontier -d nakama < nakama-backup.sql` (stop Nakama first to avoid in-flight writes).
-- Recovery has been exercised for committed player/world data via Nakama restarts (persistence smoke suites, world-event restart test, reconnect test). A full PostgreSQL dump/restore drill on a clean host has **not** been performed — it is a release requirement still open.
+- Recovery has been exercised for committed player/world data via Nakama restarts (persistence smoke suites, world-event restart test, reconnect test).
+- **Same-host dump/restore drill performed 2026-12-30** (`Documentation/AUDITS/2026-12-30-backup-restore-drill.md`): `pg_dump` of `nakama` (1.8 MB, 17 tables) restored into a fresh database with 0 errors; row counts (storage 1754, lf_character 912, lf_market 17, lf_trade 807, lf_world 1, lf_chat 1, audit 3582, users 1063) and world/chat document md5s matched the source exactly; a throwaway Nakama container pointed at the restored DB served `lf_load_world` (seq 2317, 8 structures, 9 settlements), `lf_health` and `lf_market_browse` (1 open listing with escrow intact). The drill also caught `lf_health` still reporting version 6 (fixed to 7 + market fields). **Still open:** an off-host backup copy and a restore on a clean machine.
 - The shared world document (`lf_world` / `world_main`) and the character rows must be backed up together: a restored world without the structure owners still resolves owners by character id.
 
 ## Incident procedure (local stack)
