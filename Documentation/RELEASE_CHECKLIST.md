@@ -1,15 +1,17 @@
 # RELEASE CHECKLIST — THE LIVING FRONTIER
 
-**Current verdict: NOT RELEASE-READY.** This is a single-region (Landing Basin) vertical slice at mixed/blockout
-art fidelity with verified multiplayer authority, persistence, trade integrity, missions, world events and a text-driven
-C++ UMG interface. The checklist below maps the definition-of-finished-game requirements to evidence and to what is open.
+**Current verdict: NOT RELEASE-READY.** This is a single-region (Landing Basin) vertical slice at early
+stylized-prototype art fidelity (atmosphere, terrain and ground material landed 2026-12-30; props, animation
+and audio are still placeholder-grade) with verified multiplayer authority, persistence, trade integrity,
+missions, world events and a text-driven C++ UMG interface. The checklist below maps the
+definition-of-finished-game requirements to evidence and to what is open.
 
 ## Definition of finished game — status at 2026-12-28
 
 | # | Requirement | Status | Evidence / gap |
 |---|---|---|---|
 | 1 | Playable startup → meaningful loop | **Partially verified** | Main menu sign-in/pilot select, gather (E), scan (F), craft Survey Scanner, build/demolish (B/X), objectives, missions, trade, chat, world events; verified by 2-client harness (26 gates). |
-| 2 | Production-quality art/presentation | **NOT MET** | Player is an engine cube, creatures/structures mostly blockout primitives (KI-011); no animation, placeholder audio. |
+| 2 | Production-quality art/presentation | **NOT MET (improved 2026-12-30, T-195)** | Environment foundation landed: SkyAtmosphere + RealTimeCapture skylight + volumetric fog + post-process, 960 m crater-basin terrain heightfield (complex collision), tiled regolith albedo/normal textures + M_Terrain, grounded bench/kiosks, authored meshes for player/creatures/tree/rock/ferrite/workbench. Still low-poly stylized prototype: lollipop trees, box kiosks, no clouds/animation, texture stretch on rim slopes (KI-011, KI-043); not production art. |
 | 3 | Explore, interact, gather, craft, progress, objectives | **Verified in slice** | Harness probes + server authority checks (19 passed / 0 failed on the current 2-client run: checks 1-9, 11-20; check 3 is client-side and check 10 is deferred); missions smoke suite; world-event rotation; discovery journal. |
 | 4 | World and player data persist | **Verified** | Character persistence suites, world persistence + restart audit, economy revision guard, world-event schedule restore. |
 | 5 | Multiple real clients / authoritative server | **Verified (listen server; latest passing harness exe 13:59:24)** | current passing build (exe 13:59:24, built from the shared working tree including the other agent's spawn-pad/terrain WIP) after T-194: 2-client 100 s harness **27/27 gates PASS**, authority **19/0**, discovery **A-G 7/0**, RPC probe PASS, In-game trade PASS, private-message wire gate PASS, all panel probes PASS, world event chat PASS; this clears T-186/T-189/T-192 harness gates (previous 17/27 failures were pawns falling through terrain WIP). Full Unreal automation **13/13** on exe 13:44:04 (incl. Chat.ReplyCommand and UI.PrivateMessageToast), 12/12 on 12:09:48, 11/11 on 11:56:30; T-182 follow-up f714e02 restored the omitted Whisper cpp. Latest 15-client pass T-179 exe 10:35:21: 26/26, 15/15 joined after 42 s, authority 19/0, discovery A-G 7/0; latest 5-/10-client T-173 exe 02:08:03: 26/26. Not asserted: >15 clients (KI-004), dedicated-server target (KI-007), 15-client after T-192. |

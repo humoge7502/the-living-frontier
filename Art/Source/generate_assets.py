@@ -368,6 +368,130 @@ def build_workbench():
     return finish("SM_Workbench", bm, [body, trim], shade_smooth_angle=math.radians(30))
 
 
+def _terr_hash(ix, iy, seed):
+    n = (ix * 374761393 + iy * 668265263 + seed * 982451653) & 0xFFFFFFFF
+    n = ((n ^ (n >> 13)) * 1274126177) & 0xFFFFFFFF
+    return ((n ^ (n >> 16)) & 0xFFFF) / 65535.0
+
+
+def _terr_noise(x, y, seed):
+    ix = math.floor(x)
+    iy = math.floor(y)
+    fx = x - ix
+    fy = y - iy
+    u = fx * fx * (3.0 - 2.0 * fx)
+    v = fy * fy * (3.0 - 2.0 * fy)
+    a = _terr_hash(ix, iy, seed)
+    b = _terr_hash(ix + 1, iy, seed)
+    c = _terr_hash(ix, iy + 1, seed)
+    d = _terr_hash(ix + 1, iy + 1, seed)
+    return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v
+
+
+def _terr_smoothstep(a, b, x):
+    t = max(0.0, min(1.0, (x - a) / (b - a)))
+    return t * t * (3.0 - 2.0 * t)
+
+
+def basin_terrain_height(x, y):
+    """Height in metres for the Landing Basin terrain (0 inside the playable flat floor).
+
+    Playable radius is 205 m: every resource node, discovery site, structure and creature
+    lives inside 190 m of the origin, so the floor must stay exactly at Z=0 there.  Beyond
+    that the ground ramps up into the crater rim that closes the horizon (18-55 m ridges),
+    with a lower saddle toward the spawn look direction (bearing 35 deg) so the distant
+    skyline reads from the player's first view.  Outer rolling ground rises toward the
+    mesh edge so the horizon is always hidden behind terrain, never the lower sky dome.
+    """
+    r = math.hypot(x, y)
+    if r <= 205.0:
+        return 0.0
+    th = math.atan2(y, x)
+    t = _terr_smoothstep(205.0, 305.0, r)
+    rim = 34.0 + 14.0 * math.sin(3.0 * th + 0.7) + 7.0 * math.sin(5.0 * th + 2.1) + 4.0 * math.sin(8.0 * th + 4.2)
+    # Saddle in the direction the player faces at spawn.
+    d = ((th - math.radians(35.0) + math.pi) % (2.0 * math.pi)) - math.pi
+    saddle = 1.0 - 0.55 * math.exp(-((d / 0.45) ** 2))
+    rim *= saddle
+    n1 = _terr_noise(x / 95.0 + 10.3, y / 95.0 - 4.7, 11) - 0.5
+    n2 = _terr_noise(x / 34.0 - 3.1, y / 34.0 + 8.2, 23) - 0.5
+    h = t * max(14.0, rim) * (1.0 + 0.75 * n1) + t * 3.0 * n2
+    if r > 305.0:
+        u = _terr_smoothstep(305.0, 480.0, r)
+        h += u * (10.0 + 12.0 * _terr_noise(x / 70.0 + 5.0, y / 70.0 + 9.0, 31))
+        h += u * 8.0 * _terr_noise(x / 26.0, y / 26.0, 41)
+    return max(h, 0.0)
+
+
+def build_basin_terrain():
+    """SM_BasinTerrain: 960 m square heightfield, 201x201 vertices (4.8 m grid).
+
+    Authored as a StaticMesh (complex collision, built in Art/Source/import_assets.py) and
+    placed at the world origin in LandingBasin.  Vertex colours tint the ground material:
+    warm dust in the flat basin, cooler grey rock on the raised rim.
+    """
+    mat = make_material("M_Terrain", (0.34, 0.31, 0.24), roughness=0.95)
+    n = 201
+    size = 960.0
+    half = size / 2.0
+    step = size / (n - 1)
+    verts = []
+    for j in range(n):
+        y = -half + j * step
+        for i in range(n):
+            x = -half + i * step
+            verts.append((x, y, basin_terrain_height(x, y)))
+    faces = []
+    for j in range(n - 1):
+        for i in range(n - 1):
+            a = j * n + i
+            b = a + 1
+            c = a + n
+            d = c + 1
+            faces.append((a, b, d))
+            faces.append((a, d, c))
+
+    mesh = bpy.data.meshes.new("SM_BasinTerrain")
+    mesh.from_pydata(verts, [], faces)
+    mesh.update()
+    obj = bpy.data.objects.new("SM_BasinTerrain", mesh)
+    bpy.context.collection.objects.link(obj)
+    obj.data.materials.append(mat)
+    for poly in obj.data.polygons:
+        poly.use_smooth = True
+
+    # World-planar UVs already in tile units: one texture tile per 8 m (matches M_Terrain).
+    try:
+        uv = mesh.uv_layers.new(name="UVMap")
+        for poly in mesh.polygons:
+            for li in poly.loop_indices:
+                vx, vy, _vz = verts[mesh.loops[li].vertex_index]
+                uv.data[li].uv = (vx / 8.0, vy / 8.0)
+    except Exception as exc:  # noqa: BLE001
+        print(f"WARN terrain UVs skipped: {exc}")
+
+    # Corner colour: dusty tint on the floor, cooler rock tint with height.
+    try:
+        col = mesh.color_attributes.new(name="Col", type="BYTE_COLOR", domain="CORNER")
+        for poly in mesh.polygons:
+            for li in poly.loop_indices:
+                vi = mesh.loops[li].vertex_index
+                z = verts[vi][2]
+                rock = max(0.0, min(1.0, (z - 2.0) / 22.0))
+                r = 1.00 + (0.83 - 1.00) * rock
+                g = 0.95 + (0.84 - 0.95) * rock
+                b = 0.84 + (0.90 - 0.84) * rock
+                col.data[li].color = (r, g, b, 1.0)
+        try:
+            mesh.color_attributes.active_color = col
+        except Exception:  # noqa: BLE001 - API drift; the attribute still exports
+            pass
+    except Exception as exc:  # noqa: BLE001
+        print(f"WARN terrain vertex colours skipped: {exc}")
+
+    return obj
+
+
 ASSETS = [
     ("SM_Explorer", build_explorer),
     ("SM_Grazer", build_grazer),
@@ -376,6 +500,7 @@ ASSETS = [
     ("SM_Rock", build_rock),
     ("SM_AlienTree", build_alien_tree),
     ("SM_Workbench", build_workbench),
+    ("SM_BasinTerrain", build_basin_terrain),
 ]
 
 

@@ -14,7 +14,6 @@
 
 namespace
 {
-	const TCHAR* GroundMesh = TEXT("/Engine/BasicShapes/Cube");
 	// Authored scenery (Art/Source/generate_assets.py) replaces the Phase 1 primitives. These
 	// meshes are authored at real size, so the scale ranges in BeginPlay are ~0.5-2.0x rather
 	// than the 1.5-9x the basic shapes needed to read at the same distance.
@@ -34,8 +33,6 @@ namespace
 		(void)Label;
 #endif
 	}
-
-	const TCHAR* GroundMat = TEXT("/Game/Materials/M_Ground");
 
 	// Empty override: the authored rock/tree meshes carry their own materials from the FBX,
 	// and forcing the old flat M_Rock/M_Trunk over slot 0 would throw that detail away.
@@ -68,9 +65,35 @@ void ALFBlockoutGenerator::BeginPlay()
 
 	FRandomStream Stream(1337); // deterministic basin layout for reproducible playtests
 
-	// Ground slab: 400m x 400m, top surface at Z=0.
-	SpawnBlock(GroundMesh, GroundMat,
-		FTransform(FRotator::ZeroRotator, FVector(0.f, 0.f, -100.f), FVector(400.f, 400.f, 2.f)));
+	// Ground: the flat 400 m blockout slab was replaced by the authored SM_BasinTerrain
+	// heightfield placed in LandingBasin (flat Z=0 out to r=205 m so every gameplay position
+	// stays valid, crater rim beyond it to close the horizon). Terrain collision is
+	// complex-as-simple on the asset, built by Art/Source/import_assets.py.
+	//
+	// Spawn pad: the 12.8 MB terrain mesh's collision bulk data streams in asynchronously on a
+	// cooked build, so for the first ~2 s of a session the basin floor has no collision yet
+	// (observed 2026-12-30: the pawn fell from Z=250 to Z=-2388 and was recovered once the
+	// bulk data arrived). A hidden 40 m slab under the landing site - top surface at Z=0,
+	// exactly the terrain floor plane, visibility ignored - holds spawn until the terrain
+	// collider is resident. Pawn-only: it never occludes interaction traces.
+	if (UStaticMesh* PadMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube")))
+	{
+		FActorSpawnParameters PadParams;
+		PadParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		if (AStaticMeshActor* Pad = World->SpawnActor<AStaticMeshActor>(AStaticMeshActor::StaticClass(),
+			FTransform(FRotator::ZeroRotator, FVector(0.f, 0.f, -100.f), FVector(40.f, 40.f, 2.f)), PadParams))
+		{
+			UStaticMeshComponent* PadComp = Pad->GetStaticMeshComponent();
+			PadComp->SetStaticMesh(PadMesh);
+			Pad->SetActorHiddenInGame(true);
+			Pad->SetActorEnableCollision(true);
+			PadComp->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+			PadComp->SetCollisionObjectType(ECC_WorldStatic);
+			PadComp->SetCollisionResponseToAllChannels(ECR_Block);
+			PadComp->SetCollisionResponseToChannel(ECC_Visibility, ECR_Ignore);
+			SetSpawnedLabel(Pad, TEXT("LF_SpawnPad"));
+		}
+	}
 
 	// Rocks: authored boulders (~2m wide) with random yaw and size. Non-uniform Y scale and
 	// varying yaw stop the seven-blade silhouette reading as a repeated stamp.
@@ -113,14 +136,16 @@ void ALFBlockoutGenerator::BeginPlay()
 	{
 		FActorSpawnParameters Params;
 		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-		const FTransform BenchT = FTransform(FRotator(0.f, 180.f, 0.f), FVector(420.f, 0.f, 55.f), FVector::OneVector);
+	// Rest on the terrain (authored meshes have their origin at the base; the old blockout
+	// Z=55 lifted both the bench and the kiosks 55 cm off the ground).
+		const FTransform BenchT = FTransform(FRotator(0.f, 180.f, 0.f), FVector(420.f, 0.f, 0.f), FVector::OneVector);
 	// Frontier Supply Terminal beside the workbench: the basin's first currency sink. One Field
 	// Medkit costs 30 credits (the price lives on the actor; the server charges it). Placed clear
 	// of the bench (y +180) so the aim trace picks the one the player is looking at.
 	{
 		FActorSpawnParameters VendorParams;
 		VendorParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-		const FTransform VendorT = FTransform(FRotator(0.f, 180.f, 0.f), FVector(420.f, 180.f, 55.f), FVector::OneVector);
+		const FTransform VendorT = FTransform(FRotator(0.f, 180.f, 0.f), FVector(420.f, 180.f, 0.f), FVector::OneVector);
 		if (ALFVendorTerminal* Vendor = World->SpawnActor<ALFVendorTerminal>(ALFVendorTerminal::StaticClass(), VendorT, VendorParams))
 		{
 			SetSpawnedLabel(Vendor, TEXT("LF_Vendor"));
@@ -128,7 +153,7 @@ void ALFBlockoutGenerator::BeginPlay()
 			// Second kiosk on the other side of the workbench: a Ferrite cache (5 Ferrite Shard for 20
 			// credits). Same actor class; bSellsFerrite selects the item (replicated for the HUD prompt).
 			if (ALFVendorTerminal* CacheVendor = World->SpawnActor<ALFVendorTerminal>(ALFVendorTerminal::StaticClass(),
-				FTransform(FRotator(0.f, 180.f, 0.f), FVector(420.f, -180.f, 55.f), FVector::OneVector), VendorParams))
+				FTransform(FRotator(0.f, 180.f, 0.f), FVector(420.f, -180.f, 0.f), FVector::OneVector), VendorParams))
 			{
 				CacheVendor->bSellsFerrite = true;
 				SetSpawnedLabel(CacheVendor, TEXT("LF_Vendor_Ferrite"));

@@ -200,3 +200,29 @@ for C++ in this environment.
 Known external blocker: **no dedicated-server target** in this launcher UE install (KI-007). Co-op
 runs as a listen server in `LivingFrontier.exe`; all harness and packaging evidence above is for
 that configuration.
+
+## 8. Art pipeline (terrain, textures, meshes, map)
+
+All environment art is generated from source in the repo (no third-party assets):
+
+```bash
+# 1. Tiling ground textures (stdlib Python, ~10 s) -> Art/Source/textures/T_Regolith_BC.png + _N.png
+python Art/Source/generate_textures.py
+# 2. Authored meshes (Blender 5.3 headless, ~12 s) -> Art/Source/fbx/*.fbx (incl. SM_BasinTerrain)
+"/c/Program Files/Blender Foundation/Blender 5.3/blender.exe" --background --python Art/Source/generate_assets.py
+# 3. Import meshes + textures (full editor, ~60 s) — MUST use -ExecutePythonScript, not -run=pythonscript
+UnrealEditor-Cmd.exe Game/LivingFrontier.uproject -ExecutePythonScript=Art/Source/import_assets.py -unattended -nop4 -nosplash -nullrhi
+# 4. Rebuild LandingBasin.umap (environment actors, M_Terrain, LF_Terrain, ground material)
+UnrealEditor-Cmd.exe Game/LivingFrontier.uproject -run=pythonscript -script=Tools/world-generator/make_landing_basin.py -unattended -nullrhi -NoSound
+# 5. Rebuild the Game/Editor targets, then COOK — the dev exe reads Game/Saved/Cooked/Windows,
+#    so map/mesh/texture edits do not reach it until a cook (the old cooked map was the cause of
+#    the 2026-12-30 17/27 harness runs where pawns fell through a world with no terrain):
+UnrealEditor-Cmd.exe Game/LivingFrontier.uproject -run=Cook -TargetPlatform=Windows -unattended -nullrhi -NoSound
+```
+
+Notes: `SM_BasinTerrain` uses complex-as-simple collision (`import_assets.py` sets
+`CTF_UseComplexAsSimple` + `allow_cpu_access`; every other mesh keeps the BOX collider, KI-024).
+Because the terrain's 12.8 MB collision bulk data loads asynchronously on a cooked build,
+`ALFBlockoutGenerator` spawns a hidden 40 m spawn-pad collider at Z=0 so the pawn holds at spawn
+until the terrain collider is resident (without it: one recovery log per start). Visual check:
+`Game/Binaries/Win64/LivingFrontier.exe /Game/Maps/LandingBasin -lfvisualqa -windowed -ResX=1280 -ResY=720 -unattended -nosplash -sound` (or `-game` on `UnrealEditor-Cmd` for uncooked iteration, ~40 s) writes `LFQA_01..05_*.png`. Known visual debt: KI-011, KI-043.
