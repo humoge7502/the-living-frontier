@@ -71,6 +71,8 @@ Integrity rules enforced server-side:
 - Full backend runner `node Tests/run_backend_suites.mjs` -> **TOTAL: 7 suite(s) passed, 0 failed**
   (persistence 21, economy 18, trade 43, market 58, characters 22, missions 11, authorization 8 =
   181 checks). `Tests/run_backend_suites.mjs` now includes the market suite in the default run.
+  (After T-184 the authorization probe has 14 checks — 6 new market cross-account isolation checks —
+  so the current total is **187 checks**; re-run 2026-12-30: 7 suites, 0 failed.)
 
 ## Limits / not done
 

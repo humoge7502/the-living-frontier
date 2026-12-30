@@ -9,6 +9,12 @@
 //      afterwards reads the world back as the world account and requires the seq to be unchanged
 //   4. a character saved by account A is not readable through account B (lf_load_character)
 //   5. account B writing the same characterId stores its own row and leaves A's document untouched
+//   6. account A saves a second character id that exists only on account A (setup for 7-10)
+//   7. account B cannot list items from a character id that exists only on account A
+//   8. account A can list its own item (Frontier Exchange lf_market_list)
+//   9. account B cannot buy with account A's character as the buyer (character_not_found)
+//  10. account B cannot cancel account A's listing (not_seller)
+//  11. account A can cancel its own listing (refunded) - state left clean
 //
 // Usage: node Tests/Security/nakama_authorization_probe.mjs [base_url] [server_key]
 // Exit 0 only when every check passes.
@@ -32,7 +38,13 @@ async function auth(email, password) {
   });
   const body = await res.json();
   if (!body.token) throw new Error(`auth failed for ${email}: ${JSON.stringify(body)}`);
-  return body.token;
+  let userId = null;
+  try {
+    userId = JSON.parse(Buffer.from(body.token.split('.')[1], 'base64url').toString()).uid;
+  } catch {
+    /* handled by callers that need it */
+  }
+  return { token: body.token, userId };
 }
 
 class RpcClient {
@@ -72,7 +84,7 @@ class RpcClient {
   close() { try { this.ws.close(); } catch { /* */ } }
 }
 
-function doc(characterId, inventoryCount) {
+function doc(characterId, inventoryCount, credits = 0) {
   return {
     characterId,
     idempotencyKey: 'probe-' + hex(12),
@@ -80,6 +92,7 @@ function doc(characterId, inventoryCount) {
     name: 'AuthProbe',
     level: 1,
     xp: 0,
+    credits,
     hasScanner: false,
     position: { x: 1.0, y: 2.0, z: 96.0 },
     inventory: [{ id: 'FerriteShard', count: inventoryCount }],
@@ -91,8 +104,8 @@ async function main() {
   const unauth = await fetch(`${BASE}/v2/account`);
   check('HTTP API rejects unauthenticated account request', unauth.status === 401, `status ${unauth.status}`);
 
-  const worldToken = await auth('world_main@livingfrontier.local', 'local-dev-password');
-  const world = await RpcClient.connect(worldToken);
+  const worldAuth = await auth('world_main@livingfrontier.local', 'local-dev-password');
+  const world = await RpcClient.connect(worldAuth.token);
   let worldHasWorldAccess = false;
   try {
     const before = await world.call('lf_load_world', {});
@@ -103,8 +116,10 @@ async function main() {
     const settlements = Array.isArray(before?.settlements) ? before.settlements : [];
 
     // 2 + 3. a normal player must be refused both ways
-    const playerA = await RpcClient.connect(await auth(`authprobe-a-${hex(10)}@livingfrontier.local`, 'auth-probe-password'));
-    const playerB = await RpcClient.connect(await auth(`authprobe-b-${hex(10)}@livingfrontier.local`, 'auth-probe-password'));
+    const authA = await auth(`authprobe-a-${hex(10)}@livingfrontier.local`, 'auth-probe-password');
+    const authB = await auth(`authprobe-b-${hex(10)}@livingfrontier.local`, 'auth-probe-password');
+    const playerA = await RpcClient.connect(authA.token);
+    const playerB = await RpcClient.connect(authB.token);
 
     const readWorld = await playerA.call('lf_load_world', {});
     check('normal player is refused lf_load_world', readWorld?.ok === false && readWorld?.error === 'forbidden', JSON.stringify(readWorld).slice(0, 120));
@@ -134,6 +149,43 @@ async function main() {
     const aInventory = Array.isArray(aDocument.inventory) ? aDocument.inventory : [];
     const aCount = aInventory.find((s) => s.id === 'FerriteShard')?.count;
     check('account B writing the same characterId does not touch A\'s document', savedB?.ok === true && aCount === 7, `A inventory count now ${aCount}`);
+
+    // 6-12. Frontier Exchange cross-account isolation (2026-12-30)
+    // A character id is bound to its account: B cannot escrow from, spend or refund A's character.
+    // A saves a character id that exists ONLY on account A (B never saved this id).
+    const privateAChar = 'char_priv_' + hex(8);
+    const savedPrivA = await playerA.call('lf_save_character', doc(privateAChar, 3));
+    check('account A saves a second private character', savedPrivA?.ok === true, JSON.stringify(savedPrivA).slice(0, 120));
+
+    const listingId = 'lst_authprobe_' + hex(8);
+    const listWithForeignChar = await playerB.call('lf_market_list', {
+      listingId, characterId: privateAChar, itemId: 'FerriteShard', count: 1, price: 5,
+    });
+    check('account B cannot list items from account A\'s character',
+      listWithForeignChar?.ok === false && listWithForeignChar?.error === 'character_not_found',
+      JSON.stringify(listWithForeignChar).slice(0, 140));
+
+    const listOwn = await playerA.call('lf_market_list', {
+      listingId, characterId: charId, itemId: 'FerriteShard', count: 1, price: 5,
+    });
+    check('account A lists one of its own FerriteShard', listOwn?.ok === true, JSON.stringify(listOwn).slice(0, 140));
+
+    const buyWithForeignChar = await playerB.call('lf_market_buy', {
+      listingId, sellerUserId: authA.userId, buyerCharacterId: privateAChar,
+    });
+    check('account B cannot buy with account A\'s character as the buyer',
+      buyWithForeignChar?.ok === false && buyWithForeignChar?.error === 'character_not_found',
+      JSON.stringify(buyWithForeignChar).slice(0, 140));
+
+    const cancelAsOther = await playerB.call('lf_market_cancel', { listingId, sellerUserId: authA.userId });
+    check('account B cannot cancel account A\'s listing',
+      cancelAsOther?.ok === false && cancelAsOther?.error === 'not_seller',
+      JSON.stringify(cancelAsOther).slice(0, 140));
+
+    const cancelOwn = await playerA.call('lf_market_cancel', { listingId, sellerUserId: authA.userId });
+    check('account A cancels its own listing (refunded, state left clean)',
+      cancelOwn?.ok === true && cancelOwn?.status === 'cancelled' && cancelOwn?.refunded === 1,
+      JSON.stringify(cancelOwn).slice(0, 140));
 
     playerA.close();
     playerB.close();

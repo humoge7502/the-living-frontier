@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-12-30 - security probe: market cross-account isolation checks (T-184)
+- `Tests/Security/nakama_authorization_probe.mjs` grows from 8 to **14 checks**: account A saves a second character id that exists only on A; account B cannot list items from it (`character_not_found`); account A lists its own item; account B cannot buy with account A's character as the buyer (`character_not_found`); account B cannot cancel account A's listing (`not_seller`); account A cancels its own listing (refunded, state left clean). First run caught a test-setup bug (B had saved the same character id in its own namespace, so B's own list legitimately succeeded) — fixed by using an A-only id; re-run **14 passed, 0 failed**.
+- `node Tests/run_backend_suites.mjs` -> **7 suites, 187 checks, 0 failed**. Docs updated (TEST_RESULTS, SECURITY_REPORT, market audit). No backend code change.
+
 ## 2026-12-30 - KI-007 dedicated-server blocker: definitive investigation (T-183)
 - Re-ran `Build.bat LivingFrontierServer Win64 Development` on UE 5.7.4 -> exit 6, `Server targets are not currently supported from this engine distribution.` in 27 s (log `.git/ki007_server_build_attempt.log`).
 - Root cause pinned from installed engine files: `Engine/Config/BaseEngine.ini` `[InstalledPlatforms]` has 28 Editor/Game entries and no Server platform at any level (UBT `UEBuildTarget.cs` ~1298 branch 2 = not even downloadable from the launcher), and `IsRunningDedicatedServer()` (`CoreMisc.h`) is compile-time false for a Game target (`IsGameOnly()`), so `-server` on `LivingFrontier.exe` can never behave as a dedicated server. KI-007 rewritten with the true options (source-built UE or a server-capable engine distribution); the listen-server host stays the verified approach (2/5/10/15-client evidence). Audit: `Documentation/AUDITS/2026-12-30-ki007-dedicated-server-definitive.md` (landed in commit a3df7ed with the T-182 docs; this entry records the task). No code change.

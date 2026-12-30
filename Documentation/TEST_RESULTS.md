@@ -16,8 +16,8 @@ raw reports: [`AUDITS/`](AUDITS/).
 | Integration/nakama_market_smoke.mjs (new 2026-12-30) | 58 | PASS |
 | Integration/nakama_characters_smoke.mjs | 22 | PASS |
 | Integration/nakama_missions_smoke.mjs | 11 | PASS |
-| Security/nakama_authorization_probe.mjs | 8 | PASS |
-| **Total** | **181** | **7 suites passed, 0 failed** |
+| Security/nakama_authorization_probe.mjs | 14 | PASS |
+| **Total** | **187** | **7 suites passed, 0 failed** |
 
 World/chat suites (`nakama_world_smoke` 25, `nakama_world_event_smoke` 15, `nakama_chat_smoke` 19)
 are opt-in (`--world`) because they rewrite the shared world/chat documents; they pass on a fresh
