@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 2026-12-30 - KI-047 fix: dev-bridge auth retried up to 6 times (2 s apart) after a startup failure (T-216)
+- `LFPersistenceComponent::HandleAuthResult`: on a failed dev-bridge auth (`!bUsingAccountSession`, `AuthRetryAttempts < 6`) disconnect/nil the Nakama client, set State Connecting, log `Persistence auth failed for <id> (<err>); retry N/6 in 2 s.` and re-arm `ConnectAndLoad` via IdentityRetryTimer after 2 s; reset on success and on account-session switch; after 6 retries `State=Failed` as before. Account-session (token) path unchanged.
+- Build Both OK: Editor 198.81 s, Game 60.07 s, exe **19:16:48**. 2-client dev harness (`.git/harness_r134.md`): **27/27 PASS**, 0 fatal/ensure; host persistence loaded normally (`seq 695`) so the retry branch was not exercised.
+- Owed: a run where the first auth fails (the packaged 2-client harness scenario) after a repackage; Dist\Windows is still exe 17:08:54. Audit `Documentation/AUDITS/2026-12-30-persistence-auth-retry-fix.md`.
+
 ## 2026-12-30 - packaged T-212 candidate 2-client harness fails 21/27 then 22/27: host persistence offline after startup auth socket error (T-215, KI-047)
 - The T-214 package (exe 17:08:54, pak 17:39:33) was harnessed for the first time (`.git/harness_pkg212.md` 21/27; retry `.git/harness_pkg212b.md` 22/27), 0 fatal/ensure.
 - Both runs: host log `Nakama auth failed: socket error:` -> `Persistence offline for char_Krishna-81EB8CE19089: socket error:` at 12:42:15 / 13:02:20 UTC; clients sign in fine; only 2 `Persistence ready for` lines instead of 3. `HandleAuthResult` sets Failed and never retries.

@@ -167,6 +167,8 @@ private:
 	bool bLoadCompleted = false;
 	int32 SaveRetriesLeft = 1;
 	int32 IdentityAttempts = 0;
+	/** KI-047: bounded retries of the dev-bridge sign-in after a failed auth (socket error at start). */
+	int32 AuthRetryAttempts = 0;
 	FTimerHandle IdentityRetryTimer;
 
 	/** True once this component is loading/saving through the signed-in account session. */

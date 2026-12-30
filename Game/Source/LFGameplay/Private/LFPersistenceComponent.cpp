@@ -337,6 +337,7 @@ void ULFPersistenceComponent::ApplyAccountSessionChange()
 	bSaveInFlight = false;
 	SaveRetriesLeft = 1;
 	IdentityAttempts = 0;
+	AuthRetryAttempts = 0;
 	AccountSessionWaitAttempts = 0;
 	if (GetWorld())
 	{
@@ -373,6 +374,7 @@ void ULFPersistenceComponent::OnAccountSessionCleared()
 	bSaveInFlight = false;
 	SaveRetriesLeft = 1;
 	IdentityAttempts = 0;
+	AuthRetryAttempts = 0;
 	AccountSessionWaitAttempts = 0;
 	if (GetWorld())
 	{
@@ -387,12 +389,31 @@ void ULFPersistenceComponent::HandleAuthResult(bool bSuccess, const FString& Err
 {
 	if (!bSuccess)
 	{
+		// KI-047: the first dev-bridge sign-in after process start can fail with a transient
+		// transport error ("socket error") even though the backend is up. Retry a few times
+		// before giving up for the whole session. The real-account path (session token) is
+		// not retried here.
+		if (!bUsingAccountSession && AuthRetryAttempts < 6 && GetWorld())
+		{
+			++AuthRetryAttempts;
+			if (NakamaClient)
+			{
+				NakamaClient->Disconnect();
+				NakamaClient = nullptr;
+			}
+			State = ELFPersistenceState::Connecting;
+			StatusText = FString::Printf(TEXT("auth retry %d/6 (%s)"), AuthRetryAttempts, *Error);
+			UE_LOG(LogLFGameplay, Warning, TEXT("Persistence auth failed for %s (%s); retry %d/6 in 2 s."), *CharacterId, *Error, AuthRetryAttempts);
+			GetWorld()->GetTimerManager().SetTimer(IdentityRetryTimer, this, &ULFPersistenceComponent::ConnectAndLoad, 2.f, false);
+			return;
+		}
 		State = ELFPersistenceState::Failed;
 		StatusText = FString::Printf(TEXT("offline: %s"), *Error);
-		UE_LOG(LogLFGameplay, Warning, TEXT("Persistence offline for %s: %s"), *CharacterId, *Error);
+		UE_LOG(LogLFGameplay, Warning, TEXT("Persistence offline for %s after %d auth retries: %s"), *CharacterId, AuthRetryAttempts, *Error);
 		return;
 	}
 
+	AuthRetryAttempts = 0;
 	State = ELFPersistenceState::Loading;
 	StatusText = TEXT("loading character");
 
