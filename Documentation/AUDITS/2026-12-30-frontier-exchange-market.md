@@ -68,12 +68,14 @@ Integrity rules enforced server-side:
   `lst_restart_1798609756492` (2 LumenSeed @ 7) created -> `docker compose restart nakama` ->
   healthy -> `lf_market_browse` still lists it -> `lf_market_buy` succeeds (buyer 30 -> 23
   credits, inventory `[Crystal 1, LumenSeed 2]`).
-- Full backend runner `node Tests/run_backend_suites.mjs` -> **TOTAL: 7 suite(s) passed, 0 failed**
-  (persistence 21, economy 18, trade 43, market 61, characters 22, missions 11, authorization 14 =
-  190 checks; updated after the T-184 cross-account checks and the T-190 economy rate limit below).
-  `Tests/run_backend_suites.mjs` includes the market suite in the default run.
+- Full backend runner `node Tests/run_backend_suites.mjs` (dev stack) -> **7 suites, 203 checks,
+  0 failed** (persistence 21, economy 18, trade 56, market 61, characters 22, missions 11,
+  authorization 14). Fresh isolated disposable stack with `--world`: **10 suites, 262 checks,
+  0 failed** (adds world 25, world_event 15, chat 19; log
+  `.git/fresh_stack_world_suites_2026-12-30.log`). `Tests/run_backend_suites.mjs` includes the
+  market suite in the default run.
 
-## Economy RPC rate limit (T-190, added 2026-12-30)
+## Economy RPC rate limit (T-191, added 2026-12-30)
 
 Transfer, trade and market RPCs share a fixed-window limit of **120 requests / 60 s per account**
 (`ECONOMY_RATE_LIMIT`, `ECONOMY_RATE_WINDOW_MS` in `Backend/nakama/index.js`). The counter is a

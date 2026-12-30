@@ -12,16 +12,21 @@ raw reports: [`AUDITS/`](AUDITS/).
 |---|---|---|
 | Integration/nakama_persistence_smoke.mjs | 21 | PASS |
 | Integration/nakama_economy_smoke.mjs | 18 | PASS |
-| Integration/nakama_trade_smoke.mjs | 43 | PASS |
+| Integration/nakama_trade_smoke.mjs | 56 | PASS |
 | Integration/nakama_market_smoke.mjs (new 2026-12-30) | 61 | PASS |
 | Integration/nakama_characters_smoke.mjs | 22 | PASS |
 | Integration/nakama_missions_smoke.mjs | 11 | PASS |
 | Security/nakama_authorization_probe.mjs | 14 | PASS |
-| **Total** | **190** | **7 suites passed, 0 failed** |
+| **Total** | **203** | **7 suites passed, 0 failed** |
 
 World/chat suites (`nakama_world_smoke` 25, `nakama_world_event_smoke` 15, `nakama_chat_smoke` 19)
-are opt-in (`--world`) because they rewrite the shared world/chat documents; they pass on a fresh
-disposable stack (last: 9 suites, 0 failed, 2026-12-28).
+are opt-in (`--world`) because they rewrite the shared world/chat documents. Verified on a fresh
+isolated disposable stack (`docker compose -p lfci2 -f .git/ci_fresh_compose_market.yml up -d --wait`,
+alternate ports, `--env-file .env`, torn down with `down -v`) on 2026-12-30: **10 suites, 262
+checks, 0 failed** (log `.git/fresh_stack_world_suites_2026-12-30.log`) — the first full --world
+chain run after the market + rate-limit backend changes. NOTE: an earlier `--world` run on
+2026-12-28 reported 9 suites because the market suite did not exist yet; the trade suite has also
+grown from 43 to 56 checks since the older doc text.
 Market restart survival verified separately: listing created -> `docker compose restart nakama` ->
 browse still lists it -> buy succeeds (buyer 30 -> 23 credits, +2 LumenSeed).
 

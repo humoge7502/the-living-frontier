@@ -28,7 +28,8 @@ on a concurrent call is ignored — the limiter fails open); over-limit calls re
 write. First attempt with module-level state failed in the runtime with `TypeError: Cannot assign
 to read only property` — recorded so nobody retries it. Verified by `nakama_market_smoke.mjs`
 checks 59-61 (fresh account: first 120 requests allowed, 121-125 `rate_limited`, another account
-unaffected) and a full runner pass (7 suites / 190 checks). Limits: per account only (no per-IP),
+unaffected) and a full runner pass (7 suites / 203 checks; fresh isolated stack with `--world`:
+10 suites / 262 checks). Limits: per account only (no per-IP),
 fixed window (burst at the window edge is possible), state is a database record per account
 (one read + one write per economy call), not a substitute for an edge rate limiter.
 

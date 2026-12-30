@@ -10,7 +10,7 @@
 // own characters:
 //   Integration/nakama_persistence_smoke.mjs    (21 checks)
 //   Integration/nakama_economy_smoke.mjs        (18 checks)
-//   Integration/nakama_trade_smoke.mjs          (43 checks)
+//   Integration/nakama_trade_smoke.mjs          (56 checks)
 //   Integration/nakama_market_smoke.mjs         (61 checks)  Frontier Exchange listings + economy rate limit
 //   Integration/nakama_characters_smoke.mjs     (22 checks)
 //   Integration/nakama_missions_smoke.mjs        (11 checks)
