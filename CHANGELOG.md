@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 2026-12-31 - clean-path test of the T-228 package: runs from a directory outside the repo (T-231)
+- Copied `Dist\Windows` (exe 23:01:23, SHA-256 `C07A6CBA...`) to `C:\Users\shubh\lf_clean_test_140`; copied exe hash equal.
+- From the copy: headless self-check **authority 18/0 then 19/0, build 4/0 (seq 2589), demolish 3/0, discovery 3/0**, 0 fatal/ensure, **0 repo-path references**; account E2E `clean140-03d1ca56e8@...` -> `char_81a05bae2f39`, seq 1->2, **RESULT PASS**, 0 repo refs.
+- Limits: same machine/user/local Nakama; copy test not a clean-OS install; -nullrhi only. Audit `Documentation/AUDITS/2026-12-31-clean-path-package-test.md`.
+
 ## 2026-12-31 - 5-minute 2-client soak PASS on exe 23:01:23 (T-225 build) (T-230)
 - `soak_test.ps1 -Minutes 5 -ClientCount 2 -SampleSeconds 30` on dev exe **23:01:23**: **PASS** (`.git/soak_r140.md`) - 298 s, 10 samples, 2/2 clients welcomed, 3 processes at every sample, **0 fatal/ensure** on server and clients, working set 1072.6 -> 1065.3 MB (-7.3 MB; peak 1096.1 MB), DB 14.15 -> 14.16 MB, storage rows 2545 -> 2549.
 - Limits: -nullrhi memory only, no gameplay probes, 5 min / 2 clients, dev machine. Audit `Documentation/AUDITS/2026-12-31-soak-t225.md`.
