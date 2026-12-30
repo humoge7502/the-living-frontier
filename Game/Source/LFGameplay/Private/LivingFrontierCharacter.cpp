@@ -747,6 +747,33 @@ void ALivingFrontierCharacter::ServerSay_Implementation(const FString& Text)
 	}
 }
 
+void ALivingFrontierCharacter::Whisper(const FString& TargetName, const FString& Text)
+{
+	if (HasAuthority())
+	{
+		if (ALFChatRelay* Relay = ALFChatRelay::Get(GetWorld()))
+		{
+			Relay->SubmitPrivate(this, TargetName, Text);
+		}
+		return;
+	}
+	ServerWhisper(TargetName, Text);
+}
+
+bool ALivingFrontierCharacter::ServerWhisper_Validate(const FString& TargetName, const FString& Text)
+{
+	return TargetName.Len() <= ALFChatRelay::MaxTargetNameLength
+		&& Text.Len() <= ALFChatRelay::MaxWireLength;
+}
+
+void ALivingFrontierCharacter::ServerWhisper_Implementation(const FString& TargetName, const FString& Text)
+{
+	if (ALFChatRelay* Relay = ALFChatRelay::Get(GetWorld()))
+	{
+		Relay->SubmitPrivate(this, TargetName, Text);
+	}
+}
+
 bool ALivingFrontierCharacter::ServerSetSprinting_Validate(bool bWantsSprint)
 {
 	// A bool carries no exploitable payload; the server decides from its own stamina.
