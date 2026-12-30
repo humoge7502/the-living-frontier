@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 2026-12-30 - packaged candidate on exe 20:51:57 (KI-048 fix + T-220 Guilds panel): packaged harness 27/27, 18-shot visual QA (T-222)
+- `Dist\Windows` repackaged: exe **20:51:57** (SHA-256 `49AD310039F904F7E51D69B07F384FD15B961603B0F39D6736D100C29C59A5C8` = dev exe), pak **21:40:57**, 13 audio re-cooked ~21:31. Previous package kept as `Dist\Windows_2026-12-30_2120_prev`.
+- Packaged headless (`.git/pkg222_headless.log`): authority 18/0 then 19/0, build 4/0 (seq 2520), demolish 3/0, discovery 3/0, Aether Bloom, First Light + Foothold, 0 fatal/ensure. Account E2E (`.git/pkg222_account.log`): `pkg222-bdf07ce95a@...` -> `char_9e15239f284b`, seq 1->2, **RESULT PASS**.
+- **Packaged 2-client harness 27/27** (`.git/harness_pkg222.md`, report 21:57:40): 2/2 joined, ticks 109/109, authority 19/0, all wires/panels PASS, host loaded seq 707 + both clients, 0 fatal/ensure. No auth failure occurred this run (the T-216 retry branch is verified on dev exe 20:51:57 via T-219/T-221: retries 1/6..6/6 then ready, 27/27).
+- Packaged visual QA (`.git/pkg222_visualqa.log`, exit 0): **18 shots** 1280x720 16:9 (adds 18_guild_panel from T-220), fresh 22:02:44-22:03:48; stats meanLuma 93.3-121.1, dark% 0.0-2.2, distinct4bit 157-296. Not viewed by me.
+
 ## 2026-12-30 - controlled auth-failure retest on exe 20:51:57: real failure retried 1/6..6/6, host recovered, harness 27/27 - KI-047 + KI-048 verified (T-221)
 - Logs deleted before the run to avoid the previous attempt's stale-log false positive; Nakama stopped 21:04:28 and restarted when `Persistence auth failed` was logged.
 - 15.34.52.710 retry 1/6 ... 15.35.08.621 retry 6/6 (`no response from backend`); `15.35.12.433 Persistence ready for char_Krishna-81EB8CE19089 (loaded seq 707)` after Nakama returned; both clients then ready (15.35.50, 15.35.57).
