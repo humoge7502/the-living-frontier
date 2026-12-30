@@ -853,7 +853,7 @@ void ALFAutoTestReporter::Tick(float DeltaSeconds)
 		// Frontier Guilds probe (T-233): opens the real panel with G and drives its own Create and
 		// Leave buttons against the backend from a REMOTE client. This is the path that uses the
 		// server-side identity patch (the client never knows its character id) and the
-		// ClientBackendReply inbox; it runs after every panel probe (33 s) and finishes by 48 s.
+		// ClientBackendReply inbox; it runs after every panel probe (33 s) and finishes by ~50 s (T-239: the leave wait was 2.5 s and flaked at 3.0 s under load, now 5 s).
 		if (GuildProbeStage < 6)
 		{
 			GuildProbeElapsed += DeltaSeconds;
@@ -927,7 +927,7 @@ void ALFAutoTestReporter::Tick(float DeltaSeconds)
 					}
 				}
 			}
-			else if (GuildProbeStage == 4 && GuildProbeElapsed >= 46.f)
+			else if (GuildProbeStage == 4 && GuildProbeElapsed >= 48.5f)
 			{
 				GuildProbeStage = 5;
 				if (GuildWidget)
@@ -944,7 +944,7 @@ void ALFAutoTestReporter::Tick(float DeltaSeconds)
 					}
 				}
 			}
-			else if (GuildProbeStage == 5 && GuildProbeElapsed >= 47.f)
+			else if (GuildProbeStage == 5 && GuildProbeElapsed >= 49.5f)
 			{
 				GuildProbeStage = 6;
 				if (GuildPC && GuildPC->IsGuildPanelOpen())
@@ -957,7 +957,7 @@ void ALFAutoTestReporter::Tick(float DeltaSeconds)
 		// Frontier Exchange probe (T-236): opens the real market panel with P on a remote client,
 		// checks the browse read round trip, and when the character carries a Ferrite Shard lists
 		// one for a high price, checks MY LISTINGS, cancels it and checks the refund. Runs after
-		// the guild probe (which closes its panel at 47 s) and finishes by 57 s.
+		// the guild probe (which closes its panel at 49.5 s) and finishes by 60 s.
 		if (MarketProbeStage < 7)
 		{
 			MarketProbeElapsed += DeltaSeconds;
@@ -968,7 +968,7 @@ void ALFAutoTestReporter::Tick(float DeltaSeconds)
 				// UMG widgets do not tick under -nullrhi: pump replies + wallet by hand.
 				MarketWidget->ProbePumpReplies();
 			}
-			if (MarketProbeStage == 0 && MarketProbeElapsed >= 49.f)
+			if (MarketProbeStage == 0 && MarketProbeElapsed >= 51.5f)
 			{
 				MarketProbeStage = 1;
 				if (MarketPC)
@@ -976,7 +976,7 @@ void ALFAutoTestReporter::Tick(float DeltaSeconds)
 					MarketPC->ToggleMarket();
 				}
 			}
-			else if (MarketProbeStage == 1 && MarketProbeElapsed >= 51.5f)
+			else if (MarketProbeStage == 1 && MarketProbeElapsed >= 54.f)
 			{
 				if (MarketPC && MarketPC->IsMarketPanelOpen() && MarketWidget)
 				{
@@ -1011,7 +1011,7 @@ void ALFAutoTestReporter::Tick(float DeltaSeconds)
 					MarketProbeStage = 7;
 				}
 			}
-			else if (MarketProbeStage == 2 && MarketProbeElapsed >= 54.f)
+			else if (MarketProbeStage == 2 && MarketProbeElapsed >= 56.5f)
 			{
 				MarketProbeStage = 3;
 				if (MarketWidget)
@@ -1031,7 +1031,7 @@ void ALFAutoTestReporter::Tick(float DeltaSeconds)
 					}
 				}
 			}
-			else if (MarketProbeStage == 3 && MarketProbeElapsed >= 56.5f)
+			else if (MarketProbeStage == 3 && MarketProbeElapsed >= 59.f)
 			{
 				MarketProbeStage = 6;
 				if (MarketWidget)
@@ -1047,7 +1047,7 @@ void ALFAutoTestReporter::Tick(float DeltaSeconds)
 					}
 				}
 			}
-			else if (MarketProbeStage == 6 && MarketProbeElapsed >= 57.f)
+			else if (MarketProbeStage == 6 && MarketProbeElapsed >= 60.f)
 			{
 				MarketProbeStage = 7;
 				if (MarketPC && MarketPC->IsMarketPanelOpen())

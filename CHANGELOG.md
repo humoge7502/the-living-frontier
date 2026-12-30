@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 2026-12-31 - guild leave probe timing fix: 2.5 s window vs a 3.0 s lf_guild_leave round trip (T-238)
+- Packaged harness on exe 01:51:40: **28 PASS / 1 FAIL** - `Guild panel create/leave round trip` FAILED on client1 (`GUILD PROBE FAILED - leave round trip (status 'Leaving guild...')` at 20.43.00.610); server log shows the lf_guild_leave at 20.42.58.144 and its reply at 20.43.01.138 (~3.0 s). client2 passed; 0 fatal/ensure.
+- `LFAutoTestReporter.cpp`: guild leave wait 2.5 -> **5.0 s** (stage 4 threshold 46 -> 48.5 s, complete 47 -> 49.5 s); market probe shifted +2.5 s (open 51.5, checks 54/56.5/59, complete 60) so the panels never overlap. Comments updated.
+- Build Both OK (Editor 64.23 s, Game 78.43 s, exe **02:22:39**). 2-client dev harness (`.git/harness_r144.md`, 02:27:04): **29 PASS / 0 FAIL**, guild create+leave and market browse PASS on both clients, 0 fatal/ensure.
+- Note: the harness has **29** gate rows (27 + guild + market read); T-235/T-237 commit messages say gate 28 / 30. Packaged `Dist\Windows` (exe 01:51:40) predates this fix - repackage owed. Audit `Documentation/AUDITS/2026-12-31-guild-market-probe-timing-fix.md`.
+
 ## 2026-12-31 - Frontier Exchange client probe: browse read + list/cancel round trip on a remote client (T-237)
 - LFAutoTestReporter MarketProbe (client, 49-57 s): opens the market panel with P, checks the browse read round trip, reads the carried Ferrite Shard count from the wallet line (`ParseWalletCount`), lists 1 FerriteShard @ 999999 via the panel's own List button, checks MY LISTINGS `[open]`, cancels row 1 via the Cancel button and checks the refund; SKIP (not fail) when carrying 0. Probe hooks on `ULFMarketWidget` + `GetMarketWidget()`.
 - Harness gate `Market panel read round trip` -> **30 gates**. Verified exe 01:51:40: 2-client harness **30/30 all checks passed** (`.git/harness_marketprobe.md`) - client 1 `Listed FerriteShard x1 for 999999 credits.` then `Listing cancelled - 1 item(s) returned to your pack.`; client 2 browse PASS + SKIPPED (carried 0); guild gate still PASS. Automation 15/15 (`.git/automation_marketprobe.log`). Audit `Documentation/AUDITS/2026-12-31-market-panel-probe.md`.
