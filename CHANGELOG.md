@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 2026-12-30 - packaged candidate refreshed on the terrain/art world: exe 13:59:24 / pak 14:36:34 (T-199)
+- `Dist\Windows` repackaged from the tree at `d28d075`: packaged exe **13:59:24** (the same binary as the T-194 2-client 27/27 and T-196 15-client 27/27 runs), `LivingFrontier-Windows.pak` **14:36:34**, 13 audio assets re-cooked 14:36:14-17. Previous package kept as `Dist\Windows_2026-12-30_1430_1430_prev`.
+- Packaged headless self-check (`.git/pkg179_headless.log`): authority 18/0 then 19/0, build 4/0 (seq 2370), demolish 3/0, discovery 3/0 (A-C, D skipped), Aether Bloom began/ended, First Light + Foothold, **0 fatal/ensure**. Account E2E (`.git/pkg179_account.log`): fresh account, create Pathfinder, save seq 1 -> 2, **RESULT PASS**. Visual QA (`.git/pkg179_visualqa.log`): exit 0, 5 PNGs 14:43:25-14:43:39, meanLuma 94.1-98.0, distinct4bit 127-214.
+- Limits: dev machine only, local Nakama, no clean-machine/installer test, no audio listening, packaged binary not itself in the 2-client harness (the staged exe is). Audit `Documentation/AUDITS/2026-12-30-package-refresh-terrain.md`.
+
 ## 2026-12-30 - full Unreal automation 13/13 on exe 13:59:24 (T-198)
 - Re-ran the complete Unreal automation suite on exe **13:59:24** (built after the T-195 terrain/spawn-pad work and containing the T-192 private-message HUD toast): **13/13 Success**, exit 0. Tests: 6 Chat (MuteLocalCommands, MutePersistence, ReplyCommand, TellCommand, TranscriptMuteFilter, WhoCommand), 2 Client (LookSensitivity, PanelKeyBindings), 1 Missions (ChainContract), 3 Networking (NakamaDocumentRoundTrip, NakamaLoadVerdictParsing, NakamaSaveVerdictParsing), 1 UI (PrivateMessageToast). Log `.git/automation_exe1359.log`; report `Documentation/AUDITS/2026-12-30-automation-exe1359.md`.
 - This supersedes the earlier 13/13 on exe 13:44:04 for build currency (the code is the same chat/UI set plus T-195 world art/spawn pad). Same exe harness: 2-client 27/27 (T-194) and 15-client 27/27 (T-196), authority 19/0, discovery A-G 7/0. No code changed in this task. Not asserted: >15 clients (25-client KI-004), dedicated-server target (KI-007).
