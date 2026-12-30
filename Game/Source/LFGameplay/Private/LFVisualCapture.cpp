@@ -8,6 +8,7 @@
 #include "HAL/PlatformFileManager.h"
 #include "Kismet/GameplayStatics.h"
 #include "LFGameplay.h"
+#include "LFPlayerController.h"
 #include "Misc/App.h"
 #include "Misc/Paths.h"
 #include "UnrealClient.h"
@@ -36,7 +37,10 @@ ALFVisualCapture::ALFVisualCapture()
 		{FVector(0.f, -9000.f, 3000.f), FRotator(-18.f, 90.f, 0.f), TEXT("05_from_range"), false},
 		// 6. Same vantage as 1 with the UMG HUD composited in (KI-044: no capture ever showed
 		//    the HUD, prompts, objectives or toasts — every earlier shot used bShowUI=false).
-		{FVector(-600.f, -600.f, 170.f), FRotator(-8.f, 45.f, 0.f), TEXT("06_spawn_hud"), true},
+		{FVector(-600.f, -600.f, 170.f), FRotator(-8.f, 45.f, 0.f), TEXT("06_spawn_hud"), true, 0},
+		// 7. Inventory panel open over the same view: proves a UMG panel (not just the HUD)
+		//    builds a real widget tree and renders (KI-046 regression guard).
+		{FVector(-600.f, -600.f, 170.f), FRotator(-8.f, 45.f, 0.f), TEXT("07_inventory_panel"), true, 1},
 	};
 }
 
@@ -125,11 +129,27 @@ void ALFVisualCapture::Tick(float DeltaSeconds)
 	}
 }
 
+void ALFVisualCapture::ApplyPanel(int32 Index)
+{
+	ALFPlayerController* LFPC = Cast<ALFPlayerController>(UGameplayStatics::GetPlayerController(this, 0));
+	if (!LFPC)
+	{
+		return;
+	}
+	// Close whatever the previous shot opened first so panels never stack across frames.
+	LFPC->CloseInventory();
+	if (Shots.IsValidIndex(Index) && Shots[Index].Panel == 1)
+	{
+		LFPC->OpenInventory();
+	}
+}
+
 void ALFVisualCapture::Advance()
 {
 	++ShotIndex;
 	DwellTimer = 0.f;
 	bShotRequested = false;
+	ApplyPanel(Shots.IsValidIndex(ShotIndex) ? ShotIndex : -1);
 
 	if (!Shots.IsValidIndex(ShotIndex))
 	{

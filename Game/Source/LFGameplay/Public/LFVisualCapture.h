@@ -52,9 +52,13 @@ private:
 		const TCHAR* Name;
 		/** true = composite the UMG HUD into the frame (RequestScreenshot bShowUI). */
 		bool bShowUI = false;
+		/** 0 = no panel, 1 = inventory panel opened for this shot (UMG render check). */
+		uint8 Panel = 0;
 	};
 
 	void Advance();
+	/** Closes the previous shot's panel and opens this shot's one (Index < 0 closes only). */
+	void ApplyPanel(int32 Index);
 
 	TArray<FShot> Shots;
 	int32 ShotIndex = 0;

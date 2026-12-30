@@ -55,6 +55,14 @@ Slate content is built. No other logic changed; a pure mechanical rename includi
   demolish **3/0**.
 - 2-client 100 s harness `.git/harness_art3.md`: **27/27 gates PASS** (`all checks passed`),
   authority 19/0 (peer T-211 separately ran a rendered 27/27 on the earlier 16:05:57 exe).
+- **Panel render check (exe 17:08:54, `.git/lfqa_env11.log`)**: 7th capture `07_inventory_panel`
+  opens the inventory via `ALFPlayerController::OpenInventory()` for one shot. Frame shows the
+  HUD plus the dark `INVENTORY & FIELD RECORD` panel (`I closes this panel. Values are
+  server-authoritative.`, Credits, Level/XP, Survey Scanner, structures, `RESOURCES`, `(no
+  resources gathered yet)`). Same exe: `06_spawn_hud` 1.83 MB, `07` 1.82 MB, 7 shots total.
+  HUD/panel legibility limits observed: no backing scrim on the HUD (text washes out over bright
+  props), bottom controls line clips after `M map |` at 1280×720, inventory panel sits near the
+  HUD objective column, `loaded seq 1` debug line remains in the HUD.
 
 ## KI-044: visual capture frames
 - `ALFVisualCapture::BeginPlay` now forces a 16:9 **1280×720 windowed** frame via
@@ -86,10 +94,10 @@ Slate content is built. No other logic changed; a pure mechanical rename includi
   screens, violet crystals). Cook `.git/cook_art4.log` 498 packages.
 
 ## Honest limits / still open
-- Only the **HUD** is screenshot-verified. The other 11 widgets use the identical rename and
-  now have a real widget tree, but the main menu, inventory, map, chat, trade, crafting,
-  social, character sheet, settlement, mission and settings panels have **not** each been
-  captured in a frame yet.
+- Only the **HUD and the inventory panel** are screenshot-verified (`06_spawn_hud`, `07_inventory_panel`).
+  The other 10 widgets now have a real widget tree via the identical rename but have **not** each
+  been captured in a frame yet (main menu, map, chat, trade, crafting, social, character sheet,
+  settlement, mission, settings).
 - Consequence: a normal (non-`-lfautotest`, non-`-lfvisualqa`) launch now actually shows the
   main menu that was previously invisible; that flow has not been visually verified end-to-end.
 - HUD legibility: text sits directly over bright geometry with no backing panel/shadow; the
