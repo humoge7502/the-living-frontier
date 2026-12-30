@@ -30,6 +30,15 @@ public:
 	/** Re-applies the stored sound volume to the looping ambience (called from the settings panel). */
 	void ApplySfxVolumeNow();
 
+	/**
+	 * Shows a short HUD notice when a private message arrives while the chat panel is closed.
+	 * Uses the existing transient discovery/respawn toast area.
+	 */
+	void ShowPrivateMessageToast(const FString& FromName, const FString& Text);
+
+	/** Pure formatter for the private-message HUD toast (exercised by the automation test). */
+	static FString FormatPrivateMessageToast(const FString& FromName, const FString& Text);
+
 private:
 	/** Render scale currently applied to the HUD (1.0 = normal, 1.3 = large). */
 	float AppliedHudScale = 1.f;

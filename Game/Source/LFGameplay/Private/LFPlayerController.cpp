@@ -6,8 +6,10 @@
 #include "LFChatWidget.h"
 #include "LFCharacterSheetWidget.h"
 #include "LFCraftingWidget.h"
+#include "LFGameHUDWidget.h"
 #include "LFInventoryWidget.h"
 #include "LFGameplay.h"
+#include "LFLandingHUD.h"
 #include "LFMapWidget.h"
 #include "LFMainMenuWidget.h"
 #include "LFMissionWidget.h"
@@ -578,7 +580,17 @@ void ALFPlayerController::ClientPrivateMessage_Implementation(const FString& Oth
 {
 	if (ULFChatWidget* Widget = EnsureChatWidget())
 	{
-		Widget->ReceivePrivateMessage(OtherName, Text, bOutgoing);
+		const bool bAccepted = Widget->ReceivePrivateMessage(OtherName, Text, bOutgoing);
+		if (!bOutgoing && bAccepted && !Widget->IsChatOpen())
+		{
+			if (ALFLandingHUD* Hud = Cast<ALFLandingHUD>(GetHUD()))
+			{
+				if (ULFGameHUDWidget* HudWidget = Hud->GetHUDWidget())
+				{
+					HudWidget->ShowPrivateMessageToast(OtherName, Text);
+				}
+			}
+		}
 	}
 }
 

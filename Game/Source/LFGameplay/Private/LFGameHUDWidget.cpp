@@ -290,6 +290,22 @@ void ULFGameHUDWidget::ShowRespawnToast(bool bAtBeacon)
 	DiscoveryToastRemaining = 4.f;
 }
 
+void ULFGameHUDWidget::ShowPrivateMessageToast(const FString& FromName, const FString& Text)
+{
+	if (!DiscoveryToastText)
+	{
+		return;
+	}
+	DiscoveryToastText->SetText(FText::FromString(FormatPrivateMessageToast(FromName, Text)));
+	DiscoveryToastText->SetVisibility(ESlateVisibility::HitTestInvisible);
+	DiscoveryToastRemaining = 5.f;
+}
+
+FString ULFGameHUDWidget::FormatPrivateMessageToast(const FString& FromName, const FString& Text)
+{
+	return FString::Printf(TEXT("PRIVATE MESSAGE from %s\n%s\n[Enter] opens chat"), *FromName, *Text.TrimStartAndEnd());
+}
+
 void ULFGameHUDWidget::ToggleArchive()
 {
 	if (!ArchivePanel)

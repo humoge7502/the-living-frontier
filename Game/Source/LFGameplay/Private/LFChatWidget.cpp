@@ -481,11 +481,11 @@ FString ULFChatWidget::FormatPrivateLine(const FString& OtherName, const FString
 		: FString::Printf(TEXT("[PM] %s -> you: %s"), *OtherName, *Text);
 }
 
-void ULFChatWidget::ReceivePrivateMessage(const FString& OtherName, const FString& Text, bool bOutgoing)
+bool ULFChatWidget::ReceivePrivateMessage(const FString& OtherName, const FString& Text, bool bOutgoing)
 {
 	if (!bOutgoing && MutedSpeakers.Contains(OtherName.ToLower()))
 	{
-		return;
+		return false;
 	}
 	LastPrivateTarget = OtherName;
 	PrivateLines.Add(FormatPrivateLine(OtherName, Text, bOutgoing));
@@ -494,6 +494,7 @@ void ULFChatWidget::ReceivePrivateMessage(const FString& OtherName, const FStrin
 		PrivateLines.RemoveAt(0);
 	}
 	RefreshTranscript();
+	return true;
 }
 
 void ULFChatWidget::ReceivePrivateNotice(const FString& Notice)

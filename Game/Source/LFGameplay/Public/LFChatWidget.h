@@ -75,8 +75,11 @@ public:
 	/** " [PM] you -> Name: text" (outgoing) or " [PM] Name -> you: text" (incoming). */
 	static FString FormatPrivateLine(const FString& OtherName, const FString& Text, bool bOutgoing);
 
-	/** Adds one delivered private line to the local transcript and refreshes it. */
-	void ReceivePrivateMessage(const FString& OtherName, const FString& Text, bool bOutgoing);
+	/**
+	 * Adds one delivered private line to the local transcript and refreshes it. Returns false
+	 * when an incoming line was hidden by the local mute list (so no toast should be shown).
+	 */
+	bool ReceivePrivateMessage(const FString& OtherName, const FString& Text, bool bOutgoing);
 
 	/** Shows a server-side private-message failure/usage notice locally. */
 	void ReceivePrivateNotice(const FString& Notice);

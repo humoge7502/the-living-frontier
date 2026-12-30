@@ -1,5 +1,6 @@
 #include "LFChatWidget.h"
 #include "LFChatRelay.h"
+#include "LFGameHUDWidget.h"
 #include "Misc/AutomationTest.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -295,6 +296,20 @@ bool FLFChatReplyCommandTest::RunTest(const FString& Parameters)
 	TSet<FString> Muted;
 	FString Notice;
 	TestTrue(TEXT("help mentions /reply"), ULFChatWidget::ApplyLocalCommand(TEXT("/help"), Muted, Notice) && Notice.Contains(TEXT("/reply")));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FLFPrivateMessageToastTest,
+	"LivingFrontier.UI.PrivateMessageToast",
+	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FLFPrivateMessageToastTest::RunTest(const FString& Parameters)
+{
+	const FString Toast = ULFGameHUDWidget::FormatPrivateMessageToast(TEXT("Bob"), TEXT("  meet at the beacon  "));
+	TestTrue(TEXT("toast says a private message arrived from the sender"), Toast.Contains(TEXT("PRIVATE MESSAGE from Bob")));
+	TestTrue(TEXT("toast includes the trimmed message"), Toast.Contains(TEXT("meet at the beacon")) && !Toast.Contains(TEXT("  meet")));
+	TestTrue(TEXT("toast tells the player how to open chat"), Toast.Contains(TEXT("[Enter] opens chat")));
 	return true;
 }
 

@@ -32,7 +32,7 @@ node Tests/run_backend_suites.mjs            # 6 suites / 136 checks at 2026-12-
 powershell -File Tools/build-tools/multiplayer_harness.ps1 -ClientCount 2 -RunSeconds 100 -ReportPath Documentation/AUDITS/<name>.md
 ```
 The harness stops stale game processes, starts a listen server on 7777 and 2 real clients, and grades 26 gates from
-server/client logs (baseline 2026-12-30: latest passing 2-client harness 27/27 gates PASS, authority 19/0, discovery A-G 7/0 on exe 11:22:13 - T-182; exe 12:09:48 T-186 2-client run failed 17/27 at RPC probe (no harvest) before chat gates with concurrent world/HUD WIP - not cleared; 15-client last pass exe 10:35:21 - T-179; 5-/10-client last exe 02:08:03 - T-173; automation 12/12 on exe 12:09:48). Other scripts: `Tools/build-tools/package_windows.ps1`
+server/client logs (baseline 2026-12-30: latest passing 2-client harness 27/27 gates PASS, authority 19/0, discovery A-G 7/0 on exe 11:22:13 - T-182; exe 12:57:57 and 12:09:48 runs failed 17/27 at RPC probe because pawns fall through terrain WIP (T-189/T-190) - not cleared; 15-client last exe 10:35:21 - T-179; 5-/10-client last exe 02:08:03 - T-173; automation 13/13 on exe 13:44:04). Other scripts: `Tools/build-tools/package_windows.ps1`
 (package to `Dist/Windows`), `reconnect_test.ps1`, `world_restart_test.ps1`, `demolition_restart_test.ps1`.
 
 ## Backups and restore
