@@ -16,6 +16,21 @@ Suspected exposure → stop, rotate the credential (history rewrite alone does n
 Production deploys, paid services and credential decisions require explicit owner approval.
 
 
+## 2026-12-30 - Frontier Exchange market RPCs (backend)
+
+Five new Nakama RPCs (`lf_market_list`, `lf_market_browse`, `lf_market_buy`, `lf_market_cancel`,
+`lf_market_my_listings`) implement offline player market listings in collection `lf_market`
+(permissionRead 2 — listings are public). Integrity: the listed stack is escrowed out of the seller
+character at list time; `listingId` is an idempotency key; buy is one compare-and-swap batch over
+buyer character, seller character and listing (two concurrent buyers cannot both win); every
+mutation bumps `economyRevision` so a stale save is refused with `economy_conflict`; only the seller
+may cancel; nobody buys their own listing; payloads are bounded (`count` <= 1e6, `price` <= 1e9,
+safe ids only). Audit rows: `market_list/buy/sold/cancel`. Verified by
+`Tests/Integration/nakama_market_smoke.mjs` 58/58 (incl. a two-buyer race and conservation checks)
+and a restart-survival check; full runner 7 suites / 181 checks pass. Limits: no in-game UI, no rate
+limiting, browse caps at the 100 records returned by one `storageList` call. Evidence:
+`Documentation/AUDITS/2026-12-30-frontier-exchange-market.md`.
+
 ## 2026-12-28 - world-session RPCs restricted (KI-032)
 
 `lf_save_world` / `lf_load_world` used to be callable by any authenticated player (payload validation only); a random player

@@ -17,7 +17,8 @@ systems that do not exist yet are collected at the end under *Not implemented*.
 | Harvest a ferrite node | **5** per harvest (`ALFResourceNode::CreditBountyPerHarvest`) | server-only `Harvest()` |
 | Two-party trade | whatever the counterparty offers | `lf_trade_accept` |
 
-There is **no sink yet**: no vendor, no market, no upkeep. Credits currently only move.
+There is **no passive upkeep yet**; the first credit sinks are the two Frontier Supply kiosks
+below, and player-to-player pricing is available through the Frontier Exchange market (backend).
 
 ## Transfers
 
@@ -53,6 +54,29 @@ Evidence: `Tests/Integration/nakama_trade_smoke.mjs` — **43/43** on three real
 bob, an interloper), including item escrow (FerriteShard 10 → 6 on offer, both sides receive on
 accept, cancel refunds), `insufficient_items` for both offer and accept, and restart survival
 (`before alice=300 bob=100 → docker restart → accept → 350/250`).
+
+### Across accounts, offline — Frontier Exchange market (backend, 2026-12-30)
+
+`lf_market_list` · `lf_market_browse` · `lf_market_buy` · `lf_market_cancel` · `lf_market_my_listings`
+(see `Backend/nakama/index.js`, collection `lf_market`).
+
+- **List** — `{ listingId, characterId, itemId, count, price }` takes the stack out of the seller's
+  inventory immediately (escrow) and writes an `open` listing; `listingId` is the idempotency key.
+- **Browse** — open listings, cheapest first, optional `itemId` filter, up to 50 per call (scans at
+  most the latest 100 listing records; no pagination).
+- **Buy** — `{ listingId, sellerUserId, buyerCharacterId }`: one versioned batch debits the buyer,
+  delivers the stack, credits the seller and marks the listing `sold`. A seller cannot buy their own
+  listing; buyers short of credits or with a full 64-stack pack are refused with nothing moved.
+- **Cancel** — seller only; refunds the stack and marks the listing `cancelled`.
+- Every mutation bumps `economyRevision` on the changed characters, so a debounced save built from
+  the pre-market document is refused with `economy_conflict` (KI-034 guard).
+
+Evidence: `Tests/Integration/nakama_market_smoke.mjs` — **58/58** on five throwaway accounts,
+including escrow-on-list, idempotent replay, oversell/zero-price/unsafe-id refusals, stale-save
+refusals, `inventory_full`, `insufficient_credits`, non-seller cancel refusal, a two-buyer race with
+exactly one winner and FerriteShard/credit conservation, and restart survival (listing bought after
+`docker restart nakama`). **No in-game UI yet** — the market is reachable only through the Nakama
+RPCs for now.
 
 ## Currency sinks (verified 2026-12-29)
 
@@ -125,7 +149,9 @@ and `Restored ... level=2 xp=100` after a restart (`edf0e50`).
 
 ## Not implemented (as of 2026-12-26)
 
-- No **currency sink**, vendor, market, price list or market-maker.
+- No **market UI / market board surface** in the game client yet (the Frontier Exchange backend RPCs
+  exist, 2026-12-30, but no panel or C++ client calls them); no price list or market-maker, no
+  listing expiry or fees, and browse scans at most 100 records.
 - No item durability, equipment, storage containers, or item rarity/economy taxonomy.
 - Trade UI exists (the `Trade` input action opens the trade panel; it drives the escrow through server RPCs), but there is no trade history UI, market board or price discovery.
 - No expired-offer sweeper, no rate limit on trade RPCs, and no transaction-history UI (the audit

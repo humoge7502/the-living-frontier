@@ -1482,6 +1482,413 @@ var tradeCancel = function (ctx, logger, nk, payload) {
     return JSON.stringify({ ok: true, applied: true, status: trade.status, refunded: trade.giveCredits });
 };
 
+// ---------------------------------------------------------------------------------------------
+// Frontier Exchange: persistent player market listings
+//
+// Two-party trading (lf_trade_*) needs both players online at once. The market is the offline
+// half of the economy: a seller lists an item stack at a price, the stack is escrowed out of
+// the seller's character document immediately, and any other account can buy it later.
+//
+//   lf_market_list     escrow the stack from the seller's character, write an open listing
+//   lf_market_browse   list open listings (cheapest first, optional itemId filter)
+//   lf_market_buy      one atomic batch: buyer pays, buyer receives the stack, seller is paid
+//   lf_market_cancel   seller withdraws an open listing and gets the stack back
+//   lf_market_my_listings  the caller's own listings (open and closed), newest first
+//
+// Integrity rules (same as trading, Documentation/SECURITY.md):
+//   - a listingId is the idempotency key: re-sending it returns the existing listing
+//   - items are removed from the seller's inventory at list time (no double-sell)
+//   - buys are compare-and-swap on the listing, buyer and seller records: two concurrent
+//     buyers cannot both win, and a half-applied purchase is impossible
+//   - every mutation bumps economyRevision on the affected characters, so a save built from
+//     the pre-trade document is refused with economy_conflict (KI-034 money-creation guard)
+//   - only the seller account may cancel; nobody may buy their own listing
+// ---------------------------------------------------------------------------------------------
+
+var MARKET_COLLECTION = 'lf_market';
+/** How many listing records browse reads in one call (Nakama runtime storageList cap is 100). */
+var MARKET_SCAN_LIMIT = 100;
+var MAX_MARKET_BROWSE = 50;
+
+function storageListToArray(res) {
+    if (!res) return [];
+    if (Object.prototype.toString.call(res) === '[object Array]') return res;
+    if (Object.prototype.toString.call(res.objects) === '[object Array]') return res.objects;
+    if (Object.prototype.toString.call(res.Objects) === '[object Array]') return res.Objects;
+    return [];
+}
+
+function readListing(nk, sellerUserId, listingId) {
+    var records = nk.storageRead([{
+        collection: MARKET_COLLECTION,
+        key: listingId,
+        userId: sellerUserId
+    }]);
+    return records.length > 0 ? records[0] : null;
+}
+
+function publicListing(v, ownerUserId) {
+    return {
+        listingId: v.listingId,
+        sellerUserId: v.sellerUserId || ownerUserId,
+        sellerCharacterId: v.sellerCharacterId,
+        itemId: v.itemId,
+        count: v.count,
+        price: v.price,
+        status: v.status,
+        createdAt: v.createdAt || 0
+    };
+}
+
+/**
+ * lf_market_list
+ * Body: { listingId, characterId, itemId, count, price }
+ * listingId is the idempotency key: a replay returns the existing listing instead of escrowing twice.
+ */
+var marketList = function (ctx, logger, nk, payload) {
+    var parsed;
+    try {
+        parsed = JSON.parse(payload);
+    } catch (e) {
+        return JSON.stringify(fail('invalid_json', 'payload is not valid JSON'));
+    }
+    if (!parsed || typeof parsed !== 'object') {
+        return JSON.stringify(fail('invalid_payload', 'payload must be a JSON object'));
+    }
+    if (!isSafeId(parsed.listingId)) {
+        return JSON.stringify(fail('invalid_listing_id', 'listingId must match [A-Za-z0-9_-]{1,40}'));
+    }
+    if (!isSafeId(parsed.characterId)) {
+        return JSON.stringify(fail('invalid_character_id', 'characterId must match [A-Za-z0-9_-]{1,40}'));
+    }
+    if (!isSafeId(parsed.itemId)) {
+        return JSON.stringify(fail('invalid_item_id', 'itemId must match [A-Za-z0-9_-]{1,40}'));
+    }
+    if (!isIntegerInRange(parsed.count, 1, MAX_STACK)) {
+        return JSON.stringify(fail('invalid_count', 'count must be an integer in [1, ' + MAX_STACK + ']'));
+    }
+    if (!isIntegerInRange(parsed.price, 1, MAX_CREDITS)) {
+        return JSON.stringify(fail('invalid_price', 'price must be an integer in [1, ' + MAX_CREDITS + ']'));
+    }
+
+    var existing = readListing(nk, ctx.userId, parsed.listingId);
+    if (existing) {
+        return JSON.stringify({
+            ok: true,
+            applied: false,
+            duplicate: true,
+            status: existing.value.status,
+            listingId: parsed.listingId
+        });
+    }
+
+    var rec = readCharacter(nk, ctx.userId, parsed.characterId);
+    if (!rec) {
+        return JSON.stringify(fail('character_not_found', 'character must exist and belong to this account'));
+    }
+    var value = rec.value || {};
+    if (!value.inventory) value.inventory = [];
+    var stack = [{ id: parsed.itemId, count: parsed.count }];
+    if (!hasStacks(value.inventory, stack)) {
+        return JSON.stringify(fail('insufficient_items',
+            'the character does not hold ' + parsed.count + ' x ' + parsed.itemId));
+    }
+
+    // Escrow: the listed stack leaves the seller's pack now and is held by the listing record.
+    removeStacks(value.inventory, stack);
+    var now = Math.floor(Date.now() / 1000);
+    value.economyRevision = nextEconomyRevision(value);
+    value.updatedAt = now;
+
+    var listing = {
+        listingId: parsed.listingId,
+        sellerUserId: ctx.userId,
+        sellerCharacterId: parsed.characterId,
+        itemId: parsed.itemId,
+        count: parsed.count,
+        price: parsed.price,
+        status: 'open',
+        createdAt: now
+    };
+
+    try {
+        nk.storageWrite([
+            {
+                collection: COLLECTION, key: parsed.characterId, userId: ctx.userId,
+                value: value, version: rec.version, permissionRead: 1, permissionWrite: 0
+            },
+            {
+                collection: MARKET_COLLECTION, key: parsed.listingId, userId: ctx.userId,
+                value: listing, version: '*', permissionRead: 2, permissionWrite: 0
+            }
+        ]);
+    } catch (e) {
+        logger.warn('lf_market_list failed for %s: %s', parsed.listingId, e);
+        return JSON.stringify(fail('conflict', 'concurrent write detected; reload and retry'));
+    }
+
+    audit(logger, nk, ctx.userId, parsed.characterId, -1,
+        'market_list:' + parsed.itemId + 'x' + parsed.count + '@' + parsed.price);
+    return JSON.stringify({
+        ok: true,
+        applied: true,
+        status: 'open',
+        listingId: parsed.listingId,
+        itemId: parsed.itemId,
+        count: parsed.count,
+        price: parsed.price
+    });
+};
+
+/**
+ * lf_market_browse
+ * Body: { itemId?, limit? }   (both optional)
+ * Reads at most MARKET_SCAN_LIMIT listing records across all accounts, keeps the open ones,
+ * optional item filter, sorts cheapest first and returns up to `limit` (max 50).
+ */
+var marketBrowse = function (ctx, logger, nk, payload) {
+    var parsed = {};
+    if (payload !== undefined && payload !== null && payload !== '') {
+        try {
+            parsed = JSON.parse(payload);
+        } catch (e) {
+            return JSON.stringify(fail('invalid_json', 'payload is not valid JSON'));
+        }
+    }
+    if (!parsed || typeof parsed !== 'object') {
+        return JSON.stringify(fail('invalid_payload', 'payload must be a JSON object'));
+    }
+    var filterItem = parsed.itemId === undefined || parsed.itemId === null ? null : parsed.itemId;
+    if (filterItem !== null && !isSafeId(filterItem)) {
+        return JSON.stringify(fail('invalid_item_id', 'itemId must match [A-Za-z0-9_-]{1,40}'));
+    }
+    var limit = parsed.limit === undefined ? 20 : parsed.limit;
+    if (!isIntegerInRange(limit, 1, MAX_MARKET_BROWSE)) {
+        return JSON.stringify(fail('invalid_limit', 'limit must be an integer in [1, ' + MAX_MARKET_BROWSE + ']'));
+    }
+
+    var records;
+    try {
+        records = storageListToArray(nk.storageList(null, MARKET_COLLECTION, MARKET_SCAN_LIMIT));
+    } catch (e) {
+        logger.warn('lf_market_browse failed: %s', e);
+        return JSON.stringify(fail('market_unavailable', 'could not read market listings'));
+    }
+
+    var open = [];
+    for (var i = 0; i < records.length; i++) {
+        var v = records[i].value || {};
+        if (v.status !== 'open') continue;
+        if (filterItem !== null && v.itemId !== filterItem) continue;
+        open.push(publicListing(v, records[i].userId));
+    }
+    open.sort(function (a, b) {
+        if (a.price !== b.price) return a.price - b.price;
+        if (a.createdAt !== b.createdAt) return a.createdAt - b.createdAt;
+        return a.listingId < b.listingId ? -1 : (a.listingId > b.listingId ? 1 : 0);
+    });
+    var page = open.slice(0, limit);
+    return JSON.stringify({ ok: true, total: open.length, count: page.length, listings: page });
+};
+
+/**
+ * lf_market_buy
+ * Body: { listingId, sellerUserId, buyerCharacterId }
+ * One atomic batch: buyer debited, buyer receives the escrowed stack, seller credited, listing sold.
+ */
+var marketBuy = function (ctx, logger, nk, payload) {
+    var parsed;
+    try {
+        parsed = JSON.parse(payload);
+    } catch (e) {
+        return JSON.stringify(fail('invalid_json', 'payload is not valid JSON'));
+    }
+    if (!parsed || typeof parsed !== 'object' ||
+        !isSafeId(parsed.listingId) || !isValidUserId(parsed.sellerUserId) || !isSafeId(parsed.buyerCharacterId)) {
+        return JSON.stringify(fail('invalid_payload', 'listingId, sellerUserId and buyerCharacterId are required'));
+    }
+    if (parsed.sellerUserId === ctx.userId) {
+        return JSON.stringify(fail('same_account', 'you cannot buy your own listing'));
+    }
+
+    var listingRec = readListing(nk, parsed.sellerUserId, parsed.listingId);
+    if (!listingRec) {
+        return JSON.stringify(fail('listing_not_found', 'no such listing'));
+    }
+    var listing = listingRec.value;
+    if (listing.status !== 'open') {
+        return JSON.stringify(fail('listing_not_open', 'listing is already ' + listing.status));
+    }
+
+    var sellerRec = readCharacter(nk, listing.sellerUserId, listing.sellerCharacterId);
+    var buyerRec = readCharacter(nk, ctx.userId, parsed.buyerCharacterId);
+    if (!sellerRec || !buyerRec) {
+        return JSON.stringify(fail('character_not_found', 'both characters must still exist'));
+    }
+
+    var sellerValue = sellerRec.value || {};
+    var buyerValue = buyerRec.value || {};
+    var buyerBalance = typeof buyerValue.credits === 'number' ? buyerValue.credits : 0;
+    if (buyerBalance < listing.price) {
+        return JSON.stringify(fail('insufficient_credits',
+            'balance ' + buyerBalance + ' is below the price ' + listing.price));
+    }
+    if (!buyerValue.inventory) buyerValue.inventory = [];
+    var stack = [{ id: listing.itemId, count: listing.count }];
+    if (!canAddStacks(buyerValue.inventory, stack)) {
+        return JSON.stringify(fail('inventory_full', 'your character cannot hold the listed items'));
+    }
+
+    var now = Math.floor(Date.now() / 1000);
+    buyerValue.credits = buyerBalance - listing.price;
+    addStacks(buyerValue.inventory, stack);
+    buyerValue.economyRevision = nextEconomyRevision(buyerValue);
+    buyerValue.updatedAt = now;
+
+    sellerValue.credits = (typeof sellerValue.credits === 'number' ? sellerValue.credits : 0) + listing.price;
+    sellerValue.economyRevision = nextEconomyRevision(sellerValue);
+    sellerValue.updatedAt = now;
+
+    listing.status = 'sold';
+    listing.buyerUserId = ctx.userId;
+    listing.buyerCharacterId = parsed.buyerCharacterId;
+    listing.closedAt = now;
+
+    try {
+        nk.storageWrite([
+            {
+                collection: COLLECTION, key: parsed.buyerCharacterId, userId: ctx.userId,
+                value: buyerValue, version: buyerRec.version, permissionRead: 1, permissionWrite: 0
+            },
+            {
+                collection: COLLECTION, key: listing.sellerCharacterId, userId: listing.sellerUserId,
+                value: sellerValue, version: sellerRec.version, permissionRead: 1, permissionWrite: 0
+            },
+            {
+                collection: MARKET_COLLECTION, key: parsed.listingId, userId: listing.sellerUserId,
+                value: listing, version: listingRec.version, permissionRead: 2, permissionWrite: 0
+            }
+        ]);
+    } catch (e) {
+        logger.warn('lf_market_buy failed for %s: %s', parsed.listingId, e);
+        return JSON.stringify(fail('conflict', 'concurrent write detected; reload and retry'));
+    }
+
+    audit(logger, nk, ctx.userId, parsed.buyerCharacterId, -1, 'market_buy:' + parsed.listingId + ':' + listing.price);
+    audit(logger, nk, listing.sellerUserId, listing.sellerCharacterId, -1, 'market_sold:' + parsed.listingId + ':' + listing.price);
+    return JSON.stringify({
+        ok: true,
+        applied: true,
+        status: 'sold',
+        listingId: parsed.listingId,
+        itemId: listing.itemId,
+        count: listing.count,
+        price: listing.price,
+        buyerBalance: buyerValue.credits
+    });
+};
+
+/**
+ * lf_market_cancel
+ * Body: { listingId, sellerUserId }
+ * Only the seller account may withdraw an open listing; the escrowed stack returns to the
+ * seller character that listed it.
+ */
+var marketCancel = function (ctx, logger, nk, payload) {
+    var parsed;
+    try {
+        parsed = JSON.parse(payload);
+    } catch (e) {
+        return JSON.stringify(fail('invalid_json', 'payload is not valid JSON'));
+    }
+    if (!parsed || typeof parsed !== 'object' || !isSafeId(parsed.listingId) || !isValidUserId(parsed.sellerUserId)) {
+        return JSON.stringify(fail('invalid_payload', 'listingId and sellerUserId are required'));
+    }
+
+    var rec = readListing(nk, parsed.sellerUserId, parsed.listingId);
+    if (!rec) {
+        return JSON.stringify(fail('listing_not_found', 'no such listing'));
+    }
+    var listing = rec.value;
+    if (listing.sellerUserId !== ctx.userId || parsed.sellerUserId !== ctx.userId) {
+        return JSON.stringify(fail('not_seller', 'only the seller may cancel a listing'));
+    }
+    if (listing.status !== 'open') {
+        return JSON.stringify(fail('listing_not_open', 'listing is already ' + listing.status));
+    }
+
+    var sellerRec = readCharacter(nk, listing.sellerUserId, listing.sellerCharacterId);
+    if (!sellerRec) {
+        return JSON.stringify(fail('character_not_found', 'the seller character no longer exists'));
+    }
+    var sellerValue = sellerRec.value || {};
+    if (!sellerValue.inventory) sellerValue.inventory = [];
+    var stack = [{ id: listing.itemId, count: listing.count }];
+    if (!canAddStacks(sellerValue.inventory, stack)) {
+        return JSON.stringify(fail('inventory_full', 'the seller cannot hold the refunded items'));
+    }
+    addStacks(sellerValue.inventory, stack);
+    var now = Math.floor(Date.now() / 1000);
+    sellerValue.economyRevision = nextEconomyRevision(sellerValue);
+    sellerValue.updatedAt = now;
+    listing.status = 'cancelled';
+    listing.closedAt = now;
+
+    try {
+        nk.storageWrite([
+            {
+                collection: COLLECTION, key: listing.sellerCharacterId, userId: listing.sellerUserId,
+                value: sellerValue, version: sellerRec.version, permissionRead: 1, permissionWrite: 0
+            },
+            {
+                collection: MARKET_COLLECTION, key: parsed.listingId, userId: parsed.sellerUserId,
+                value: listing, version: rec.version, permissionRead: 2, permissionWrite: 0
+            }
+        ]);
+    } catch (e) {
+        logger.warn('lf_market_cancel failed for %s: %s', parsed.listingId, e);
+        return JSON.stringify(fail('conflict', 'concurrent write detected; reload and retry'));
+    }
+
+    audit(logger, nk, listing.sellerUserId, listing.sellerCharacterId, -1, 'market_cancel:' + parsed.listingId);
+    return JSON.stringify({
+        ok: true,
+        applied: true,
+        status: 'cancelled',
+        listingId: parsed.listingId,
+        refunded: listing.count
+    });
+};
+
+/**
+ * lf_market_my_listings
+ * Body: {} (ignored)
+ * Returns the caller's own listings (open, sold and cancelled), newest first, up to 50.
+ */
+var marketMyListings = function (ctx, logger, nk, payload) {
+    var records;
+    try {
+        records = storageListToArray(nk.storageList(ctx.userId, MARKET_COLLECTION, MARKET_SCAN_LIMIT));
+    } catch (e) {
+        logger.warn('lf_market_my_listings failed: %s', e);
+        return JSON.stringify(fail('market_unavailable', 'could not read listings'));
+    }
+    var out = [];
+    for (var i = 0; i < records.length; i++) {
+        var v = records[i].value || {};
+        if (!v.listingId) continue;
+        var l = publicListing(v, records[i].userId);
+        l.closedAt = v.closedAt || 0;
+        l.buyerUserId = v.buyerUserId || null;
+        out.push(l);
+    }
+    out.sort(function (a, b) {
+        if (a.createdAt !== b.createdAt) return b.createdAt - a.createdAt;
+        return a.listingId < b.listingId ? -1 : (a.listingId > b.listingId ? 1 : 0);
+    });
+    return JSON.stringify({ ok: true, count: Math.min(out.length, MAX_MARKET_BROWSE), listings: out.slice(0, MAX_MARKET_BROWSE) });
+};
+
 function InitModule(ctx, logger, nk, initializer) {
     initializer.registerRpc('lf_health', health);
     initializer.registerRpc('lf_save_character', saveCharacter);
@@ -1492,10 +1899,15 @@ function InitModule(ctx, logger, nk, initializer) {
     initializer.registerRpc('lf_trade_offer', tradeOffer);
     initializer.registerRpc('lf_trade_accept', tradeAccept);
     initializer.registerRpc('lf_trade_cancel', tradeCancel);
+    initializer.registerRpc('lf_market_list', marketList);
+    initializer.registerRpc('lf_market_browse', marketBrowse);
+    initializer.registerRpc('lf_market_buy', marketBuy);
+    initializer.registerRpc('lf_market_cancel', marketCancel);
+    initializer.registerRpc('lf_market_my_listings', marketMyListings);
     initializer.registerRpc('lf_save_world', saveWorld);
     initializer.registerRpc('lf_load_world', loadWorld);
     initializer.registerRpc('lf_chat_load', chatLoad);
     initializer.registerRpc('lf_chat_append', chatAppend);
     initializer.registerRpc('lf_chat_delete', chatDelete);
-    logger.info('THE LIVING FRONTIER persistence module loaded (v6: +chat archive and chat moderation).');
+    logger.info('THE LIVING FRONTIER persistence module loaded (v7: + Frontier Exchange market).');
 }
