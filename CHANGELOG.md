@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 2026-12-30 - respawn toast runtime-verified in a rendered session; headless -nullrhi harness does not tick UMG (T-205)
+- Added a one-time `LF HUD: first tick with character %s (respawn count %d)` log in `ULFGameHUDWidget::NativeTick`; Game build OK (52.42 s), exe **16:05:57**.
+- 2-client harness on 16:05:57 (`.git/harness_r132.md`): **27/27 PASS**, and **no** first-tick line in server or client logs - under `-nullrhi` the UMG HUD never ticks, which explains the missing toast log in T-201.
+- Rendered dev listen server (`-windowed` 1280x720, `-lfautotest`, `.git/render_tick_204b.log`): `LF HUD: first tick with character ... (respawn count 0)` at 10:41:56; authority check 14 respawned the host pawn at its Aether Beacon at 10:42:04; `LF HUD: respawn toast shown (Aether Beacon)` at 10:42:04.145; 0 fatal/ensure. **The T-187 respawn toast is now verified at runtime in a rendered session** (via its log line, not screen pixels).
+- Limits: host local player only; screen pixels not read; 4 s duration/overlap with discovery toast not visually tested. Audits `2026-12-30-respawn-toast-rendered-verified.md`, T-187 audit follow-up.
+
 ## 2026-12-30 - visual QA review correction: two capture sets, letterbox root cause fixed in the packaged command, second-pass re-review (T-204)
 - Timeline correction to the earlier T-199B review: the `Dist/Windows` frames (14:43, ~430 KB) are the **packaged** capture set and are letterboxed because the documented packaged `-lfvisualqa` command did not pin `-ResX/-ResY`; they show pre-second-pass content (pak 14:36:34). The **dev-exe** frames in `Game/Saved/Cooked/.../Screenshots/Windows/` (14:39, ~1.6-1.9 MB) are full-frame 16:9 1280x720 and were cooked after the 768 px textures + forked tree -> that set is the second env pass.
 - `BUILD_AND_RUN.md`: the packaged visual-capture command now passes `-ResX=1280 -ResY=720` (comment updated to "five 1280x720 full-frame PNGs" with a KI-044 note). KI-044 rewritten: letterbox = packaged command (partly fixed); HUD-on capture (`bShowUI=false` in `ALFVisualCapture`) still open.

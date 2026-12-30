@@ -404,6 +404,19 @@ void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 		return;
 	}
 
+	// Diagnostic (T-204): record the first HUD tick that sees a character, with the respawn
+	// count at that moment - tells whether the headless harness ticks the HUD at all and
+	// whether the tick starts before or after the server authority respawns (check 14).
+	{
+		static bool bLoggedFirstTick = false;
+		if (!bLoggedFirstTick)
+		{
+			bLoggedFirstTick = true;
+			UE_LOG(LogLFGameplay, Log, TEXT("LF HUD: first tick with character %s (respawn count %d)"),
+				*Character->GetName(), Character->GetRespawnCount());
+		}
+	}
+
 	FerriteText->SetText(FText::FromString(
 		FString::Printf(TEXT("Ferrite Shard: %d   |   Field Medkit: %d (H use)"),
 			Character->GetResourceCount(TEXT("FerriteShard")),

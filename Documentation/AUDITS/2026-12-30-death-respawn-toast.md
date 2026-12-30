@@ -59,3 +59,17 @@ The terrain collision work was fixed and committed by the other agent (T-195, `e
 - This clears T-187's harness gate: the change is in the passing exe and the full 2-client flow passes with it.
 
 Still not verified: the respawn toast text itself has no log line and was **not observed on screen or in a client log**. The server-side respawn path runs (authority check 14: "respawned 180 cm from the Aether Beacon"), and the replicated `RespawnCount` path is what the HUD tick reads, but "toast shown" remains compile/review evidence only. Limits above still stand.
+
+## Follow-up (16:12) - runtime verified in a rendered session (T-205)
+
+The toast path is now verified at runtime in a rendered session. A one-time `LF HUD: first
+tick with character ... (respawn count 0)` diagnostic showed that the HUD `NativeTick` runs
+with a real renderer and starts at count 0, and the server authority check 14 dying/respawn
+at the Aether Beacon was followed on the very next tick by `LF HUD: respawn toast shown
+(Aether Beacon)` in `.git/render_tick_204b.log` (0 fatal/ensure). Under the `-nullrhi`
+2-client harness (`harness_r132.md`, exe 16:05:57, 27/27) no `first tick` line appears at
+all: the headless harness does not tick UMG widgets, which is why T-201's toast log was
+absent there. Limits: verified via the log line from `ShowRespawnToast(true)` on the host's
+HUD, not by reading screen pixels; 4 s duration and discovery-toast overlap not visually
+tested; remote-client HUD in a rendered session not run. See
+`2026-12-30-respawn-toast-rendered-verified.md`.
