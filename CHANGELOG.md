@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 2026-12-31 - packaged rendered 2-client harness on exe 23:01:23: 27/27, HUD ticks, packaged real-renderer frame times (T-229)
+- `-Rendered` 2-client harness on the packaged exe **23:01:23** (T-228 package): **27 PASS / 0 FAIL** (`.git/harness_pkg228_rendered.md`, 23:58:37), 2/2 joined, authority 19/0, all wires/panels PASS, HUD first-tick lines in server + both clients, 0 fatal/ensure.
+- Packaged PERF windows (frame time incl. GPU, 10 s): server avg 4.14-8.57 ms (241.5 -> 116.7 fps), p95 6.16-13.42, 0 frames >33 ms; client1 5.23-8.96 ms, p95 7.51-13.84, 0 >33; client2 5.94-9.26 ms, p95 7.71-14.16, 1 >33 (max 44.67). ~1 frame of ~47,000 over 33 ms.
+- This is markedly better than the dev-exe rendered run (T-227: server 183 -> 72 fps, 220 frames >33 ms) but the two runs were not controlled (T-227 was while the other agent was active); attributed to machine load, not a claim the package is faster. Audit `Documentation/AUDITS/2026-12-31-packaged-rendered-harness.md`.
+
 ## 2026-12-30 - packaged candidate on exe 23:01:23 (T-225 dark input fields): packaged harness 27/27, 19-shot visual QA (T-228)
 - `Dist\Windows` repackaged: exe **23:01:23** (SHA-256 `C07A6CBAAD340DDBD900AC58C74697271013FDB868BD32F5CF1CEA0A5340C0CB` = dev exe), pak **23:39:31**, 13 audio re-cooked ~23:39:21. Previous package kept as `Dist\Windows_2026-12-30_2337_prev`.
 - Packaged headless (`.git/pkg228_headless.log`): authority 18/0 then 19/0, build 4/0 (seq 2561), demolish 3/0, discovery 3/0, Aether Bloom, First Light + Foothold, 0 fatal/ensure. Account E2E (`.git/pkg228_account.log`): `pkg228-49b728df36@...` -> `char_b77967c74de3`, seq 1->2, **RESULT PASS**.
