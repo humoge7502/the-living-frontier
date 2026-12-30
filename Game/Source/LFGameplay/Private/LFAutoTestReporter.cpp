@@ -2969,7 +2969,10 @@ void ALFAutoTestReporter::ArmTradeSelfCheck()
 	}
 	if (Ready.Num() < 2)
 	{
-		if (TradeArmRetries < 20)
+		// KI-042: large client counts can take over a minute to join and settle their first save.
+		// A 20 s cap expired with zero ready/saved players in a 15-client run, failing the trade
+		// gate even though all clients replicated. Wait up to 150 s for two ready persisted players.
+		if (TradeArmRetries < 150)
 		{
 			++TradeArmRetries;
 			GetWorldTimerManager().SetTimer(TradeCheckTimer, this, &ALFAutoTestReporter::ArmTradeSelfCheck, 1.f, false);

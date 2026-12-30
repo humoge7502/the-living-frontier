@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 2026-12-30 - KI-042 fixed: trade check waits up to 150 s for slow 15-client startup; 15-client scaling PASS (T-179)
+- `ArmTradeSelfCheck` now retries up to 150 s (was 20 s) for two connected players with ready, saved persistence, so slow large-client joins no longer expire the trade gate. `LFAutoTestReporter.cpp` only (+4/-1). KI-042 moved to Resolved.
+- Verified on Win64 exe 10:35:21 (built with `-NoUBA`): 2-client 100 s harness **26/26 gates PASS**, authority **19/0**, discovery self-check **A-G 7/0**; **15-client 100 s harness 26/26 gates PASS**, 15/15 joined after 42 s, client ticks 201-203, authority **19/0**, discovery self-check **A-G 7/0**, 15/15 write refusals, trade PASS (`offerer 1843 -> 1842, partner 70 -> 71`). Reports: `Documentation/AUDITS/2026-12-30-ki042-150s-trade-wait.md`, `2026-12-30-scaling-15client-exe1035.md`. Not asserted: >15 clients (KI-004), dedicated-server build (KI-007).
+
+
 ## 2026-12-30 - packaged candidate refreshed and verified (T-178)
 - Backed up the T-173 package as `Dist/Windows_2026-12-30_1025_prev` and re-ran `Tools/build-tools/package_windows.ps1` -> **BUILD SUCCESSFUL**; new real exe **03:12:50**, `LivingFrontier-Windows.pak` **10:18:57** (tree at HEAD `a09cf94`, T-176). Cooked audio **13 assets incl. S_Music**.
 - Packaged headless (`.git/pkg177_headless.log`): authority 12-20 pass, **18/0 then 19/0**, world restored 8 structures / 9 settlements (seq 2286), build **4/0** (seq 2288), demolish **3/0** - **check G now passes** (`built structure 'struct_552_606_748' removed by its owner (refund 4 ferrite)`; the T-173 package recorded 2/1) - discovery A/B/C **3/0** (D skipped), First Light + Foothold, Aether Bloom began and ended; 0 Fatal/Ensure.
