@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 2026-12-30 - packaged candidate on exe 21:47:00 (T-223 Frontier Exchange panel): packaged harness 27/27, 19-shot visual QA (T-226)
+- `Dist\Windows` repackaged: exe **21:47:00** (SHA-256 `F3311DD6566D4F291C0CB57E28091DEC5E5657C2A20C6AF96D661CE76099E251` = dev exe), pak **22:51:42**, 13 audio re-cooked ~22:43. Previous package kept as `Dist\Windows_2026-12-30_2218_prev`.
+- Packaged headless (`.git/pkg224_headless.log`): authority 18/0 then 19/0, build 4/0 (seq 2540), demolish 3/0, discovery 3/0, Aether Bloom, First Light + Foothold, 0 fatal/ensure. Account E2E (`.git/pkg224_account.log`): `pkg224-264a3e8b9d@...` -> `char_d2d3f82e42b3`, seq 1->2, **RESULT PASS**.
+- **Packaged 2-client harness 27/27** (`.git/harness_pkg224.md`, report 23:03:34): 2/2 joined, authority 19/0, all wires/panels PASS, host loaded seq 713 + both clients, 0 fatal/ensure; no auth failure this run.
+- Packaged visual QA (`.git/pkg224_visualqa.log`, exit 0): **19 shots** 1280x720 (adds 19_market_panel from T-223), fresh 23:06:52-23:07:55; stats meanLuma 93.5-124.0, dark% 0-2, distinct4bit 157-297.
+
 ## 2026-12-30 - dark input-field style for every text input (T-225)
 - New `LFWidgetStyle.h` inline `LFApplyDarkInputStyle(UEditableTextBox*)`: dark background brushes (normal/hovered/focused/readonly) + pale foreground on the engine default edit-box style that read as pale-on-grey.
 - Applied to all 9 inputs in 5 widgets: main menu (email, password, new pilot), chat input, trade give/request, guild panel (3), market panel (5). No layout/behaviour change.
