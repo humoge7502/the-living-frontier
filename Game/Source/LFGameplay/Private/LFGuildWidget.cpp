@@ -214,7 +214,7 @@ void ULFGuildWidget::SendGuildRpc(const FString& RpcId, const FString& Payload, 
 	}
 	const int32 RequestId = ++NextRequestId;
 	PendingKinds.Add(RequestId, Kind);
-	PC->ServerGuildRpc(RequestId, RpcId, Payload);
+	PC->ServerBackendRpc(RequestId, RpcId, Payload);
 }
 
 void ULFGuildWidget::DispatchReplies()
@@ -227,7 +227,7 @@ void ULFGuildWidget::DispatchReplies()
 	int32 RequestId = 0;
 	bool bTransportOk = false;
 	FString Json;
-	while (PC->ConsumeGuildReply(RequestId, bTransportOk, Json))
+	while (PC->ConsumeBackendReply(RequestId, bTransportOk, Json))
 	{
 		FString Kind;
 		if (!PendingKinds.RemoveAndCopyValue(RequestId, Kind))

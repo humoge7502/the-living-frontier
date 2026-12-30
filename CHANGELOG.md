@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 2026-12-30 - Frontier Exchange in-game panel (P) + shared backend-RPC plumbing (T-223)
+- New all-C++ `ULFMarketWidget` opened with P: wallet line, SELL (item/count/price + `List item for sale`), BUY (numbered `lf_market_browse` rows + buy by number), MY LISTINGS (`lf_market_my_listings` rows with status + cancel by number), Refresh, Close (P / Esc), 30 s auto-refresh while open.
+- `ALFPlayerController::ServerGuildRpc` generalised to `ServerBackendRpc` (allowlist = 7 `lf_guild_*` + 5 `lf_market_*`; payload <= 512); `ClientBackendReply` / `ConsumeBackendReply` replace the Guild-named pair. Server overwrites acting identity fields (`characterId`, `buyerCharacterId`, `sellerUserId`) from its own persistence component; after a settled market list/buy/cancel it calls `ReloadAfterTrade()`.
+- Controller Toggle/Open/CloseMarket, `Market` action = P (`DefaultInput.ini`), Escape closes it; HUD legend line 1 ends `H medkit | P exchange`; `LFVisualCapture` shot `19_market_panel` (19 shots); automation test `LivingFrontier.Social.MarketWidgetHelpers`.
+- Verified exe 21:47:00: automation 15/15 (`.git/automation_market.log`); `-lfvisualqa` 19 shots (`.git/lfqa_market.log`, 22:34) - LFQA_19 shows a real open listing and `You have no listings yet.` via the full round trip; LFQA_18 guild panel still healthy after the refactor. Limits: no scripted click test of list/buy/cancel (ReloadAfterTrade path unasserted); raw seller GUID in rows; placeholder contrast; panel/HUD overlap. Audit `Documentation/AUDITS/2026-12-30-market-panel-in-game.md`.
+
 ## 2026-12-30 - packaged candidate on exe 20:51:57 (KI-048 fix + T-220 Guilds panel): packaged harness 27/27, 18-shot visual QA (T-222)
 - `Dist\Windows` repackaged: exe **20:51:57** (SHA-256 `49AD310039F904F7E51D69B07F384FD15B961603B0F39D6736D100C29C59A5C8` = dev exe), pak **21:40:57**, 13 audio re-cooked ~21:31. Previous package kept as `Dist\Windows_2026-12-30_2120_prev`.
 - Packaged headless (`.git/pkg222_headless.log`): authority 18/0 then 19/0, build 4/0 (seq 2520), demolish 3/0, discovery 3/0, Aether Bloom, First Light + Foothold, 0 fatal/ensure. Account E2E (`.git/pkg222_account.log`): `pkg222-bdf07ce95a@...` -> `char_9e15239f284b`, seq 1->2, **RESULT PASS**.

@@ -3,6 +3,7 @@
 #include "Components/InputComponent.h"
 #include "InputCoreTypes.h"
 #include "LFAccountSubsystem.h"
+#include "Dom/JsonObject.h"
 #include "LFChatWidget.h"
 #include "LFCharacterSheetWidget.h"
 #include "LFCraftingWidget.h"
@@ -12,6 +13,7 @@
 #include "LFGuildWidget.h"
 #include "LFLandingHUD.h"
 #include "LFMapWidget.h"
+#include "LFMarketWidget.h"
 #include "LFMainMenuWidget.h"
 #include "LFMissionWidget.h"
 #include "LFPersistenceComponent.h"
@@ -21,6 +23,9 @@
 #include "LFTradeWidget.h"
 #include "LivingFrontierCharacter.h"
 #include "Misc/CommandLine.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
+#include "Serialization/JsonWriter.h"
 #include "Misc/Parse.h"
 #include "HAL/PlatformMisc.h"
 #include "Kismet/GameplayStatics.h"
@@ -371,6 +376,7 @@ void ALFPlayerController::SetupInputComponent()
 	{
 		InputComponent->BindAction(TEXT("Trade"), IE_Pressed, this, &ALFPlayerController::ToggleTrade);
 		InputComponent->BindAction(TEXT("Guild"), IE_Pressed, this, &ALFPlayerController::ToggleGuild);
+		InputComponent->BindAction(TEXT("Market"), IE_Pressed, this, &ALFPlayerController::ToggleMarket);
 		InputComponent->BindAction(TEXT("Chat"), IE_Pressed, this, &ALFPlayerController::ToggleChat);
 		InputComponent->BindAction(TEXT("ChatEscape"), IE_Pressed, this, &ALFPlayerController::HandleEscape);
 		BindPanelShortcutKeys();
@@ -559,13 +565,15 @@ bool ALFPlayerController::IsGuildPanelOpen() const
 	return GuildWidget && GuildWidget->IsPanelOpen();
 }
 
-bool ALFPlayerController::ServerGuildRpc_Validate(int32 InRequestId, const FString& InRpcId, const FString& InJsonPayload)
+bool ALFPlayerController::ServerBackendRpc_Validate(int32 InRequestId, const FString& InRpcId, const FString& InJsonPayload)
 {
-	// Only the Frontier Guilds family (Backend/nakama/index.js lf_guild_*). The backend validates
+	// Frontier Guilds (lf_guild_*) and Frontier Exchange (lf_market_*) only. The backend validates
 	// every field; the allowlist keeps this RPC from proxying anything else.
 	static const TCHAR* const AllowedRpcs[] = {
 		TEXT("lf_guild_list"), TEXT("lf_guild_my"), TEXT("lf_guild_info"),
-		TEXT("lf_guild_create"), TEXT("lf_guild_join"), TEXT("lf_guild_leave"), TEXT("lf_guild_kick")
+		TEXT("lf_guild_create"), TEXT("lf_guild_join"), TEXT("lf_guild_leave"), TEXT("lf_guild_kick"),
+		TEXT("lf_market_list"), TEXT("lf_market_browse"), TEXT("lf_market_buy"),
+		TEXT("lf_market_cancel"), TEXT("lf_market_my_listings")
 	};
 	bool bAllowed = false;
 	for (const TCHAR* Id : AllowedRpcs)
@@ -579,54 +587,215 @@ bool ALFPlayerController::ServerGuildRpc_Validate(int32 InRequestId, const FStri
 	return bAllowed && InJsonPayload.Len() <= 512;
 }
 
-void ALFPlayerController::ServerGuildRpc_Implementation(int32 InRequestId, const FString& InRpcId, const FString& InJsonPayload)
+namespace
+{
+	/** True when a backend reply JSON has "ok": true. */
+	bool LfBackendReplyOk(const FString& Json)
+	{
+		const TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(Json);
+		TSharedPtr<FJsonObject> Root;
+		if (!FJsonSerializer::Deserialize(Reader, Root) || !Root.IsValid())
+		{
+			return false;
+		}
+		bool bOk = false;
+		Root->TryGetBoolField(TEXT("ok"), bOk);
+		return bOk;
+	}
+
+	/** A local refusal reply in the same shape the backend uses. */
+	FString LfBackendErrorReply(const TCHAR* Error, const TCHAR* Message)
+	{
+		TSharedPtr<FJsonObject> Payload = MakeShared<FJsonObject>();
+		Payload->SetBoolField(TEXT("ok"), false);
+		Payload->SetStringField(TEXT("error"), Error);
+		Payload->SetStringField(TEXT("message"), Message);
+		FString Out;
+		const TSharedRef<TJsonWriter<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>> Writer =
+			TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Out);
+		FJsonSerializer::Serialize(Payload.ToSharedRef(), Writer);
+		return Out;
+	}
+}
+
+void ALFPlayerController::ServerBackendRpc_Implementation(int32 InRequestId, const FString& InRpcId, const FString& InJsonPayload)
 {
 	// NOTE: local name cannot be 'Character' - APlayerController already has a member with that name.
 	ALivingFrontierCharacter* PawnCharacter = Cast<ALivingFrontierCharacter>(GetPawn());
 	ULFPersistenceComponent* Persistence = PawnCharacter ? PawnCharacter->GetPersistence() : nullptr;
 	if (!Persistence)
 	{
-		ClientGuildReply(InRequestId, false, FString());
+		ClientBackendReply(InRequestId, false, FString());
 		return;
+	}
+
+	// The server is the authority on who is acting: the client's payload may carry these
+	// identity fields, but they are overwritten with this account's own character / user id
+	// before the backend call, so a forged payload cannot spend another character's items.
+	const FString MyCharacterId = Persistence->GetCharacterId();
+	const FString MyUserId = Persistence->GetAccountUserId();
+	const bool bGuildCreate = InRpcId == TEXT("lf_guild_create");
+	const bool bGuildJoin = InRpcId == TEXT("lf_guild_join");
+	const bool bMarketList = InRpcId == TEXT("lf_market_list");
+	const bool bMarketBuy = InRpcId == TEXT("lf_market_buy");
+	const bool bMarketCancel = InRpcId == TEXT("lf_market_cancel");
+	const bool bNeedsCharacter = bGuildCreate || bGuildJoin || bMarketList || bMarketBuy;
+
+	FString Patched = InJsonPayload.IsEmpty() ? FString(TEXT("{}")) : InJsonPayload;
+	if (bNeedsCharacter || bMarketCancel)
+	{
+		const TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(Patched);
+		TSharedPtr<FJsonObject> Object;
+		if (!FJsonSerializer::Deserialize(Reader, Object) || !Object.IsValid())
+		{
+			ClientBackendReply(InRequestId, true, LfBackendErrorReply(TEXT("invalid_payload"), TEXT("payload must be a JSON object")));
+			return;
+		}
+		if (bNeedsCharacter)
+		{
+			if (MyCharacterId.IsEmpty())
+			{
+				ClientBackendReply(InRequestId, true, LfBackendErrorReply(TEXT("not_ready"), TEXT("your character is not loaded on the server yet")));
+				return;
+			}
+			Object->SetStringField(bMarketBuy ? TEXT("buyerCharacterId") : TEXT("characterId"), MyCharacterId);
+		}
+		if (bMarketCancel)
+		{
+			if (MyUserId.IsEmpty())
+			{
+				ClientBackendReply(InRequestId, true, LfBackendErrorReply(TEXT("not_ready"), TEXT("your account is not connected on the server yet")));
+				return;
+			}
+			Object->SetStringField(TEXT("sellerUserId"), MyUserId);
+		}
+		FString Out;
+		const TSharedRef<TJsonWriter<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>> Writer =
+			TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Out);
+		FJsonSerializer::Serialize(Object.ToSharedRef(), Writer);
+		Patched = Out;
 	}
 
 	// The server's persistence component is where this player's authenticated Nakama session
 	// lives (the client copy is disabled by design), so the backend call is made here.
-	Persistence->CallBackendRpc(InRpcId, InJsonPayload,
-		[WeakThis = TWeakObjectPtr<ALFPlayerController>(this), InRequestId](bool bTransportOk, const FString& Reply)
+	const bool bMarketMutation = bMarketList || bMarketBuy || bMarketCancel;
+	TWeakObjectPtr<ULFPersistenceComponent> WeakPersistence(Persistence);
+	Persistence->CallBackendRpc(InRpcId, Patched,
+		[WeakThis = TWeakObjectPtr<ALFPlayerController>(this), InRequestId, bMarketMutation, WeakPersistence](bool bTransportOk, const FString& Reply)
 		{
-			if (ALFPlayerController* Self = WeakThis.Get())
+			ALFPlayerController* Self = WeakThis.Get();
+			if (!Self)
 			{
-				Self->ClientGuildReply(InRequestId, bTransportOk, Reply);
+				return;
 			}
+			if (bMarketMutation && bTransportOk && LfBackendReplyOk(Reply))
+			{
+				// The backend has already moved credits/items (escrow on list, payment on buy,
+				// refund on cancel). Re-read the stored character so the next debounced save
+				// cannot overwrite the settled state - the same guard the trade flow uses.
+				if (ULFPersistenceComponent* LivePersistence = WeakPersistence.Get())
+				{
+					LivePersistence->ReloadAfterTrade();
+				}
+			}
+			Self->ClientBackendReply(InRequestId, bTransportOk, Reply);
 		});
 }
 
-void ALFPlayerController::ClientGuildReply_Implementation(int32 InRequestId, bool bTransportOk, const FString& InJsonPayload)
+void ALFPlayerController::ClientBackendReply_Implementation(int32 InRequestId, bool bTransportOk, const FString& InJsonPayload)
 {
-	FLFGuildReply Reply;
+	FLFBackendReply Reply;
 	Reply.RequestId = InRequestId;
 	Reply.bTransportOk = bTransportOk;
 	Reply.Json = InJsonPayload;
-	GuildReplyInbox.Add(Reply);
-	if (GuildReplyInbox.Num() > 16)
+	BackendReplyInbox.Add(Reply);
+	if (BackendReplyInbox.Num() > 16)
 	{
-		GuildReplyInbox.RemoveAt(0, GuildReplyInbox.Num() - 16);
+		BackendReplyInbox.RemoveAt(0, BackendReplyInbox.Num() - 16);
 	}
 }
 
-bool ALFPlayerController::ConsumeGuildReply(int32& OutRequestId, bool& bOutTransportOk, FString& OutJson)
+bool ALFPlayerController::ConsumeBackendReply(int32& OutRequestId, bool& bOutTransportOk, FString& OutJson)
 {
-	if (GuildReplyInbox.Num() == 0)
+	if (BackendReplyInbox.Num() == 0)
 	{
 		return false;
 	}
-	const FLFGuildReply Reply = GuildReplyInbox[0];
-	GuildReplyInbox.RemoveAt(0);
+	const FLFBackendReply Reply = BackendReplyInbox[0];
+	BackendReplyInbox.RemoveAt(0);
 	OutRequestId = Reply.RequestId;
 	bOutTransportOk = Reply.bTransportOk;
 	OutJson = Reply.Json;
 	return true;
+}
+
+void ALFPlayerController::ToggleMarket()
+{
+	if (!IsLocalController())
+	{
+		return;
+	}
+	if (MarketWidget && MarketWidget->IsPanelOpen())
+	{
+		CloseMarket();
+		return;
+	}
+	OpenMarket();
+}
+
+void ALFPlayerController::OpenMarket()
+{
+	PlayUiSound();
+	if (!IsLocalController())
+	{
+		return;
+	}
+
+	if (MissionWidget && MissionWidget->IsPanelOpen())
+	{
+		CloseMission();
+	}
+
+	if (!MarketWidget)
+	{
+		MarketWidget = CreateWidget<ULFMarketWidget>(this, ULFMarketWidget::StaticClass());
+		if (MarketWidget)
+		{
+			MarketWidget->AddToViewport(20);
+		}
+	}
+	if (!MarketWidget)
+	{
+		return;
+	}
+
+	MarketWidget->SetPanelOpen(true);
+	bShowMouseCursor = true;
+
+	FInputModeGameAndUI Mode;
+	Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+	Mode.SetHideCursorDuringCapture(false);
+	Mode.SetWidgetToFocus(MarketWidget->TakeWidget());
+	SetInputMode(Mode);
+}
+
+void ALFPlayerController::CloseMarket()
+{
+	PlayUiSound();
+	if (MarketWidget)
+	{
+		MarketWidget->SetPanelOpen(false);
+	}
+	if (IsLocalController())
+	{
+		bShowMouseCursor = false;
+		SetInputMode(FInputModeGameOnly());
+	}
+}
+
+bool ALFPlayerController::IsMarketPanelOpen() const
+{
+	return MarketWidget && MarketWidget->IsPanelOpen();
 }
 
 void ALFPlayerController::ToggleChat()
@@ -827,6 +996,11 @@ void ALFPlayerController::HandleEscape()
 	if (GuildWidget && GuildWidget->IsPanelOpen())
 	{
 		CloseGuild();
+		return;
+	}
+	if (MarketWidget && MarketWidget->IsPanelOpen())
+	{
+		CloseMarket();
 		return;
 	}
 	OpenSettings();
