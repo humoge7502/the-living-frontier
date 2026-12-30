@@ -1,0 +1,7 @@
+# Full Unreal automation revalidation - exe 13:59:24 (T-198)
+
+- Run: 2026-12-30 14:31, standalone `LivingFrontier.exe Game\LivingFrontier.uproject -ExecCmds="Automation RunTests LivingFrontier; Quit" -unattended -nullrhi -nosplash -nopause -log -abslog=.git/automation_exe1359.log`.
+- Executable: Win64 Development build at **13:59:24**, containing T-195 terrain/spawn-pad work (committed `e9d051d`) and the T-192 private-message HUD toast.
+- Result: **13/13 Success**, exit 0. Tests: MuteLocalCommands, MutePersistence, ReplyCommand, TellCommand, TranscriptMuteFilter, WhoCommand (6 Chat); LookSensitivity, PanelKeyBindings (2 Client); ChainContract (1 Missions); NakamaDocumentRoundTrip, NakamaLoadVerdictParsing, NakamaSaveVerdictParsing (3 Networking); PrivateMessageToast (1 UI).
+- This supersedes the earlier 13/13 on exe 13:44:04 for build currency. Same-exe harness: 2-client **27/27** (T-194) and 15-client **27/27** (T-196), authority 19/0, discovery A-G 7/0. The automation suite is pure/contract tests and does not replace the real-client harness.
+- Limits: 25-client not tested (KI-004); dedicated-server target not built (KI-007); UI toast formatter is tested but a rendered toast is still not visually verified. No code was changed in this task; log is `.git/automation_exe1359.log` (not tracked).
