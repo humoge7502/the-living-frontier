@@ -960,7 +960,8 @@ var chatDelete = function (ctx, logger, nk, payload) {
 //
 // Chat has had a per-speaker rate limit since it shipped; the economy RPCs (transfer, trade,
 // market) did not. A fixed-window counter per account bounds bursts: 120 requests per 60 s
-// across all of them.
+// across all of them. The guild-mutating RPCs (create/join/leave/kick) share the same bucket
+// (added 2026-12-30); guild reads (info/list/my) stay unlimited.
 //
 // The counter lives in Nakama storage (collection `lf_ratelimit`, key = the account id) rather
 // than in module memory: Nakama's JS runtime freezes module-level bindings AND runs a pool of
@@ -2085,6 +2086,9 @@ function findGuildMember(guild, userId) {
 }
 
 var guildCreate = function (ctx, logger, nk, payload) {
+    if (economyRateLimited(ctx, logger, nk, 'lf_guild_create')) {
+        return rateLimitedResponse();
+    }
     var parsed;
     try {
         parsed = JSON.parse(payload);
@@ -2237,6 +2241,9 @@ var guildMy = function (ctx, logger, nk, payload) {
 };
 
 var guildJoin = function (ctx, logger, nk, payload) {
+    if (economyRateLimited(ctx, logger, nk, 'lf_guild_join')) {
+        return rateLimitedResponse();
+    }
     var parsed;
     try {
         parsed = JSON.parse(payload);
@@ -2308,6 +2315,9 @@ var guildJoin = function (ctx, logger, nk, payload) {
 };
 
 var guildLeave = function (ctx, logger, nk, payload) {
+    if (economyRateLimited(ctx, logger, nk, 'lf_guild_leave')) {
+        return rateLimitedResponse();
+    }
     var parsed;
     try {
         parsed = JSON.parse(payload);
@@ -2380,6 +2390,9 @@ var guildLeave = function (ctx, logger, nk, payload) {
 };
 
 var guildKick = function (ctx, logger, nk, payload) {
+    if (economyRateLimited(ctx, logger, nk, 'lf_guild_kick')) {
+        return rateLimitedResponse();
+    }
     var parsed;
     try {
         parsed = JSON.parse(payload);

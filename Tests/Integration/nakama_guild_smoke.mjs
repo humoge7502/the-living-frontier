@@ -12,6 +12,8 @@
 //   7. leave: non-member refused; leader leaving auto-promotes the next member
 //   8. the last member leaving disbands the guild (record removed, tag reusable)
 //   9. guild_full at 16 members
+//  10. guild mutation RPCs share the economy rate limit: first 120 calls per account are
+//      processed, calls 121-125 get rate_limited, another account is unaffected, reads stay free
 //
 // Usage: node Tests/Integration/nakama_guild_smoke.mjs [base_url] [server_key]
 // Exit 0 = all checks passed. Cleans up every guild it creates (all disbanded at the end).
@@ -344,6 +346,34 @@ async function main() {
   const finalList = await dc.call('lf_guild_list', {});
   const leftover = (finalList?.guilds ?? []).filter((g) => g.guildId.indexOf(runId) >= 0);
   check('no test guilds left behind', leftover.length === 0, JSON.stringify(leftover));
+
+  // --- 10. guild mutation RPCs share the per-account rate limit (120 / 60 s) -----------------
+  // A fresh account: a well-formed kick for a guild that does not exist answers guild_not_found
+  // until the shared bucket trips, then rate_limited. Reads (lf_guild_my) stay unlimited.
+  const spammer = await authenticate(`guild-spam-${runId}@livingfrontier.local`);
+  const sp = await RpcClient.connect(spammer.token);
+  let limited = 0;
+  let firstLimitedAt = -1;
+  let unexpectedSpam = null;
+  for (let i = 1; i <= 125; i++) {
+    const r = await sp.call('lf_guild_kick', { guildId: 'gld_missing_' + runId, targetUserId: 'nobody' });
+    if (r?.ok === false && r?.error === 'guild_not_found') {
+      if (firstLimitedAt >= 0) { unexpectedSpam = { i, r }; break; }
+    } else if (r?.ok === false && r?.error === 'rate_limited') {
+      limited++;
+      if (firstLimitedAt < 0) firstLimitedAt = i;
+    } else {
+      unexpectedSpam = { i, r };
+      break;
+    }
+  }
+  check('first 120 guild mutation calls are processed (guild_not_found)',
+    firstLimitedAt === 121, `firstLimitedAt=${firstLimitedAt} unexpected=${JSON.stringify(unexpectedSpam)}`);
+  check('after 120 guild mutations the account is rate limited', limited === 5, `limited=${limited}`);
+  const otherMy = await dc.call('lf_guild_my', {});
+  check('rate limit is per account and guild reads stay unlimited',
+    otherMy?.ok === true && otherMy?.inGuild === false, JSON.stringify(otherMy));
+  sp.close();
 
   for (const cl of fillerClients) cl.close();
   ac.close();

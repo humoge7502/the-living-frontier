@@ -67,6 +67,9 @@ and trade before their UI: there is no in-game guild panel yet.
   guild-vs-settlement ownership; no kick-by-character-id (kick takes the account id, which the
   public sheet does not expose — an in-game UI would need a member lookup by name).
 - `lf_guild_list` scans at most the 100 guild records returned by one `storageList` call.
-- Guild RPCs are not covered by the economy rate limiter (a spammer can create/leave repeatedly;
-  each cycle is bounded by one-guild-per-account and tag uniqueness, but there is no request cap).
+- Guild **mutations** (`lf_guild_create/join/leave/kick`) share the per-account economy rate limit
+  (120 / 60 s, `lf_ratelimit`, added 2026-12-30 T-208: after 120 guild calls a fresh account gets
+  `rate_limited` on calls 121-125 while another account still works; guild reads stay unlimited).
+  A spammer can still create/leave repeatedly within the bucket; each cycle is bounded by
+  one-guild-per-account and tag uniqueness.
 - One guild per account; no character-level membership within an account.

@@ -27,10 +27,13 @@ read/join). Rules: founder must own the character used; ids safe-bounded; name 1
 control characters stripped/collapsed; tag 2-5 `[A-Z0-9]` unique; one guild per account; cap 16
 members (`guild_full`); only the leader may kick (never self); leader leaving auto-promotes the
 next member; last member leaving disbands and frees the tag; `guildId` is an idempotency key.
-Audit rows `guild_create/join/leave/kick`. Verified `nakama_guild_smoke.mjs` 53/53 (incl. the
-16-member cap and full cleanup), default runner 8 suites / 256 checks, fresh isolated stack
---world 11 suites / 315 checks. Limits: no in-game UI, not covered by the economy rate limiter,
-no invites/guild bank/ranks/chat channel. Evidence: `AUDITS/2026-12-30-frontier-guilds-backend.md`.
+Audit rows `guild_create/join/leave/kick`. Verified `nakama_guild_smoke.mjs` 56/56 (incl. the
+16-member cap, full cleanup and the shared rate limit), default runner 8 suites / 267 checks,
+fresh isolated stack --world 11 suites / 323 checks (before the guild rate-limit test was added).
+Rate limit: the guild-mutating RPCs (`lf_guild_create/join/leave/kick`) share the
+per-account economy bucket added 2026-12-30 (120 / 60 s, `lf_ratelimit`); guild reads
+(`info/list/my`) stay unlimited. Limits: no in-game UI, no invites/guild bank/ranks/chat channel.
+Evidence: `AUDITS/2026-12-30-frontier-guilds-backend.md`.
 
 ## 2026-12-30 - economy RPC rate limit
 

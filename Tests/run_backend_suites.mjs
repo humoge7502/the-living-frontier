@@ -12,7 +12,7 @@
 //   Integration/nakama_economy_smoke.mjs        (18 checks)
 //   Integration/nakama_trade_smoke.mjs          (56 checks)
 //   Integration/nakama_market_smoke.mjs         (61 checks)  Frontier Exchange listings + economy rate limit
-//   Integration/nakama_guild_smoke.mjs          (53 checks)  Frontier Guilds (create/join/leave/kick/info/list)
+//   Integration/nakama_guild_smoke.mjs          (56 checks)  Frontier Guilds (create/join/leave/kick/info/list)
 //   Integration/nakama_characters_smoke.mjs     (22 checks)
 //   Integration/nakama_missions_smoke.mjs        (11 checks)
 //   Security/nakama_authorization_probe.mjs     (22 checks)

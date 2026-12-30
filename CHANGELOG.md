@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-12-30 - guild mutation RPCs share the per-account rate limit (T-208)
+- `Backend/nakama/index.js`: `lf_guild_create`, `lf_guild_join`, `lf_guild_leave` and `lf_guild_kick` now call the same storage-backed fixed-window limiter as the economy RPCs (120 requests / 60 s per account, `lf_ratelimit`); over-limit returns `{ok:false, error:'rate_limited'}` without writing. Guild reads (`lf_guild_info/list/my`) stay unlimited.
+- `Tests/Integration/nakama_guild_smoke.mjs` +3 checks (fresh account: 120 well-formed `lf_guild_kick` calls for a missing guild answer `guild_not_found`, calls 121-125 `rate_limited`, another account still reads `lf_guild_my` fine) -> **56 passed, 0 failed**. Dev-stack runner: **8 suites, 267 checks, 0 failed** (21+18+56+61+56+22+11+22). Docs: SECURITY (guild section + rate-limit note), SECURITY_REPORT (gaps line + guild row), guild audit limit, TEST_RESULTS, runner header. Limits: guild reads unlimited; fixed-window and per-account as before; the fresh-stack 323-check figure predates this test (not re-run).
+
 ## 2026-12-30 - 5-minute 2-client soak PASS on the terrain world (T-207)
 - `soak_test.ps1 -Minutes 5 -ClientCount 2 -SampleSeconds 30` on dev exe **16:05:57**: **PASS** (`.git/soak_r131.md`) - 293 s, 10 samples, 2/2 clients welcomed, **0 fatal/ensure** on server and clients, working set 1079.4 -> 1059.1 MB (-20.3 MB; no growth), DB 13.35 -> 13.37 MB, rows 2183 -> 2187.
 - Caveat: at t=52.8 s the sampler saw 5 processes (another agent's two extra LivingFrontier instances), so the reported peak 2053.9 MB is not this session's footprint; the 3-process samples were 1016-1079 MB.
