@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 2026-12-30 - 15-client scaling revalidation on exe 03:12:50 not cleared (T-177)
+- Run 1 (`2026-12-30-scaling-15client-exe0312.md`): **15/15 clients joined** after 63 s, ticks 323-338, **authority 19/0**, **discovery self-check A-G 7/0**, 15/15 write refusals — but the In-game trade check failed with `need two connected players with ready, saved persistence (found 0)` after its retry window, so 7 gates did not pass (19/26). Likely the trade check's 20 x 1 s wait is too short while 15 clients' persistence is settling (not confirmed by a rerun).
+- Run 2 (`...-2.md`) was invalid: the harness saw 15 welcomed then reported 0 Join succeeded and all gates failed; `Game/Saved/Cooked/Windows/LivingFrontier/Saved/Logs` had been removed mid-run, consistent with a concurrent cook/packaging by the other agent.
+- Latest verified scaling remains **5- and 10-client 26/26 on exe 02:08:03** (T-173); prior 15-client pass was on exe 07:44:02 (T-125). 15-client revalidation is incomplete; KI-042 records the trade-check wait limitation. Summary: `Documentation/AUDITS/2026-12-30-15client-revalidation-not-cleared.md`.
+
+
 ## 2026-12-30 - demolish self-check G survives a predator knockback (T-176)
 - Found in the T-173 packaged headless run: the pawn took a predator hit (`took 12 damage from LFPredator_2147482213`) 1 s before the demolish check, the attack knockback (`LaunchCharacter(Dir * 900 + Z 420)`) launched it 1137 cm from the built structure, the 500 cm range gate refused the demolish and `DEMOLISH CHECK G FAILED` (demolish 2/1).
 - Fix: `RunDemolishSelfCheck` check G places the owner pawn at `Built->GetActorLocation() + FVector(150, 0, -150)` (TeleportPhysics) before `TryDemolishTarget(Built)`. No game code changed.
