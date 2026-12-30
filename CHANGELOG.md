@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 2026-12-30 - packaged candidate refreshed and verified (T-178)
+- Backed up the T-173 package as `Dist/Windows_2026-12-30_1025_prev` and re-ran `Tools/build-tools/package_windows.ps1` -> **BUILD SUCCESSFUL**; new real exe **03:12:50**, `LivingFrontier-Windows.pak` **10:18:57** (tree at HEAD `a09cf94`, T-176). Cooked audio **13 assets incl. S_Music**.
+- Packaged headless (`.git/pkg177_headless.log`): authority 12-20 pass, **18/0 then 19/0**, world restored 8 structures / 9 settlements (seq 2286), build **4/0** (seq 2288), demolish **3/0** - **check G now passes** (`built structure 'struct_552_606_748' removed by its owner (refund 4 ferrite)`; the T-173 package recorded 2/1) - discovery A/B/C **3/0** (D skipped), First Light + Foothold, Aether Bloom began and ended; 0 Fatal/Ensure.
+- Packaged account E2E (`.git/pkg177_account.log`): fresh account, 0 characters, created `Pathfinder` `char_e0c44f6c64e2`, seq 1 -> 2, **RESULT PASS**. Visual QA (`.git/pkg177_visualqa.log`): exit 0, 5 fresh PNGs, stats non-degenerate.
+- Audit `Documentation/AUDITS/2026-12-30-package-refresh-t176.md`; RELEASE_CHECKLIST row 11 updated. Limits: dev only, no clean machine/installer, audio not listened, packaged binary not harnessed 2-client.
+
 ## 2026-12-30 - 15-client scaling revalidation on exe 03:12:50 not cleared (T-177)
 - Run 1 (`2026-12-30-scaling-15client-exe0312.md`): **15/15 clients joined** after 63 s, ticks 323-338, **authority 19/0**, **discovery self-check A-G 7/0**, 15/15 write refusals — but the In-game trade check failed with `need two connected players with ready, saved persistence (found 0)` after its retry window, so 7 gates did not pass (19/26). Likely the trade check's 20 x 1 s wait is too short while 15 clients' persistence is settling (not confirmed by a rerun).
 - Run 2 (`...-2.md`) was invalid: the harness saw 15 welcomed then reported 0 Join succeeded and all gates failed; `Game/Saved/Cooked/Windows/LivingFrontier/Saved/Logs` had been removed mid-run, consistent with a concurrent cook/packaging by the other agent.
