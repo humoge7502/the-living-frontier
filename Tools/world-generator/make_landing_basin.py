@@ -174,7 +174,7 @@ def build_environment():
     if sun:
         lc = sun.light_component
         lc.set_mobility(unreal.ComponentMobility.MOVABLE)
-        lc.set_intensity(8.0)
+        lc.set_intensity(11.0)
         try_set(lc, "atmosphere_sun_light", True)
         try_set(lc, "atmosphere_sun_light_index", 0)
         try_set(lc, "light_source_angle", 1.1)             # soft penumbra instead of razor edges
@@ -189,7 +189,7 @@ def build_environment():
     if sky:
         slc = sky.light_component
         slc.set_mobility(unreal.ComponentMobility.MOVABLE)
-        slc.set_intensity(1.0)
+        slc.set_intensity(0.80)
         try_set(slc, "real_time_capture", True)
         try_set(slc, "cast_shadows", True)
         try_set(slc, "sky_distance_threshold", 300000.0)
@@ -203,7 +203,7 @@ def build_environment():
         if fc is None:
             fc = getattr(fog, "component", None)
         if fc:
-            try_set(fc, "fog_density", 0.018)
+            try_set(fc, "fog_density", 0.024)
             try_set(fc, "fog_height_falloff", 0.22)
             try_set(fc, "fog_max_opacity", 0.90)
             try_set(fc, "start_distance", 600.0)

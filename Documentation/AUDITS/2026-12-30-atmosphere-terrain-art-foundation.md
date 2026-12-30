@@ -13,12 +13,13 @@ editor Python scripts in `Art/Source/` and `Tools/world-generator/`.
 
 ### Environment (Tools/world-generator/make_landing_basin.py)
 - `SkyAtmosphere` actor (dusty ground albedo `Color(128,116,96)`) — replaces the black void.
-- `DirectionalLight` (`LF_Sun`): movable, intensity 8.0, `atmosphere_sun_light=True`,
+- `DirectionalLight` (`LF_Sun`): movable, intensity 11.0 (8.0 in the first pass; raised for
+  shadow contrast), `atmosphere_sun_light=True`,
   `light_source_angle=1.1` (soft penumbra), shadow distance 600 m, volumetric scattering 1.6.
-- `SkyLight` (`LF_SkyLight`): movable, **`real_time_capture=True`**, intensity 1.0 — shadowed
-  sides now receive sky ambient instead of crushing to black.
-- `ExponentialHeightFog` (`LF_Fog`): volumetric fog on, density 0.018, falloff 0.22, max
-  opacity 0.90, start distance 600 cm, directional scattering exponent 6.
+- `SkyLight` (`LF_SkyLight`): movable, **`real_time_capture=True`**, intensity 0.80 (1.0 in
+  the first pass) — shadowed sides now receive sky ambient instead of crushing to black.
+- `ExponentialHeightFog` (`LF_Fog`): volumetric fog on, density 0.024 (0.018 first pass),
+  falloff 0.22, max opacity 0.90, start distance 600 cm, directional scattering exponent 6.
 - `PostProcessVolume` (`LF_PostProcess`, unbound): exposure bias +0.35, bloom 0.45,
   AO intensity 0.65 / radius 220, vignette 0.28, saturation 1.06, contrast 1.04.
 - Terrain actor `LF_Terrain` placed at the origin (required assets are now `SM_BasinTerrain`,
@@ -42,11 +43,12 @@ editor Python scripts in `Art/Source/` and `Tools/world-generator/`.
   `simple=0`). All other meshes keep the simple box collider (KI-024).
 
 ### Textures (Art/Source/generate_textures.py → /Game/Art/Textures)
-- `T_Regolith_BC.png` 512² sRGB base colour; `T_Regolith_N.png` 512² tangent-space normal.
-- Pure-stdlib generator: periodic, domain-warped value-noise fBm (octaves 8..128) so tiles
+- `T_Regolith_BC.png` 768² sRGB base colour; `T_Regolith_N.png` 768² tangent-space normal
+  (512² in the first pass; raised for close-up sharpness).
+- Pure-stdlib generator: periodic, domain-warped value-noise fBm (octaves 8..256) so tiles
   wrap seamlessly and no lattice/checkerboard pattern is visible; muted olive-umber palette
   (dark 62,58,44 · mid 104,99,72 · light 148,139,106 · lichen accent 134,140,112), crevice
-  darkening and ±26 grain. Normal map from the same height field (DirectX green).
+  darkening and ±26 grain. Normal map from the same height field (DirectX green, strength 13).
 - Imported with `TC_NORMALMAP` / sRGB off (N) and `TC_DEFAULT` / sRGB (BC), texture group
   World / WorldNormalMap.
 
@@ -72,6 +74,15 @@ editor Python scripts in `Art/Source/` and `Tools/world-generator/`.
   base-origin meshes and cube kiosks the old constant left them hovering 55 cm above the
   terrain (visible in earlier visual-QA frames).
 
+### Second pass (same day): props + sharpness
+- `SM_AlienTree` rebuilt: 10-segment leaning trunk, 6 root flares, 3 forked branches and 5
+  canopy lobes (604 tris, was 348 — three blobs on a stick).
+- `SM_Rock` rebuilt: 4 overlapping noise-displaced lobes (1280 tris, was 320) for a broken,
+  multi-lobe silhouette instead of one squashed sphere.
+- Textures 512²→768², added a 256-cell octave, normal strength 10→13; sun 8→11, skylight
+  1.0→0.8, fog density 0.018→0.024 for stronger directional contrast. Re-imported, map
+  rebuilt, re-cooked (494 packages, `.git/cook_art2.log`), visual QA `.git/lfqa_env6.log`.
+
 ## Verification (all on 2026-12-30, after the final build)
 - **Build**: `Tools/build-tools/build.ps1 -Target Both` → Editor Succeeded (70.12 s), Game
   Succeeded (38.19 s retry after a concurrent link lock), exe `13:59:24`.
@@ -83,9 +94,12 @@ editor Python scripts in `Art/Source/` and `Tools/world-generator/`.
 - **Headless dev-exe self-check** (`.git/art_ground_test2.log`, exe 13:59:24, cooked content,
   `-lfautotest -nullrhi -lfquitafter=60`): 0 `recovered pawn` lines, authority self-check
   **19 passed / 0 failed**, build check C passed, demolish self-check **3 passed / 0 failed**.
-- **Multiplayer harness** (`Tools/build-tools/multiplayer_harness.ps1 -ClientCount 2 -RunSeconds 100`,
-  report `.git/harness_art1.md`): **27/27 gates PASS** (`Verdict: all checks passed`),
-  authority 19/0, replication tick 109/110, RPC probe PASS, all panel/trade/chat gates PASS.
+- **Multiplayer harness** (`Tools/build-tools/multiplayer_harness.ps1 -ClientCount 2 -RunSeconds 100`):
+  report `.git/harness_art1.md` **27/27 gates PASS** (`Verdict: all checks passed`), authority
+  19/0, replication tick 109/110, RPC probe PASS, all panel/trade/chat gates PASS; re-run after
+  the second art pass (new tree/rock meshes, 768² textures, map lighting) in
+  `.git/harness_art2.md`: **27/27 PASS**, authority 19/0; headless re-run
+  `.git/art_ground_test3.log`: 0 recoveries, authority 19/0, demolish 3/0.
 - **Visual QA**:
   - Editor `-game -lfvisualqa` runs `.git/lfqa_env1..4.log` (1280×720, real D3D12, uncooked) —
     shots in `Game/Saved/Screenshots/WindowsEditor/`.

@@ -305,42 +305,74 @@ def build_ferrite_cluster():
 
 
 def build_rock():
-    """Weathered boulder: icosphere with deterministic noise displacement."""
+    """Weathered boulder: three merged noise-displaced lobes on a flattened base.
+
+    A single squashed icosphere read as a blob from every angle; three overlapping lobes of
+    different size give a broken, stratified silhouette that catches light in facets.
+    """
     stone = make_material("M_Rock_Stone", (0.30, 0.29, 0.31), roughness=0.9)
     bm = bmesh.new()
-    tmp = bmesh.new()
-    bmesh.ops.create_icosphere(tmp, subdivisions=3, radius=1.0)
     rng = random.Random(SEED)
-    # Squash and jitter so no two silhouettes look like a sphere.
-    for v in tmp.verts:
-        n = 0.78 + rng.uniform(-0.16, 0.16)
-        v.co *= n
-        v.co.z *= 0.72
-        v.co.x *= 1.18
-    _append(bm, tmp)
-    tmp.free()
-    return finish("SM_Rock", bm, [stone], shade_smooth_angle=math.radians(60))
+    lobes = [
+        ((0.0, 0.0, 0.0), 0.95, (1.18, 1.0, 0.74)),
+        ((0.55, 0.22, -0.16), 0.62, (1.05, 1.15, 0.70)),
+        ((-0.48, -0.30, -0.20), 0.55, (1.10, 0.95, 0.66)),
+        ((0.08, 0.52, -0.26), 0.42, (0.95, 1.0, 0.62)),
+    ]
+    for loc, radius, scale in lobes:
+        tmp = bmesh.new()
+        bmesh.ops.create_icosphere(tmp, subdivisions=3, radius=radius)
+        for v in tmp.verts:
+            n = 0.82 + rng.uniform(-0.16, 0.16)   # deterministic facet jitter
+            v.co *= n
+            v.co.x *= scale[0]
+            v.co.y *= scale[1]
+            v.co.z *= scale[2]
+            v.co.x += loc[0]
+            v.co.y += loc[1]
+            v.co.z += loc[2]
+        _append(bm, tmp)
+        tmp.free()
+    return finish("SM_Rock", bm, [stone], shade_smooth_angle=math.radians(48))
 
 
 def build_alien_tree():
-    """Alien tree: fluted trunk with three canopy lobes in teal."""
+    """Alien tree: leaning fluted trunk, forked branches, five canopy lobes in teal."""
     bark = make_material("M_Tree_Bark", (0.20, 0.17, 0.16), roughness=0.85)
     canopy = make_material("M_Tree_Canopy", (0.12, 0.45, 0.38), roughness=0.7)
     bm = bmesh.new()
 
     # Trunk: tapered, with a slight lean so a forest does not look stamped.
-    assign(0, bm_cyl(bm, 0.26, 2.60, loc=(0, 0, 1.30), rot=(math.radians(2.5), 0, 0),
-                     segments=8, radius_top=0.13))
+    assign(0, bm_cyl(bm, 0.27, 2.15, loc=(0, 0, 1.08), rot=(math.radians(3.0), 0, 0),
+                     segments=10, radius_top=0.13))
     # Root flare.
-    for i in range(5):
-        a = 2 * math.pi * i / 5
-        assign(0, bm_cyl(bm, 0.10, 0.60, loc=(math.cos(a) * 0.22, math.sin(a) * 0.22, 0.18),
-                         rot=(math.radians(58) * math.sin(a), math.radians(58) * math.cos(a), a),
+    for i in range(6):
+        a = 2 * math.pi * i / 6
+        assign(0, bm_cyl(bm, 0.10, 0.62, loc=(math.cos(a) * 0.24, math.sin(a) * 0.24, 0.17),
+                         rot=(math.radians(60) * math.sin(a), math.radians(60) * math.cos(a), a),
                          segments=5, radius_top=0.03))
 
-    # Canopy lobes.
-    for (x, y, z, r) in ((0.0, 0.0, 2.85, 0.78), (0.62, 0.22, 2.55, 0.52), (-0.55, -0.30, 2.60, 0.48)):
-        assign(1, bm_sphere(bm, r, loc=(x, y, z), subdiv=2, scale=(1.0, 1.0, 0.72)))
+    # Forked branches reaching out from the upper trunk, each carrying its own canopy lobe.
+    # Branch: base position, tilt, length, radius, canopy offset/radius.
+    forks = [
+        ((0.10, 0.05, 1.95), (math.radians(34), math.radians(8), 0.0), 1.05, 0.085),
+        ((-0.12, 0.08, 1.85), (math.radians(-30), math.radians(-26), 0.0), 0.95, 0.080),
+        ((0.02, -0.12, 2.05), (math.radians(24), math.radians(150), 0.0), 0.85, 0.075),
+    ]
+    for loc, rot, length, radius in forks:
+        assign(0, bm_cyl(bm, radius, length, loc=(loc[0] + 0.0, loc[1], loc[2] + length * 0.32),
+                         rot=rot, segments=7, radius_top=radius * 0.45))
+
+    # Canopy lobes: crown + one per fork + a lower back lobe, flattened ellipsoids.
+    lobes = [
+        ((0.00, 0.00, 3.05), 0.86, (1.00, 1.00, 0.66)),
+        ((0.75, 0.30, 2.72), 0.62, (1.05, 0.95, 0.62)),
+        ((-0.72, -0.34, 2.64), 0.58, (0.95, 1.10, 0.60)),
+        ((0.16, -0.60, 2.56), 0.50, (1.00, 0.95, 0.60)),
+        ((-0.18, 0.62, 2.50), 0.46, (0.95, 1.00, 0.62)),
+    ]
+    for (x, y, z), r, sc in lobes:
+        assign(1, bm_sphere(bm, r, loc=(x, y, z), subdiv=2, scale=sc))
 
     return finish("SM_AlienTree", bm, [bark, canopy], shade_smooth_angle=math.radians(55))
 

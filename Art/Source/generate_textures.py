@@ -24,7 +24,7 @@ import zlib
 OUT_DIR = os.environ.get("LF_TEX_OUT") or os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "textures"
 )
-SIZE = 512
+SIZE = 768
 
 
 def _hash(ix, iy, period, seed):
@@ -52,7 +52,7 @@ def _vnoise(x, y, period, seed):
     return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v
 
 
-OCTAVES = ((8, 0.30), (16, 0.26), (32, 0.22), (64, 0.14), (128, 0.08))
+OCTAVES = ((8, 0.28), (16, 0.24), (32, 0.21), (64, 0.15), (128, 0.08), (256, 0.04))
 
 
 def fbm(x, y, seed, octaves=OCTAVES):
@@ -146,7 +146,7 @@ def generate_regolith():
     write_png(bc_path, SIZE, SIZE, bc_rows)
 
     # Tangent-space normal map from the height field (periodic finite differences).
-    strength = 10.0
+    strength = 13.0
     n_rows = []
     for py in range(SIZE):
         up = heights[(py - 1) % SIZE]
