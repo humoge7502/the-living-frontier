@@ -70,3 +70,8 @@ re-runs the packaged verification suite on the actual output.
 - World document state: shared dev test data (seq 2370), not a clean world.
 - The respawn toast (T-187) is in the exe and its harness gate is cleared (T-197), but the
   toast text itself is still not observed/logged.
+---
+
+## Independent binary identity check (T-199 supplement)
+- SHA-256 of Game\Binaries\Win64\LivingFrontier.exe and Dist\Windows\LivingFrontier\Binaries\Win64\LivingFrontier.exe is identical: **74DD7C86F3E4E5243936CAC8E687D9484F82E08462C69DFEA934A709DC818CF0** (both 278.8 MB). The packaged real binary is byte-identical to the dev exe used for the 2-client 27/27 harness (T-194), 15-client 27/27 harness (T-196) and full 13/13 automation (T-198), so the code binaries are the same; this does not replace running the packaged, cooked content through the multiplayer harness (the pak/ucas content is separate from the dev tree).
+- Rechecked the packaged headless log (.git/pkg179_headless.log): authority self-check 18/0 then 19/0, build 4/0, demolish 3/0, discovery 3/0 (A/B/C), position guard PASS, 0 Fatal error/Ensure condition lines. The log ends at tick 329 at 14:44:36 with no final auto-quit marker, after all the self-checks above completed; account E2E is RESULT PASS and visualqa exited 0 with 5 shots. The Failed to load aqProf.dll/VtuneApi.dll/WinPixGpuCapturer.dll lines are optional tool DLLs, not gameplay failures.
