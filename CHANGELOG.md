@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 2026-12-30 - controlled auth-failure retest on exe 20:51:57: real failure retried 1/6..6/6, host recovered, harness 27/27 - KI-047 + KI-048 verified (T-221)
+- Logs deleted before the run to avoid the previous attempt's stale-log false positive; Nakama stopped 21:04:28 and restarted when `Persistence auth failed` was logged.
+- 15.34.52.710 retry 1/6 ... 15.35.08.621 retry 6/6 (`no response from backend`); `15.35.12.433 Persistence ready for char_Krishna-81EB8CE19089 (loaded seq 707)` after Nakama returned; both clients then ready (15.35.50, 15.35.57).
+- KI-048 ordering: `discovery self-check complete - 7 passed, 0 failed` 15.35.54.754 BEFORE `trade check armed` 15.35.55.840 and `trade check PASS` 15.35.58.778 (pre-fix attempt: discovery ran after the arm and the trade check failed).
+- 2-client harness `.git/harness_r136_authtest3.md` (21:08:08): **27/27 PASS** - ticks 174/175, authority 19/0, trade accept/cancel/PM/sprint wires PASS, 0 fatal/ensure. First passing harness run with the host auth failing at startup. KI-047 and KI-048 moved to Resolved.
+- Limits: dev exe 20:51:57 (includes uncommitted other-agent guild-UI code); packaged exe 19:53:34 predates KI-048 (repackage owed); retry exhaustion not tested. Audit `Documentation/AUDITS/2026-12-30-controlled-auth-failure-test-verified.md`.
+
 ## 2026-12-30 - Frontier Guilds in-game panel (G): list, my guild, create, join, leave (T-220)
 - New all-C++ `ULFGuildWidget` opened with G: MY GUILD (`lf_guild_my`, members + roles), CREATE OR JOIN (name/tag inputs, `Create guild`, `Join guild by tag`, `Leave my guild`), GUILD DIRECTORY (`lf_guild_list`, tag->id lookup, 10 s auto-refresh while open), `Refresh`, `Close (G / Esc)`.
 - `ALFPlayerController`: Toggle/Open/CloseGuild, `Guild` action = G (`DefaultInput.ini`), Escape closes the panel; `ServerGuildRpc` (Server, Reliable, WithValidation; allowlist of the 7 `lf_guild_*` ids, payload <= 512 chars) -> server-side `ULFPersistenceComponent::CallBackendRpc` on the player's own Nakama session -> `ClientGuildReply` -> client inbox consumed by the widget. New `ULFPersistenceComponent::CallBackendRpc`.
