@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 2026-12-30 - rendered 2-client harness on exe 23:01:23: 27/27 + real-renderer frame-time windows recorded (T-227)
+- `multiplayer_harness.ps1 -ClientCount 2 -RunSeconds 100 -Rendered` on dev exe **23:01:23** (T-225 build): **27 PASS / 0 FAIL**, 0 fatal/ensure (`.git/harness_r139_rendered.md`, 23:31:27); logs `.git/perf_r139/`.
+- PERF windows (frame time incl. GPU, 10 s): server avg 5.47-13.81 ms (182.8 -> 72.4 fps), p95 8.57-34.90, 220/11237 frames >33 ms; client1 7.08-11.77 ms (141.2 -> 85.0 fps), p95 9.78-35.43; client2 8.22-11.91 ms (121.7 -> 84.0 fps), p95 12.15-33.56; ~2% >33 ms, 9-10% >16 ms; first-window max 318-400 ms (map load).
+- Limits: not a benchmark (3 rendered processes, 640x480, one dev laptop, 100 s, probes included); fps declines over the run (not investigated); no packaged/target-hardware measurement. Audit `Documentation/AUDITS/2026-12-30-rendered-harness-perf.md`.
+
 ## 2026-12-30 - packaged candidate on exe 21:47:00 (T-223 Frontier Exchange panel): packaged harness 27/27, 19-shot visual QA (T-226)
 - `Dist\Windows` repackaged: exe **21:47:00** (SHA-256 `F3311DD6566D4F291C0CB57E28091DEC5E5657C2A20C6AF96D661CE76099E251` = dev exe), pak **22:51:42**, 13 audio re-cooked ~22:43. Previous package kept as `Dist\Windows_2026-12-30_2218_prev`.
 - Packaged headless (`.git/pkg224_headless.log`): authority 18/0 then 19/0, build 4/0 (seq 2540), demolish 3/0, discovery 3/0, Aether Bloom, First Light + Foothold, 0 fatal/ensure. Account E2E (`.git/pkg224_account.log`): `pkg224-264a3e8b9d@...` -> `char_d2d3f82e42b3`, seq 1->2, **RESULT PASS**.
