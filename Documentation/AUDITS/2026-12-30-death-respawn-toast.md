@@ -45,3 +45,7 @@ no message at all saying they had died or where they respawned. This adds the mi
   be replaced by the respawn toast.
 - No automation test covers it.
 - The harness run of this round was polluted by the concurrent terrain WIP (pawns fell through the world); the respawn toast itself was not exercised by it.
+
+## Follow-up (13:36) - harness re-run on the rebuilt exe
+
+The other agent rebuilt the Game target at 12:57:57 with their terrain update (SM_BasinTerrain /`LandingBasin` map, `LFBlockoutGenerator.cpp`). A 2-client harness run on that exe (`.git/harness_r129.md`) is still **17 PASS / 10 FAIL**: same `RPC PROBE FAILED - probe armed but no harvest arrived` first failure, same chain; server log `ServerInteract: pawn ... at V(..., Z=-2033.74) resolved target 'none'` (pawn Z oscillating around the ground: -99, -2033, -552, +53) - the terrain collision is still not working. The other agent recorded the same result in their T-189 run-4 commit (`181e32b`: exe 12:57:57 still 17/27, pawn Z -2190.15, terrain collision still blocked). T-187's harness verification stays owed until the world collision works; nothing in this run is attributable to the respawn toast.
