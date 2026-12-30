@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 2026-12-31 - packaged candidate on exe 02:22:39 (T-238 probe-timing fix, 29-gate harness): 29/29 in the retry after a backend socket blip (T-239)
+- `Dist\Windows` repackaged: exe **02:22:39** (SHA-256 `A94B1DBCD5C23767AD3A69555BD289A902FB4C15966C422211CBBB7937E533F5` = dev exe), pak **02:35:50**, 13 audio re-cooked. Previous package kept as `Dist\Windows_2026-12-31_0232_prev`.
+- Packaged headless (`.git/pkg238b_headless.log`): authority 18/0 then 19/0, build 4/0 (seq 2650), demolish 3/0, discovery 3/0, Aether Bloom, First Light + Foothold, 0 fatal/ensure.
+- Packaged 2-client harness first attempt (`.git/harness_pkg238b.md`, 02:42:54): **19 PASS / 10 FAIL** - a transient dev-backend `socket error` during the run (both client characters auth-failed, retried 1/6 then 2/6 - T-216 retry - and became ready; trade `Offer failed: could not reach the backend`); Nakama container running/healthy, 0 restarts, healthcheck 200.
+- Retry (`.git/harness_pkg238c.md`, 02:50:38): **29 PASS / 0 FAIL** - all gates incl. **Guild panel create/leave round trip PASS** and **Market panel read round trip PASS**, host loaded seq 750, 0 fatal/ensure. T-238 timing fix verified on the package.
+- Limits: account E2E and 19-shot visual QA not re-run on this exe (were on exe 01:51:40 package); the harness has **29** gate rows, not 30 as T-237's message says. Audit `Documentation/AUDITS/2026-12-31-package-refresh-probe-timing.md`.
+
 ## 2026-12-31 - guild leave probe timing fix: 2.5 s window vs a 3.0 s lf_guild_leave round trip (T-238)
 - Packaged harness on exe 01:51:40: **28 PASS / 1 FAIL** - `Guild panel create/leave round trip` FAILED on client1 (`GUILD PROBE FAILED - leave round trip (status 'Leaving guild...')` at 20.43.00.610); server log shows the lf_guild_leave at 20.42.58.144 and its reply at 20.43.01.138 (~3.0 s). client2 passed; 0 fatal/ensure.
 - `LFAutoTestReporter.cpp`: guild leave wait 2.5 -> **5.0 s** (stage 4 threshold 46 -> 48.5 s, complete 47 -> 49.5 s); market probe shifted +2.5 s (open 51.5, checks 54/56.5/59, complete 60) so the panels never overlap. Comments updated.
