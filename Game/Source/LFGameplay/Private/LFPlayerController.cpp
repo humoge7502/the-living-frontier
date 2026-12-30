@@ -545,14 +545,7 @@ void ALFPlayerController::OpenChat()
 		CloseMission();
 	}
 
-	if (!ChatWidget)
-	{
-		ChatWidget = CreateWidget<ULFChatWidget>(this, ULFChatWidget::StaticClass());
-		if (ChatWidget)
-		{
-			ChatWidget->AddToViewport(15);
-		}
-	}
+	ChatWidget = EnsureChatWidget();
 	if (!ChatWidget)
 	{
 		return;
@@ -566,6 +559,40 @@ void ALFPlayerController::OpenChat()
 	Mode.SetHideCursorDuringCapture(false);
 	Mode.SetWidgetToFocus(ChatWidget->TakeWidget());
 	SetInputMode(Mode);
+}
+
+ULFChatWidget* ALFPlayerController::EnsureChatWidget()
+{
+	if (!ChatWidget && IsLocalController())
+	{
+		ChatWidget = CreateWidget<ULFChatWidget>(this, ULFChatWidget::StaticClass());
+		if (ChatWidget)
+		{
+			ChatWidget->AddToViewport(15);
+		}
+	}
+	return ChatWidget;
+}
+
+void ALFPlayerController::ClientPrivateMessage_Implementation(const FString& OtherName, const FString& Text, bool bOutgoing)
+{
+	if (ULFChatWidget* Widget = EnsureChatWidget())
+	{
+		Widget->ReceivePrivateMessage(OtherName, Text, bOutgoing);
+	}
+}
+
+void ALFPlayerController::ClientPrivateNotice_Implementation(const FString& Notice)
+{
+	if (ULFChatWidget* Widget = EnsureChatWidget())
+	{
+		Widget->ReceivePrivateNotice(Notice);
+	}
+}
+
+bool ALFPlayerController::HasPrivateLineContaining(const FString& Fragment) const
+{
+	return ChatWidget && ChatWidget->HasPrivateLineContaining(Fragment);
 }
 
 void ALFPlayerController::CloseChat()

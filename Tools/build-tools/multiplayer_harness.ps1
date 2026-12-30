@@ -331,6 +331,15 @@ $results['Client->server chat RPC'] = [pscustomobject]@{
              else { 'chat wire probe never ran (chained after the cancel RPC probe)' }
 }
 
+$whisperWirePass = Select-String -InputObject $serverText -Pattern 'private message wire probe PASS' -Quiet
+$whisperWireFail = Select-String -InputObject $serverText -Pattern 'PRIVATE MESSAGE WIRE PROBE FAILED' -Quiet
+$results['Client->client private message RPC'] = [pscustomobject]@{
+    Pass = ($whisperWirePass -and -not $whisperWireFail)
+    Detail = if ($whisperWirePass) { 'private message wire probe PASS - client-originated ServerWhisper reached the host chat transcript with the marker' }
+             elseif ($whisperWireFail) { 'PRIVATE MESSAGE WIRE PROBE FAILED - see server log' }
+             else { 'private message probe never ran (chained after the public chat RPC probe)' }
+}
+
 $chatRefusePass = Select-String -InputObject $serverText -Pattern 'chat refusal self-check PASS' -Quiet
 $chatRefuseFail = Select-String -InputObject $serverText -Pattern 'CHAT REFUSAL CHECK FAILED' -Quiet
 $results['Chat validation refusals'] = [pscustomobject]@{

@@ -58,6 +58,26 @@ public:
 	static FString FormatWhoLine(const TArray<FString>& Names);
 
 	/**
+	 * Parses a private-message command (/tell, /whisper or /w). Returns true when the line is one
+	 * of those commands and must be routed privately. On valid input OutTarget and OutMessage are
+	 * set and OutError is empty; malformed input leaves both empty and sets OutError to usage.
+	 * Quoted recipient names may contain spaces. Pure/static for the automation tests.
+	 */
+	static bool ParseTellCommand(const FString& Typed, FString& OutTarget, FString& OutMessage, FString& OutError);
+
+	/** " [PM] you -> Name: text" (outgoing) or " [PM] Name -> you: text" (incoming). */
+	static FString FormatPrivateLine(const FString& OtherName, const FString& Text, bool bOutgoing);
+
+	/** Adds one delivered private line to the local transcript and refreshes it. */
+	void ReceivePrivateMessage(const FString& OtherName, const FString& Text, bool bOutgoing);
+
+	/** Shows a server-side private-message failure/usage notice locally. */
+	void ReceivePrivateNotice(const FString& Notice);
+
+	/** True when the local private transcript contains Fragment (probe/diagnostics only). */
+	bool HasPrivateLineContaining(const FString& Fragment) const;
+
+	/**
 	 * Builds the transcript text from the relay's lines, hiding lines whose speaker is muted.
 	 * FRONTIER announcements are never hidden. Static/pure so automation tests can exercise it.
 	 */
@@ -90,6 +110,12 @@ private:
 
 	/** Feedback for the last local command, shown at the top of the transcript until the next one. */
 	FString LocalNotice;
+
+	/** Private lines shown in this client's transcript; never part of the replicated public relay. */
+	TArray<FString> PrivateLines;
+
+	/** How many private lines one client keeps in its session transcript. */
+	static constexpr int32 MaxPrivateLines = 12;
 
 	/** Relay revision last rendered, so the transcript only rebuilds when a line arrives. */
 	int32 RevisionSeen = -1;

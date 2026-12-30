@@ -226,6 +226,14 @@ public:
 	void Say(const FString& Text);
 
 	/**
+	 * Sends a private chat line to one online player by display name: directly on the server,
+	 * over the wire from a client. The server resolves the recipient and validates the text;
+	 * a client cannot name a controller or address the replicated public relay with this call.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "LF|Social")
+	void Whisper(const FString& TargetName, const FString& Text);
+
+	/**
 	 * Player-facing sprint verb (KI-029 probe): the same BeginSprint/EndSprint the input bindings
 	 * call, made callable by a probe on the local pawn. On a client it forwards to the server.
 	 */
@@ -293,6 +301,13 @@ protected:
 	void ServerSay(const FString& Text);
 
 	/**
+	 * Client -> server private-message request. The server resolves the recipient by name and
+	 * delivers only to that player's controller; validation bounds both strings before the wire.
+	 */
+	UFUNCTION(Server, Reliable, WithValidation)
+	void ServerWhisper(const FString& TargetName, const FString& Text);
+
+	/**
 	 * Client -> server sprint intent (KI-029). BeginSprint/EndSprint used to run only on the local
 	 * copy of the pawn, so a remote client's sprint never reached the server's authoritative state.
 	 * The server re-checks the stamina reserve before honouring a start.
@@ -344,6 +359,15 @@ protected:
 	int32 GetHealth() const { return Health; }
 	/** Current maximum health: base 100 plus +10 for each level above 1 (the level-up reward). */
 	int32 GetMaxHealth() const { return BaseMaxHealth + (Level - 1) * HealthPerLevel; }
+
+	/**
+	 * Death/respawn feedback (T-179): server-owned counter, incremented once per death in
+	 * DieAndRespawn. Clients read the replicated value so the HUD can show a respawn notice.
+	 * WasLastRespawnAtBeacon is true when that respawn stood the character beside its Aether Beacon
+	 * (false = basin spawn).
+	 */
+	int32 GetRespawnCount() const { return RespawnCount; }
+	bool WasLastRespawnAtBeacon() const { return LastRespawnKind == 1; }
 
 	/** Sprint reserve, 0..MaxStamina. Server-owned and replicated; the HUD reads it verbatim. */
 	UFUNCTION(BlueprintCallable, Category = "LF|Survival")
@@ -473,6 +497,14 @@ private:
 	/** Replicated health, 0..MaxHealth. Reaching 0 respawns the pawn (DieAndRespawn). */
 	UPROPERTY(ReplicatedUsing = OnRep_Health)
 	int32 Health = 100;
+
+	/** Death/respawn feedback (T-179): server-side count of deaths, replicated for the HUD toast. */
+	UPROPERTY(Replicated)
+	int32 RespawnCount = 0;
+
+	/** 1 when the last respawn was at this character's Aether Beacon, 0 for the basin spawn. */
+	UPROPERTY(Replicated)
+	uint8 LastRespawnKind = 0;
 
 	/** Replicated sprint reserve. Spent while actually sprinting, regenerates when not. */
 	UPROPERTY(Replicated)

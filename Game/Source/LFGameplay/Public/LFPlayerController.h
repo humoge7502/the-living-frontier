@@ -125,6 +125,21 @@ public:
 	void ServerProvideAccountSession(const FString& InToken, const FString& InUserId, const FString& InEmail,
 		const FString& InCharacterId, const FString& InCharacterName);
 
+	/**
+	 * Server -> owning client: one private chat line. bOutgoing is true for the sender's own
+	 * delivery copy and false for the recipient's incoming copy. These lines stay in the local
+	 * chat panel only; the replicated public relay never sees them.
+	 */
+	UFUNCTION(Client, Reliable)
+	void ClientPrivateMessage(const FString& OtherName, const FString& Text, bool bOutgoing);
+
+	/** Server -> owning client: private-message failure or usage notice shown locally in chat. */
+	UFUNCTION(Client, Reliable)
+	void ClientPrivateNotice(const FString& Notice);
+
+	/** True when this client's local private transcript already contains Fragment (server probe). */
+	bool HasPrivateLineContaining(const FString& Fragment) const;
+
 	bool HasAccountSession() const { return bHasAccountSession; }
 	const FString& GetAccountSessionToken() const { return AccountSessionToken; }
 	const FString& GetAccountUserId() const { return AccountUserId; }
@@ -142,6 +157,9 @@ public:
 	void RunAccountSelfTest(const FString& Credentials);
 
 private:
+	/** Creates the chat panel on demand (including on a private message before chat is opened). */
+	ULFChatWidget* EnsureChatWidget();
+
 	/** Binds the seven panel toggle keys from FLFClientSettings and records them in BoundPanelKeys. */
 	void BindPanelShortcutKeys();
 

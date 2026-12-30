@@ -60,6 +60,9 @@ public:
 	/** Hard ceiling accepted by the RPC, so an oversized string is refused before it is replicated. */
 	static constexpr int32 MaxWireLength = 256;
 
+	/** Longest recipient name accepted for a private message. */
+	static constexpr int32 MaxTargetNameLength = 64;
+
 	/** Minimum seconds between two accepted messages from the same player. */
 	static constexpr float MinIntervalSeconds = 0.35f;
 
@@ -79,6 +82,15 @@ public:
 	 * the line was published.
 	 */
 	bool AnnounceSystem(const FString& RawText);
+
+	/**
+	 * Server-only. Routes a private message from Sender to the online player whose display name
+	 * matches TargetName (case-insensitive). The client names a recipient but never chooses a
+	 * controller: the server resolves the name among the connected player controllers. Sender and
+	 * recipient receive local-only ClientPrivateMessage RPCs; the line is never added to the
+	 * replicated Lines array or to the public chat archive. Returns true when delivered.
+	 */
+	bool SubmitPrivate(ALivingFrontierCharacter* Sender, const FString& TargetName, const FString& RawText);
 
 	/** Newest last. Replicated so every client shows the same transcript. */
 	UPROPERTY(Replicated)

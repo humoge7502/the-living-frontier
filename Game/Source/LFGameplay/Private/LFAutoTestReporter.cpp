@@ -70,6 +70,7 @@ void ALFAutoTestReporter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	DOREPLIFETIME(ALFAutoTestReporter, TradeCancelWireProbeFailed);
 	DOREPLIFETIME(ALFAutoTestReporter, WorldStructuresRestored);
 	DOREPLIFETIME(ALFAutoTestReporter, ChatWireStep);
+	DOREPLIFETIME(ALFAutoTestReporter, ChatProbeTarget);
 	DOREPLIFETIME(ALFAutoTestReporter, ChatWireProbePassed);
 	DOREPLIFETIME(ALFAutoTestReporter, ChatWireProbeFailed);
 	DOREPLIFETIME(ALFAutoTestReporter, ChatRefusalsPassed);
@@ -299,10 +300,20 @@ void ALFAutoTestReporter::Tick(float DeltaSeconds)
 			if (ALivingFrontierCharacter* ChatPawn = Cast<ALivingFrontierCharacter>(
 				UGameplayStatics::GetPlayerPawn(this, 0)))
 			{
-				ChatWireStepFired = ChatWireStep;
-				UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest CLIENT: chat wire step %d - saying the probe marker (net mode %d)."),
-					ChatWireStep, static_cast<int32>(World->GetNetMode()));
-				ChatPawn->Say(ChatProbeMarker);
+				if (ChatWireStep == 1)
+				{
+					ChatWireStepFired = ChatWireStep;
+					UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest CLIENT: chat wire step 1 - saying the probe marker (net mode %d)."),
+						static_cast<int32>(World->GetNetMode()));
+					ChatPawn->Say(ChatProbeMarker);
+				}
+				else if (ChatWireStep == 2 && !ChatProbeTarget.IsEmpty())
+				{
+					ChatWireStepFired = ChatWireStep;
+					UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest CLIENT: private message wire step 2 - whispering the probe marker to '%s' (net mode %d)."),
+						*ChatProbeTarget, static_cast<int32>(World->GetNetMode()));
+					ChatPawn->Whisper(ChatProbeTarget, PrivateChatProbeMarker);
+				}
 			}
 		}
 
@@ -3061,6 +3072,7 @@ void ALFAutoTestReporter::ArmTradeSelfCheck()
 // A fixed marker, not a generated one: the server compares the published line against this exact
 // string, so a match cannot be produced by coincidence or by a line the server itself wrote.
 const TCHAR* ALFAutoTestReporter::ChatProbeMarker = TEXT("lf-chat-probe-marker");
+const TCHAR* ALFAutoTestReporter::PrivateChatProbeMarker = TEXT("lf-pm-probe-marker");
 
 void ALFAutoTestReporter::ArmChatWireProbe()
 {
@@ -3088,6 +3100,7 @@ void ALFAutoTestReporter::ArmChatWireProbe()
 	// client's name", not "some line with the marker exists".
 	ChatWireBaselineCount = Relay->AcceptedCount;
 	ChatWirePolls = 0;
+	ChatProbeTarget.Reset();
 	ChatWireStep = 1;
 
 	UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: chat wire probe armed - waiting for client '%s' to say the marker over the wire."),
@@ -3107,6 +3120,41 @@ void ALFAutoTestReporter::PollChatWireProbe()
 	if (!Relay)
 	{
 		++ChatWireProbeFailed;
+		return;
+	}
+
+	// Private-message leg: ChatWireStep 2 asks the remote client to whisper the marker to the
+	// host. SubmitPrivate resolves the name on the server and delivers through the host
+	// controller's ClientPrivateMessage RPC; the host widget records the line locally.
+	if (ChatWireStep == 2)
+	{
+		bool bPrivateFound = false;
+		for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+		{
+			ALFPlayerController* HostPC = Cast<ALFPlayerController>(It->Get());
+			if (HostPC && HostPC != ProbeController.Get() && HostPC->HasPrivateLineContaining(PrivateChatProbeMarker))
+			{
+				bPrivateFound = true;
+				break;
+			}
+		}
+		if (bPrivateFound)
+		{
+			UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: private message wire probe PASS - a client-originated ServerWhisper reached the host chat transcript with marker '%s'."), PrivateChatProbeMarker);
+			ChatWireStep = 0;
+			ChatProbeTarget.Reset();
+			GetWorldTimerManager().SetTimer(SprintCheckTimer, this, &ALFAutoTestReporter::ArmSprintWireProbe, 1.5f, false);
+			return;
+		}
+		if (++ChatWirePolls > 30)
+		{
+			UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: PRIVATE MESSAGE WIRE PROBE FAILED - no client-originated private message reached the host chat transcript."));
+			ChatWireStep = 0;
+			ChatProbeTarget.Reset();
+			GetWorldTimerManager().SetTimer(SprintCheckTimer, this, &ALFAutoTestReporter::ArmSprintWireProbe, 1.5f, false);
+			return;
+		}
+		GetWorldTimerManager().SetTimer(ChatCheckTimer, this, &ALFAutoTestReporter::PollChatWireProbe, 0.5f, false);
 		return;
 	}
 
@@ -3143,6 +3191,39 @@ void ALFAutoTestReporter::PollChatWireProbe()
 			const FLFChatLine& Last = Relay->Lines.Last();
 			UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: CHAT WIRE PROBE FAILED - a line arrived but it was not the marker (text '%s', expected '%s')."),
 				*Last.Text, ChatProbeMarker);
+		}
+
+		if (bFound)
+		{
+			APlayerController* HostPC = nullptr;
+			for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+			{
+				APlayerController* Candidate = It->Get();
+				if (Candidate && Candidate != ProbeController.Get() && Candidate->GetPawn())
+				{
+					HostPC = Candidate;
+					break;
+				}
+			}
+			if (HostPC)
+			{
+				FString HostName = HostPC->PlayerState ? HostPC->PlayerState->GetPlayerName() : FString();
+				if (HostName.IsEmpty())
+				{
+					HostName = HostPC->GetPawn()->GetName();
+				}
+				ChatProbeTarget = HostName;
+				ChatWirePolls = 0;
+				ChatWireStep = 2;
+				UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest SERVER: private message wire probe armed - waiting for the remote client to whisper the marker to host '%s'."), *HostName);
+				GetWorldTimerManager().SetTimer(ChatCheckTimer, this, &ALFAutoTestReporter::PollChatWireProbe, 0.5f, false);
+				return;
+			}
+			++ChatWireProbeFailed;
+			ChatWireStep = 0;
+			UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest SERVER: PRIVATE MESSAGE WIRE PROBE FAILED - no host player was available after the public chat probe."));
+			GetWorldTimerManager().SetTimer(SprintCheckTimer, this, &ALFAutoTestReporter::ArmSprintWireProbe, 1.5f, false);
+			return;
 		}
 
 		ChatWireStep = 0;

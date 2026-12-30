@@ -211,4 +211,52 @@ bool FLFChatWhoCommandTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FLFChatTellCommandTest,
+	"LivingFrontier.Chat.TellCommand",
+	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FLFChatTellCommandTest::RunTest(const FString& Parameters)
+{
+	FString Target;
+	FString Message;
+	FString Error;
+
+	TestTrue(TEXT("/tell is a private-message command"), ULFChatWidget::ParseTellCommand(TEXT("/tell Bob meet at the beacon"), Target, Message, Error));
+	TestEqual(TEXT("unquoted target"), Target, FString(TEXT("Bob")));
+	TestEqual(TEXT("message keeps its spaces"), Message, FString(TEXT("meet at the beacon")));
+	TestTrue(TEXT("valid /tell has no error"), Error.IsEmpty());
+
+	TestTrue(TEXT("/whisper alias is accepted"), ULFChatWidget::ParseTellCommand(TEXT("/whisper \"Path Finder\" hold the ridge"), Target, Message, Error));
+	TestEqual(TEXT("quoted name with spaces"), Target, FString(TEXT("Path Finder")));
+	TestEqual(TEXT("quoted-name message"), Message, FString(TEXT("hold the ridge")));
+
+	TestTrue(TEXT("/w alias is accepted case-insensitively"), ULFChatWidget::ParseTellCommand(TEXT("  /W alice on my way  "), Target, Message, Error));
+	TestEqual(TEXT("/w target"), Target, FString(TEXT("alice")));
+	TestEqual(TEXT("/w message"), Message, FString(TEXT("on my way")));
+
+	TestTrue(TEXT("/tell without a message is consumed"), ULFChatWidget::ParseTellCommand(TEXT("/tell Bob"), Target, Message, Error));
+	TestTrue(TEXT("missing message clears target"), Target.IsEmpty() && Message.IsEmpty());
+	TestTrue(TEXT("missing message gives usage"), Error.Contains(TEXT("Usage")));
+
+	TestTrue(TEXT("unterminated quote is consumed"), ULFChatWidget::ParseTellCommand(TEXT("/tell \"Bob meet me"), Target, Message, Error));
+	TestTrue(TEXT("unterminated quote gives usage"), Error.Contains(TEXT("Usage")));
+
+	TestTrue(TEXT("oversized recipient is refused locally"), ULFChatWidget::ParseTellCommand(TEXT("/tell abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz hi"), Target, Message, Error));
+	TestTrue(TEXT("oversized recipient explains the limit"), Error.Contains(TEXT("too long")));
+
+	TestFalse(TEXT("ordinary text is not a tell"), ULFChatWidget::ParseTellCommand(TEXT("tell Bob hello"), Target, Message, Error));
+	TestFalse(TEXT("another slash command is not a tell"), ULFChatWidget::ParseTellCommand(TEXT("/who"), Target, Message, Error));
+
+	const FString Outgoing = ULFChatWidget::FormatPrivateLine(TEXT("Bob"), TEXT("hello there"), true);
+	TestTrue(TEXT("outgoing PM names the recipient and shows you"), Outgoing.Contains(TEXT("[PM] you -> Bob")) && Outgoing.Contains(TEXT("hello there")));
+	const FString Incoming = ULFChatWidget::FormatPrivateLine(TEXT("Bob"), TEXT("hello there"), false);
+	TestTrue(TEXT("incoming PM names the sender and shows you"), Incoming.Contains(TEXT("[PM] Bob -> you")) && Incoming.Contains(TEXT("hello there")));
+
+	TSet<FString> Muted;
+	FString Notice;
+	TestTrue(TEXT("help mentions /tell"), ULFChatWidget::ApplyLocalCommand(TEXT("/help"), Muted, Notice) && Notice.Contains(TEXT("/tell")));
+	return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

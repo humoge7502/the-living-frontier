@@ -105,6 +105,8 @@ void ALivingFrontierCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProper
 	DOREPLIFETIME(ALivingFrontierCharacter, Level);
 	DOREPLIFETIME(ALivingFrontierCharacter, Xp);
 	DOREPLIFETIME(ALivingFrontierCharacter, Health);
+	DOREPLIFETIME(ALivingFrontierCharacter, RespawnCount);
+	DOREPLIFETIME(ALivingFrontierCharacter, LastRespawnKind);
 	DOREPLIFETIME(ALivingFrontierCharacter, Stamina);
 	DOREPLIFETIME(ALivingFrontierCharacter, Discoveries);
 	DOREPLIFETIME(ALivingFrontierCharacter, CompletedMissions);
@@ -1583,6 +1585,10 @@ void ALivingFrontierCharacter::DieAndRespawn()
 
 	const FVector BasinSpawn(0.f, 0.f, 150.f);
 	Health = GetMaxHealth();
+	// Death/respawn feedback (T-179): the replicated counter rises once per death; the HUD shows a
+	// "respawned at ..." toast when it changes. LastRespawnKind tells the HUD where it stood.
+	LastRespawnKind = bRespawnedAtBeacon ? 1 : 0;
+	++RespawnCount;
 	SetActorLocation(RespawnLocation, false, nullptr, ETeleportType::TeleportPhysics);
 	if (UCharacterMovementComponent* Movement = GetCharacterMovement())
 	{

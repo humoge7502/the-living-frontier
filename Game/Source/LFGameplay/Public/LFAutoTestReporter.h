@@ -309,6 +309,13 @@ private:
 	/** Marker the client is asked to send, so the pass condition is an exact text match. */
 	static const TCHAR* ChatProbeMarker;
 
+	/** Marker the remote client whispers to the host in the private-message probe leg. */
+	static const TCHAR* PrivateChatProbeMarker;
+
+	/** Display name of the host player, replicated so the remote client can address the PM probe. */
+	UPROPERTY(Replicated)
+	FString ChatProbeTarget;
+
 	/** 0 = idle, 1 = the remote client should say the marker. Replicated like the trade steps. */
 	UPROPERTY(Replicated)
 	int32 ChatWireStep = 0;

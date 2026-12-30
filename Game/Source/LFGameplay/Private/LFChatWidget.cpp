@@ -59,7 +59,7 @@ void ULFChatWidget::NativeConstruct()
 	Box->AddChildToVerticalBox(InputBox);
 	InputBox->OnTextCommitted.AddDynamic(this, &ULFChatWidget::OnTextCommitted);
 
-	HintText = AddText(TEXT("Enter to send  -  Esc to leave chat  -  /mute <name> hides a speaker on this client, /unmute <name> restores, /help lists commands"), 10, FLinearColor(0.55f, 0.64f, 0.70f));
+	HintText = AddText(TEXT("Enter to send  -  Esc to leave chat  -  /tell <name> <message> private message  -  /mute <name> hides a speaker on this client, /unmute <name> restores, /help lists commands"), 10, FLinearColor(0.55f, 0.64f, 0.70f));
 
 	// A hidden panel is not constructed lazily: it stays in the viewport so the transcript is
 	// already there the instant it opens, and hiding costs nothing.
@@ -87,6 +87,33 @@ void ULFChatWidget::SubmitCurrentText()
 
 	if (Typed.IsEmpty())
 	{
+		return;
+	}
+
+	// Private messages are routed by the server to one recipient. The recipient is resolved by
+	// display name there, never by a player index chosen on this client.
+	FString TellTarget;
+	FString TellMessage;
+	FString TellError;
+	if (ULFChatWidget::ParseTellCommand(Typed, TellTarget, TellMessage, TellError))
+	{
+		if (TellError.IsEmpty())
+		{
+			if (ALivingFrontierCharacter* Character = Cast<ALivingFrontierCharacter>(UGameplayStatics::GetPlayerPawn(this, 0)))
+			{
+				Character->Whisper(TellTarget, TellMessage);
+			}
+			else
+			{
+				LocalNotice = TEXT("Private message not sent: no local character.");
+				RefreshTranscript();
+			}
+		}
+		else
+		{
+			LocalNotice = TellError;
+			RefreshTranscript();
+		}
 		return;
 	}
 
@@ -183,6 +210,18 @@ void ULFChatWidget::RefreshTranscript()
 
 	const ALFChatRelay* Relay = ALFChatRelay::Get(GetWorld());
 	FString Text = Relay ? BuildTranscript(Relay->Lines, MutedSpeakers) : FString(TEXT("No messages yet."));
+	if (PrivateLines.Num() > 0)
+	{
+		if (Text == TEXT("No messages yet."))
+		{
+			Text.Reset();
+		}
+		if (!Text.IsEmpty())
+		{
+			Text.Append(TEXT("\n"));
+		}
+		Text.Append(FString::Join(PrivateLines, TEXT("\n")));
+	}
 	if (!LocalNotice.IsEmpty())
 	{
 		Text = LocalNotice + TEXT("\n") + Text;
@@ -273,7 +312,7 @@ bool ULFChatWidget::ApplyLocalCommand(const FString& Typed, TSet<FString>& InOut
 	}
 	if (Command == TEXT("help"))
 	{
-		OutNotice = TEXT("Local commands: /who lists the players in this session, /mute <name> hides a player's lines on this client, /unmute <name> restores them, /muted lists them, /help shows this. Any other text is sent to everyone.");
+		OutNotice = TEXT("Local commands: /who lists the players in this session, /tell <name> <message> sends a private message (quote names with spaces), /mute <name> hides a player's lines on this client, /unmute <name> restores them, /muted lists them, /help shows this. Any other text is sent to everyone.");
 		return true;
 	}
 	OutNotice = FString::Printf(TEXT("Unknown command /%s. Try /help."), *Command);
@@ -297,6 +336,119 @@ FString ULFChatWidget::FormatWhoLine(const TArray<FString>& Names)
 		return TEXT("No players online.");
 	}
 	return FString::Printf(TEXT("Online (%d): %s"), Clean.Num(), *FString::Join(Clean, TEXT(", ")));
+}
+
+bool ULFChatWidget::ParseTellCommand(const FString& Typed, FString& OutTarget, FString& OutMessage, FString& OutError)
+{
+	const FString Line = Typed.TrimStartAndEnd();
+	if (!Line.StartsWith(TEXT("/")))
+	{
+		return false;
+	}
+	const FString Body = Line.Mid(1);
+	FString Command = Body;
+	FString Rest;
+	Body.Split(TEXT(" "), &Command, &Rest);
+	Command = Command.ToLower();
+	if (Command != TEXT("tell") && Command != TEXT("whisper") && Command != TEXT("w"))
+	{
+		return false;
+	}
+	OutTarget.Reset();
+	OutMessage.Reset();
+	OutError.Reset();
+	const FString Usage = TEXT("Usage: /tell <player name> <message>  (quote names with spaces)");
+	Rest = Rest.TrimStartAndEnd();
+	if (Rest.IsEmpty())
+	{
+		OutError = Usage;
+		return true;
+	}
+	if (Rest.StartsWith(TEXT("\"")))
+	{
+		const int32 Closing = Rest.Find(TEXT("\""), ESearchCase::CaseSensitive, ESearchDir::FromStart, 1);
+		if (Closing == INDEX_NONE)
+		{
+			OutError = Usage;
+			return true;
+		}
+		OutTarget = Rest.Mid(1, Closing - 1).TrimStartAndEnd();
+		OutMessage = Rest.Mid(Closing + 1).TrimStartAndEnd();
+	}
+	else
+	{
+		if (!Rest.Split(TEXT(" "), &OutTarget, &OutMessage))
+		{
+			OutTarget.Reset();
+			OutMessage.Reset();
+			OutError = Usage;
+			return true;
+		}
+		OutTarget = OutTarget.TrimStartAndEnd();
+		OutMessage = OutMessage.TrimStartAndEnd();
+	}
+	if (OutTarget.IsEmpty() || OutMessage.IsEmpty())
+	{
+		OutTarget.Reset();
+		OutMessage.Reset();
+		OutError = Usage;
+	}
+	else if (OutTarget.Len() > ALFChatRelay::MaxTargetNameLength)
+	{
+		OutTarget.Reset();
+		OutMessage.Reset();
+		OutError = FString::Printf(TEXT("Recipient name is too long (limit %d characters)."), ALFChatRelay::MaxTargetNameLength);
+	}
+	else if (OutMessage.Len() > ALFChatRelay::MaxMessageLength)
+	{
+		OutTarget.Reset();
+		OutMessage.Reset();
+		OutError = FString::Printf(TEXT("Private message is too long (limit %d characters)."), ALFChatRelay::MaxMessageLength);
+	}
+	return true;
+}
+
+FString ULFChatWidget::FormatPrivateLine(const FString& OtherName, const FString& Text, bool bOutgoing)
+{
+	return bOutgoing
+		? FString::Printf(TEXT("[PM] you -> %s: %s"), *OtherName, *Text)
+		: FString::Printf(TEXT("[PM] %s -> you: %s"), *OtherName, *Text);
+}
+
+void ULFChatWidget::ReceivePrivateMessage(const FString& OtherName, const FString& Text, bool bOutgoing)
+{
+	if (!bOutgoing && MutedSpeakers.Contains(OtherName.ToLower()))
+	{
+		return;
+	}
+	PrivateLines.Add(FormatPrivateLine(OtherName, Text, bOutgoing));
+	while (PrivateLines.Num() > MaxPrivateLines)
+	{
+		PrivateLines.RemoveAt(0);
+	}
+	RefreshTranscript();
+}
+
+void ULFChatWidget::ReceivePrivateNotice(const FString& Notice)
+{
+	LocalNotice = FString::Printf(TEXT("[PM] %s"), *Notice);
+	RefreshTranscript();
+}
+
+bool ULFChatWidget::HasPrivateLineContaining(const FString& Fragment) const
+{
+	if (Fragment.IsEmpty())
+	{
+		return false;
+	}
+	for (const FString& Line : PrivateLines)
+	{
+		if (Line.Contains(Fragment))
+		{
+			return true;
+		}
+	}
+	return false;
 }
 
 FString ULFChatWidget::BuildTranscript(const TArray<FLFChatLine>& Lines, const TSet<FString>& InMutedSpeakers)

@@ -8,6 +8,7 @@
 #include "LFGameplay.h"
 #include "LFNakamaClient.h"
 #include "LFPersistenceComponent.h"
+#include "LFPlayerController.h"
 #include "LivingFrontierCharacter.h"
 #include "Net/UnrealNetwork.h"
 #include "Serialization/JsonReader.h"
@@ -262,6 +263,112 @@ bool ALFChatRelay::Submit(ALivingFrontierCharacter* Speaker, const FString& RawT
 	}
 
 	UE_LOG(LogLFGameplay, Log, TEXT("LF Chat: [%s] %s"), *SpeakerName, *Normalized);
+	return true;
+}
+
+bool ALFChatRelay::SubmitPrivate(ALivingFrontierCharacter* Sender, const FString& TargetName, const FString& RawText)
+{
+	if (!HasAuthority() || !Sender || !GetWorld())
+	{
+		return false;
+	}
+	ALFPlayerController* SenderPC = Cast<ALFPlayerController>(Sender->GetController());
+	if (!SenderPC)
+	{
+		return false;
+	}
+
+	auto NotifySender = [SenderPC](const FString& Notice)
+	{
+		if (IsValid(SenderPC))
+		{
+			SenderPC->ClientPrivateNotice(Notice);
+		}
+	};
+
+	const FString Wanted = TargetName.TrimStartAndEnd();
+	if (Wanted.IsEmpty() || Wanted.Len() > MaxTargetNameLength)
+	{
+		NotifySender(TEXT("Private message not sent: invalid recipient name."));
+		return false;
+	}
+	if (RawText.Len() > MaxWireLength)
+	{
+		++RefusedCount;
+		NotifySender(TEXT("Private message not sent: message too long."));
+		return false;
+	}
+
+	const FString Normalized = Normalize(RawText);
+	if (Normalized.IsEmpty())
+	{
+		++RefusedCount;
+		NotifySender(TEXT("Private message not sent: empty message."));
+		return false;
+	}
+	if (Normalized.Len() > MaxMessageLength)
+	{
+		++RefusedCount;
+		NotifySender(FString::Printf(TEXT("Private message not sent: longer than %d characters."), MaxMessageLength));
+		return false;
+	}
+
+	const APlayerState* State = Sender->GetPlayerState();
+	const FString SenderName = (State && !State->GetPlayerName().IsEmpty())
+		? State->GetPlayerName()
+		: Sender->GetName();
+	if (Wanted.Equals(SenderName, ESearchCase::IgnoreCase))
+	{
+		NotifySender(TEXT("You cannot send a private message to yourself."));
+		return false;
+	}
+
+	ALFPlayerController* TargetPC = nullptr;
+	FString TargetDisplayName;
+	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+	{
+		ALFPlayerController* PC = Cast<ALFPlayerController>(It->Get());
+		if (!PC || PC == SenderPC)
+		{
+			continue;
+		}
+		FString Name = PC->PlayerState ? PC->PlayerState->GetPlayerName() : FString();
+		if (Name.IsEmpty() && PC->GetPawn())
+		{
+			Name = PC->GetPawn()->GetName();
+		}
+		if (!Name.IsEmpty() && Name.Equals(Wanted, ESearchCase::IgnoreCase))
+		{
+			TargetPC = PC;
+			TargetDisplayName = Name;
+			break;
+		}
+	}
+	if (!TargetPC)
+	{
+		NotifySender(FString::Printf(TEXT("%s is not online. Private message not sent."), *Wanted));
+		return false;
+	}
+
+	// Private traffic shares the public chat limiter so a player cannot bypass the flood gate by
+	// alternating between channels. Refused attempts do not consume the allowance.
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (const double* Last = LastSubmitSeconds.Find(TWeakObjectPtr<ALivingFrontierCharacter>(Sender)))
+	{
+		if (Now - *Last < MinIntervalSeconds)
+		{
+			++RefusedCount;
+			NotifySender(TEXT("Slow down - wait a moment before sending another message."));
+			return false;
+		}
+	}
+	LastSubmitSeconds.Add(TWeakObjectPtr<ALivingFrontierCharacter>(Sender), Now);
+
+	TargetPC->ClientPrivateMessage(SenderName, Normalized, false);
+	SenderPC->ClientPrivateMessage(TargetDisplayName, Normalized, true);
+	// Do not log the contents of a private message: delivery metadata is enough for operators.
+	UE_LOG(LogLFGameplay, Log, TEXT("LF Chat: private message delivered from '%s' to '%s'."),
+		*SenderName, *TargetDisplayName);
 	return true;
 }
 
