@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 2026-12-30 - demolish self-check G survives a predator knockback (T-176)
+- Found in the T-173 packaged headless run: the pawn took a predator hit (`took 12 damage from LFPredator_2147482213`) 1 s before the demolish check, the attack knockback (`LaunchCharacter(Dir * 900 + Z 420)`) launched it 1137 cm from the built structure, the 500 cm range gate refused the demolish and `DEMOLISH CHECK G FAILED` (demolish 2/1).
+- Fix: `RunDemolishSelfCheck` check G places the owner pawn at `Built->GetActorLocation() + FVector(150, 0, -150)` (TeleportPhysics) before `TryDemolishTarget(Built)`. No game code changed.
+- Verified: build Both OK (Editor 79.27 s, Game 1081.52 s, exe 03:10:40, relinked 03:12:13); standalone `-lfautotest` headless: demolish check G pass, self-check **3/0** (.git/r126_g.log); 2-client harness **26/26**, authority **19/0** (.git/harness_r126.md). The T-173 package still has the pre-fix reporter. KI-041 resolved. Audit 2026-12-30-demolish-check-g-knockback-fix.md.
+
 ## 2026-12-30 - character sheet shows contracts completed N / total (T-175)
 - `ULFCharacterSheetWidget` STATS now prints `Contracts completed: N / total` from `GetCompletedMissions().Num()` and `ULFMissionComponent::GetMissionDefs().Num()`, after `Structures built`. Includes `LFMissionComponent.h`; `LFCharacterSheetWidget.cpp` only (+3), read-only.
 - Verified: Win64 exe 03:12:50 (built with `-NoUBA`); 2-client 100 s harness **26/26 gates PASS**, authority **19/0**, discovery self-check **A-G 7/0**, character sheet probe PASS. Not asserted: rendered sheet pixels. Report: `Documentation/AUDITS/2026-12-30-character-sheet-contracts.md`.

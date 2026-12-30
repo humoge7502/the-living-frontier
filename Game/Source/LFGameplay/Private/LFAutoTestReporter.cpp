@@ -2485,6 +2485,13 @@ void ALFAutoTestReporter::RunDemolishSelfCheck()
 	}
 	else
 	{
+		// T-176: a predator lunge launches the pawn (ALFCreature: LaunchCharacter, ~900 cm/s) and
+		// can push it past the 500 cm demolish range gate between the build check and this check
+		// (seen 2026-12-30 in the packaged headless run: "struct_552_606_448 is 1137 cm away
+		// (max 500)" right after the pawn took a predator hit). Stand the owner back beside the
+		// structure it built before trying the production demolish verb, so the check tests the
+		// demolish gate rather than the pawn's luck with predators.
+		Pawn->SetActorLocation(Built->GetActorLocation() + FVector(150.f, 0.f, -150.f), false, nullptr, ETeleportType::TeleportPhysics);
 		const FString BuiltId = Built->GetStructureId();
 		const int32 FerriteBeforeDemolish = Pawn->GetResourceCount(TEXT("FerriteShard"));
 		const int32 RefundExpected = Built->CostAmount / 2;
