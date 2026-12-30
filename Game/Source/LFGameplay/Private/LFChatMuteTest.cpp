@@ -259,4 +259,43 @@ bool FLFChatTellCommandTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FLFChatReplyCommandTest,
+	"LivingFrontier.Chat.ReplyCommand",
+	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FLFChatReplyCommandTest::RunTest(const FString& Parameters)
+{
+	FString Target;
+	FString Message;
+	FString Error;
+
+	TestTrue(TEXT("/r uses the last private target"), ULFChatWidget::ParseReplyCommand(TEXT("/r on my way"), TEXT("Bob"), Target, Message, Error));
+	TestEqual(TEXT("reply target"), Target, FString(TEXT("Bob")));
+	TestEqual(TEXT("reply message"), Message, FString(TEXT("on my way")));
+	TestTrue(TEXT("valid reply has no error"), Error.IsEmpty());
+
+	TestTrue(TEXT("/reply alias is accepted"), ULFChatWidget::ParseReplyCommand(TEXT("/reply hold the ridge"), TEXT("Path Finder"), Target, Message, Error));
+	TestEqual(TEXT("reply target keeps spaces"), Target, FString(TEXT("Path Finder")));
+	TestEqual(TEXT("reply alias message"), Message, FString(TEXT("hold the ridge")));
+
+	TestTrue(TEXT("/R is case-insensitive"), ULFChatWidget::ParseReplyCommand(TEXT("  /R meet at the beacon  "), TEXT("Bob"), Target, Message, Error));
+	TestEqual(TEXT("case-insensitive reply target"), Target, FString(TEXT("Bob")));
+	TestEqual(TEXT("case-insensitive reply message"), Message, FString(TEXT("meet at the beacon")));
+
+	TestTrue(TEXT("/r without a prior counterparty is consumed"), ULFChatWidget::ParseReplyCommand(TEXT("/r hello"), TEXT(""), Target, Message, Error));
+	TestTrue(TEXT("no prior counterparty explains the error"), Error.Contains(TEXT("No recent private conversation")) && Target.IsEmpty() && Message.IsEmpty());
+
+	TestTrue(TEXT("/reply without a message is consumed"), ULFChatWidget::ParseReplyCommand(TEXT("/reply"), TEXT("Bob"), Target, Message, Error));
+	TestTrue(TEXT("missing reply message gives usage"), Error.Contains(TEXT("Usage")) && Target.IsEmpty() && Message.IsEmpty());
+
+	TestFalse(TEXT("ordinary text is not a reply"), ULFChatWidget::ParseReplyCommand(TEXT("r u there"), TEXT("Bob"), Target, Message, Error));
+	TestFalse(TEXT("/tell is not a reply"), ULFChatWidget::ParseReplyCommand(TEXT("/tell Bob hi"), TEXT("Bob"), Target, Message, Error));
+
+	TSet<FString> Muted;
+	FString Notice;
+	TestTrue(TEXT("help mentions /reply"), ULFChatWidget::ApplyLocalCommand(TEXT("/help"), Muted, Notice) && Notice.Contains(TEXT("/reply")));
+	return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

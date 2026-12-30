@@ -65,6 +65,13 @@ public:
 	 */
 	static bool ParseTellCommand(const FString& Typed, FString& OutTarget, FString& OutMessage, FString& OutError);
 
+	/**
+	 * Parses /reply <message> or /r <message> against the last private counterparty. Returns true
+	 * when the line is a reply command and must be routed privately. A missing last target or an
+	 * empty message sets OutError and leaves the outputs empty.
+	 */
+	static bool ParseReplyCommand(const FString& Typed, const FString& LastTarget, FString& OutTarget, FString& OutMessage, FString& OutError);
+
 	/** " [PM] you -> Name: text" (outgoing) or " [PM] Name -> you: text" (incoming). */
 	static FString FormatPrivateLine(const FString& OtherName, const FString& Text, bool bOutgoing);
 
@@ -114,6 +121,9 @@ private:
 	/** Private lines shown in this client's transcript; never part of the replicated public relay. */
 	TArray<FString> PrivateLines;
 
+	/** Last player who sent us a PM or received one from us; /reply addresses them. */
+	FString LastPrivateTarget;
+
 	/** How many private lines one client keeps in its session transcript. */
 	static constexpr int32 MaxPrivateLines = 12;
 
@@ -122,6 +132,9 @@ private:
 
 	/** Rebuilds the transcript text from the relay's replicated lines. */
 	void RefreshTranscript();
+
+	/** Routes one private line through the local pawn's Whisper verb. */
+	void SendPrivateMessage(const FString& Target, const FString& Message);
 
 	/** Loads the persisted mute list from [LFChat] MutedSpeakers (GameUserSettings.ini). */
 	void LoadMutedSpeakersFromConfig();

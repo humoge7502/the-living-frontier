@@ -39,11 +39,11 @@ Never disable tests to go green; never hide warnings without documented justific
 
 ## Unreal automation tests
 
-Three Nakama contract tests, five chat tests, two client-settings tests and one mission-chain contract test run in the Unreal Automation Framework under the group `LivingFrontier` (`LivingFrontier.Networking.*`, `LivingFrontier.Chat.*`, `LivingFrontier.Client.*`, `LivingFrontier.Missions.*`). Run them headless with the editor commandlet:
+Three Nakama contract tests, six chat tests, two client-settings tests and one mission-chain contract test run in the Unreal Automation Framework under the group `LivingFrontier` (`LivingFrontier.Networking.*`, `LivingFrontier.Chat.*`, `LivingFrontier.Client.*`, `LivingFrontier.Missions.*`). Run them headless with the editor commandlet:
 
 ```powershell
 & 'C:\Users\shubh\Epic Games\UE_5.7\Engine\Binaries\Win64\UnrealEditor-Cmd.exe' 'C:\Users\shubh\game\Game\LivingFrontier.uproject' -ExecCmds="Automation RunTests LivingFrontier; Quit" -unattended -nullrhi -nosplash -nopause -log -abslog=C:\Users\shubh\game\.git\automation.log
 ```
 
-Look for `Test Completed. Result={Success}` lines. 2026-12-30: **11/11 pass** on exe 11:22:13 (3 Networking + 5 Chat (including TellCommand private-message parsing/formatting) + 2 Client (look-sensitivity, panel key bindings) + 1 Missions chain-contract). The tests cover pure serialisation/verdict parsing, the client-local chat mute parser + transcript filter + mute-list serialisation + /who + /tell parsing/formatting, the look-sensitivity clamping/multiplier/label/persistence helpers and the panel-shortcut key validation/duplicate/persistence helpers; they do not run a game session.
+Look for `Test Completed. Result={Success}` lines. 2026-12-30: **12/12 pass** on exe 12:09:48 (3 Networking + 6 Chat (including TellCommand and ReplyCommand private-message parsing/formatting) + 2 Client (look-sensitivity, panel key bindings) + 1 Missions chain-contract). The tests cover pure serialisation/verdict parsing, the client-local chat mute parser + transcript filter + mute-list serialisation + /who + /tell and /reply parsing/formatting, the look-sensitivity clamping/multiplier/label/persistence helpers and the panel-shortcut key validation/duplicate/persistence helpers; they do not run a game session.
 
