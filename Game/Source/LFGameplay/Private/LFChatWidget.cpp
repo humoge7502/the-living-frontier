@@ -12,6 +12,7 @@
 #include "GameFramework/PlayerState.h"
 #include "Kismet/GameplayStatics.h"
 #include "LFChatRelay.h"
+#include "LFWidgetStyle.h"
 #include "LivingFrontierCharacter.h"
 #include "Misc/ConfigCacheIni.h"
 
@@ -56,6 +57,7 @@ void ULFChatWidget::NativeOnInitialized()
 
 	InputBox = WidgetTree->ConstructWidget<UEditableTextBox>(UEditableTextBox::StaticClass(), TEXT("ChatInputBox"));
 	InputBox->SetHintText(FText::FromString(TEXT("Say something, then Enter")));
+	LFApplyDarkInputStyle(InputBox);
 	Box->AddChildToVerticalBox(InputBox);
 	InputBox->OnTextCommitted.AddDynamic(this, &ULFChatWidget::OnTextCommitted);
 

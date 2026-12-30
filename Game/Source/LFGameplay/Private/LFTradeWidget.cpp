@@ -12,6 +12,7 @@
 #include "LFPersistenceComponent.h"
 #include "LFTradeSession.h"
 #include "LivingFrontierCharacter.h"
+#include "LFWidgetStyle.h"
 
 void ULFTradeWidget::NativeOnInitialized()
 {
@@ -56,11 +57,13 @@ void ULFTradeWidget::NativeOnInitialized()
 	AddText(TEXT("Credits you give"), 11, FLinearColor(0.8f, 0.85f, 0.9f));
 	GiveBox = WidgetTree->ConstructWidget<UEditableTextBox>(UEditableTextBox::StaticClass(), TEXT("TradeGiveBox"));
 	GiveBox->SetText(FText::FromString(TEXT("0")));
+	LFApplyDarkInputStyle(GiveBox);
 	Box->AddChildToVerticalBox(GiveBox);
 
 	AddText(TEXT("Credits you request"), 11, FLinearColor(0.8f, 0.85f, 0.9f));
 	RequestBox = WidgetTree->ConstructWidget<UEditableTextBox>(UEditableTextBox::StaticClass(), TEXT("TradeRequestBox"));
 	RequestBox->SetText(FText::FromString(TEXT("0")));
+	LFApplyDarkInputStyle(RequestBox);
 	Box->AddChildToVerticalBox(RequestBox);
 
 	auto AddButton = [this, Box](const FString& Label) -> UButton*

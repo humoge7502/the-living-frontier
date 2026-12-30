@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 2026-12-30 - dark input-field style for every text input (T-225)
+- New `LFWidgetStyle.h` inline `LFApplyDarkInputStyle(UEditableTextBox*)`: dark background brushes (normal/hovered/focused/readonly) + pale foreground on the engine default edit-box style that read as pale-on-grey.
+- Applied to all 9 inputs in 5 widgets: main menu (email, password, new pilot), chat input, trade give/request, guild panel (3), market panel (5). No layout/behaviour change.
+- Verified exe 23:01:23: automation 15/15 (`.git/automation_inputstyle.log`); `-lfvisualqa` 19 shots (`.git/lfqa_inputstyle.log`, 23:06) - LFQA_17 main menu + LFQA_18 guild inputs now dark fields with light placeholders. Limits: typed/hover/focus colours not captured; placeholder still dimmer than body text. Audit `Documentation/AUDITS/2026-12-30-dark-input-style.md`.
+
 ## 2026-12-30 - release checklist truth-sync: market panel (P) and guild panel listed; backend suite counts updated (T-224)
 - Row 6 (social): now lists the in-game Frontier Guilds panel (G, T-220) and the in-game Frontier Exchange panel (P, T-223: wallet line, sell form, browse/buy, my listings/cancel, 30 s refresh) instead of backend-only descriptions.
 - Row 9 (testing): backend counts updated to 8 suites / 267 checks default and fresh-stack `--world` 11 suites / 326 checks (T-210).

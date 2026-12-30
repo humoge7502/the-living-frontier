@@ -11,6 +11,7 @@
 #include "Dom/JsonObject.h"
 #include "Engine/World.h"
 #include "LFPlayerController.h"
+#include "LFWidgetStyle.h"
 #include "LFPersistenceComponent.h"
 #include "LivingFrontierCharacter.h"
 #include "Misc/Guid.h"
@@ -118,6 +119,7 @@ void ULFMarketWidget::NativeOnInitialized()
 	{
 		UEditableTextBox* Input = WidgetTree->ConstructWidget<UEditableTextBox>(UEditableTextBox::StaticClass());
 		Input->SetHintText(FText::FromString(Hint));
+		LFApplyDarkInputStyle(Input);
 		Box->AddChildToVerticalBox(Input);
 		return Input;
 	};

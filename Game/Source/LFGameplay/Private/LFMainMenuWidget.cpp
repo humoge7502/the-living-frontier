@@ -7,6 +7,7 @@
 #include "Components/CanvasPanelSlot.h"
 #include "Components/ComboBoxString.h"
 #include "Components/EditableTextBox.h"
+#include "LFWidgetStyle.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Engine/World.h"
@@ -86,10 +87,12 @@ void ULFMainMenuWidget::NativeOnInitialized()
 	AddText(SignInBox, TEXT("Sign in to save pilots on a real account, or stay a guest."), 10, FLinearColor(0.62f, 0.72f, 0.8f));
 
 	EmailBox = WidgetTree->ConstructWidget<UEditableTextBox>(UEditableTextBox::StaticClass(), TEXT("AccountEmailBox"));
+	LFApplyDarkInputStyle(EmailBox);
 	EmailBox->SetHintText(FText::FromString(TEXT("Email address")));
 	SignInBox->AddChildToVerticalBox(EmailBox);
 
 	PasswordBox = WidgetTree->ConstructWidget<UEditableTextBox>(UEditableTextBox::StaticClass(), TEXT("AccountPasswordBox"));
+	LFApplyDarkInputStyle(PasswordBox);
 	PasswordBox->SetHintText(FText::FromString(TEXT("Password (at least 8 characters)")));
 	PasswordBox->SetIsPassword(true);
 	SignInBox->AddChildToVerticalBox(PasswordBox);
@@ -106,6 +109,7 @@ void ULFMainMenuWidget::NativeOnInitialized()
 	CharacterCombo->OnSelectionChanged.AddDynamic(this, &ULFMainMenuWidget::OnCharacterSelectionChanged);
 
 	NewPilotBox = WidgetTree->ConstructWidget<UEditableTextBox>(UEditableTextBox::StaticClass(), TEXT("NewPilotNameBox"));
+	LFApplyDarkInputStyle(NewPilotBox);
 	NewPilotBox->SetHintText(FText::FromString(TEXT("New pilot name (1-32 characters)")));
 	AccountBox->AddChildToVerticalBox(NewPilotBox);
 
