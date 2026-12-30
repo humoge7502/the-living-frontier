@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 2026-12-30 - packaged candidate refreshed with the T-212 UI render fix; packaged account E2E, 7-shot QA, headless 19/0 (T-214)
+- `Dist\Windows` rebuilt 17:39 from the 17:08:54 exe (pak 17:39, 10.2 MB; previous package kept as `Dist\Windows_2026-12-30_1715_prev`); packaged exe SHA-256 `c67fc6ab...7068c38f` identical to the dev exe.
+- Packaged `-lfaccounttest` PASS (fresh account -> create `char_cacd1ef422d8` 'Pathfinder' -> saved seq 2); packaged `-lfvisualqa` 7 shots incl. `06_spawn_hud` + `07_inventory_panel` (ui=yes); packaged `-lfautotest` headless 0 Fatal/Ensure, world restored 9 structures / 9 settlements seq 2456, authority 19/0, build 4/0 seq 2458, demolish 3/0, discovery 3/0 (A-C, D skipped), First Light + Foothold, Aether Bloom + Salvage Rush windows ran.
+- Limits: packaged frames not re-reviewed visually; packaged 2-client harness not rerun since exe 13:59:24 (T-200). Audit `Documentation/AUDITS/2026-12-30-packaged-refresh-t212.md`.
+- Baseline re-verified at session start (18:20): `node Tests/run_backend_suites.mjs` -> 8 suites passed / 0 failed (dev stack); Unreal automation 13/13 Success on the 17:08:54 exe (`.git/automation_baseline.log`).
+
 ## 2026-12-30 - postscript: HUD tick/toast logs prove the code path only - widgets were invisible before T-212 (T-213)
 - Other agent T-212 (`b356b1f`): all 12 all-C++ UMG widgets rendered an empty spacer because the tree was built in `NativeConstruct` after UE 5.7 `RebuildWidget` had taken the root; fixed by building it in `NativeOnInitialized`.
 - T-205/T-209/T-211 rendered logs (`LF HUD: first tick ...`, `respawn toast shown (Aether Beacon)` / `(basin landing site)`) show the HUD object ticked and `ShowRespawnToast` ran - not that the toast text was visible pixels. The audits now carry a postscript saying so.
