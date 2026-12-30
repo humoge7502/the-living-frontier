@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-12-31 - 5-minute 2-client soak PASS on exe 23:01:23 (T-225 build) (T-230)
+- `soak_test.ps1 -Minutes 5 -ClientCount 2 -SampleSeconds 30` on dev exe **23:01:23**: **PASS** (`.git/soak_r140.md`) - 298 s, 10 samples, 2/2 clients welcomed, 3 processes at every sample, **0 fatal/ensure** on server and clients, working set 1072.6 -> 1065.3 MB (-7.3 MB; peak 1096.1 MB), DB 14.15 -> 14.16 MB, storage rows 2545 -> 2549.
+- Limits: -nullrhi memory only, no gameplay probes, 5 min / 2 clients, dev machine. Audit `Documentation/AUDITS/2026-12-31-soak-t225.md`.
+
 ## 2026-12-31 - packaged rendered 2-client harness on exe 23:01:23: 27/27, HUD ticks, packaged real-renderer frame times (T-229)
 - `-Rendered` 2-client harness on the packaged exe **23:01:23** (T-228 package): **27 PASS / 0 FAIL** (`.git/harness_pkg228_rendered.md`, 23:58:37), 2/2 joined, authority 19/0, all wires/panels PASS, HUD first-tick lines in server + both clients, 0 fatal/ensure.
 - Packaged PERF windows (frame time incl. GPU, 10 s): server avg 4.14-8.57 ms (241.5 -> 116.7 fps), p95 6.16-13.42, 0 frames >33 ms; client1 5.23-8.96 ms, p95 7.51-13.84, 0 >33; client2 5.94-9.26 ms, p95 7.71-14.16, 1 >33 (max 44.67). ~1 frame of ~47,000 over 33 ms.
