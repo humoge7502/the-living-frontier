@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 2026-12-30 - rendered 2-client harness: 27/27 with real rendering; remote-client HUD tick and basin respawn toast (T-211)
+- `Tools/build-tools/multiplayer_harness.ps1` gains a `-Rendered` switch (default off = unchanged `-nullrhi`; when set `-nullrhi` is omitted so server and clients render).
+- Dev exe 16:05:57 run (`-ClientCount 2 -RunSeconds 100 -Rendered`, report `.git/harness_r133_rendered.md`, 16:47:56): **27 PASS / 0 FAIL** - 2/2 joined, client ticks 110/109, authority 19/0, RPC probe, demolish, in-game trade + wires, chat + private-message wire, sprint, all panel probes, world event.
+- All three logs have one `LF HUD: first tick with character ... (respawn count 0)` line (server 11.15.58, client1 11.16.04, client2 11.16.11) - UMG ticks in rendered play. Host toast `(Aether Beacon)` 11.16.06; **remote client1 toast `(basin landing site)` 11.17.22** after its server-side pawn died at V(-7777.28, 7020.73, 175.15) and respawned at the basin spawn; 0 fatal/ensure in all three logs.
+- Limits: dev exe only (package exe 13:59:24 predates the diagnostics); no FPS/GPU memory measurement; 2 clients / 100 s; the harness killed a concurrently running other-agent instance at start (standard script behaviour). Audit `Documentation/AUDITS/2026-12-30-rendered-harness.md`.
+
 ## 2026-12-30 - fresh-stack --world re-run after the guild rate limit: 11 suites / 326 checks (T-210)
 - Disposable stack `lfci2` (alternate ports, `--env-file .env`) + `node Tests/run_backend_suites.mjs --world http://127.0.0.1:17550 defaultkey` -> **11 suites, 326 checks, 0 failed** (21+18+56+61+56+22+11+25+15+19+22; log `.git/fresh_stack_world_suites_t208_2026-12-30.log`), torn down with `down -v`. Closes the T-208 caveat that the 323-check fresh-stack figure predated its test. Default dev-stack runner unchanged at 8 suites / 267 checks. Docs: TEST_RESULTS (326), SECURITY.md guild section. No code change.
 

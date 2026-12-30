@@ -37,6 +37,10 @@
 .PARAMETER MapPath
     Map URL passed to the server. Defaults to LandingBasin; a packaged build can use /Game/Maps/LandingBasin.
 
+.PARAMETER Rendered
+    Omit -nullrhi so the server and clients run with the real renderer (UMG/HUD ticks, shaders,
+    GPU). Default is headless (-nullrhi), unchanged. Windowed 640x480, three processes.
+
 .EXAMPLE
     pwsh -File Tools/build-tools/multiplayer_harness.ps1 -ClientCount 2 -RunSeconds 60
 #>
@@ -48,6 +52,7 @@ param(
     [string]$ExePath,
     [string]$CookedLogsPath,
     [string]$MapPath = 'LandingBasin',
+    [switch]$Rendered,
     # A cold start after a full cook measured ~10 s to bind, but a busy machine is slower.
     # Generous by default: waiting longer costs nothing, whereas aborting early wastes the run.
     [int]$ServerStartTimeoutSeconds = 180
@@ -94,7 +99,8 @@ Start-Sleep -Seconds 2
 Remove-Item $serverLog -Force -ErrorAction SilentlyContinue
 foreach ($l in $clientLogs) { Remove-Item $l -Force -ErrorAction SilentlyContinue }
 
-$commonArgs = @('-log', '-nullrhi', '-unattended', '-nosound', '-windowed', '-ResX=640', '-ResY=480')
+$commonArgs = @('-log', '-unattended', '-nosound', '-windowed', '-ResX=640', '-ResY=480')
+if (-not $Rendered) { $commonArgs += '-nullrhi' }
 
 Write-Host "== Starting listen server on 7777 ==" -ForegroundColor Cyan
 $serverArgs = @("`"${MapPath}?Listen`"", '-port=7777', '-lfautotest', '-lfephemeralidentity') + $commonArgs + @("-abslog=$serverLog")
