@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 2026-12-30 - postscript: HUD tick/toast logs prove the code path only - widgets were invisible before T-212 (T-213)
+- Other agent T-212 (`b356b1f`): all 12 all-C++ UMG widgets rendered an empty spacer because the tree was built in `NativeConstruct` after UE 5.7 `RebuildWidget` had taken the root; fixed by building it in `NativeOnInitialized`.
+- T-205/T-209/T-211 rendered logs (`LF HUD: first tick ...`, `respawn toast shown (Aether Beacon)` / `(basin landing site)`) show the HUD object ticked and `ShowRespawnToast` ran - not that the toast text was visible pixels. The audits now carry a postscript saying so.
+- Owed: rendered visual re-verification (HUD-on capture / toast on screen) after T-212 and a rebuild.
+
 ## 2026-12-30 - UI render fix: all 12 UMG widgets were invisible; HUD capture; kiosk mesh, crystal/bloom, fog, macro terrain (T-212)
 - **Root cause (KI-046):** every all-C++ `ULF*Widget` built its tree in `NativeConstruct()`, but UE 5.7 `UUserWidget::RebuildWidget()` (UserWidget.cpp:1179) takes `WidgetTree->RootWidget` **before** `OnWidgetRebuilt()` calls `NativeConstruct()` (:1223), so it saw null and returned an empty `SSpacer` — HUD, main menu, inventory, map, chat, crafting, social, character sheet, settlement, mission, trade and settings never rendered, while their objects still ticked and API probes passed. Fix: renamed the 12 widgets' `NativeConstruct()` override to `NativeOnInitialized()` (called from `Initialize()` at :175, before `RebuildWidget`).
 - Verified: exe **16:44:24**; dev-exe `-lfvisualqa` (`.git/lfqa_env10.log`) 6 full-frame 1280×720 shots — `LFQA_06_spawn_hud.png` shows the HUD (Ferrite Shard, Health/Stamina, Level, Credits, NEXT WORLD EVENT, Survey Scanner, Sites charted, Heading, OBJECTIVES, Next contract, loaded seq, controls); headless 0 recoveries / authority 19/0 / demolish 3/0 (`.git/art_ground_test4.log`); 2-client 100 s harness **27/27 PASS** (`.git/harness_art3.md`).

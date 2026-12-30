@@ -53,3 +53,7 @@ always passed `-nullrhi`, where UMG never ticks. This adds a `-Rendered` switch 
   cause was not investigated.
 - The default headless path of the harness was not re-run after this edit; the switch only
   appends `-nullrhi` when `-Rendered` is absent (the default args array is otherwise unchanged).
+
+## Postscript (17:05) - the UMG widgets were invisible until T-212
+
+After these runs the other agent found (T-212, commit `b356b1f`) that all 12 UMG widgets were rendering an empty spacer: their trees were built in `NativeConstruct`, which runs *after* `UUserWidget::RebuildWidget` has already taken `WidgetTree->RootWidget` (UE 5.7), so the object ticked and the probes/booleans worked but nothing was visible on screen. T-212 moves the tree build to `NativeOnInitialized`. So this audit's `respawn toast shown` / `first tick` log evidence proves the **HUD code path** ran (`ShowRespawnToast(true)` called on the ticking widget), not that the toast text was pixels on screen. A rendered re-verification after the T-212 fix is owed; do not read this as a visible-pixel confirmation.
