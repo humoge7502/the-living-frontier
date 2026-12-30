@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 2026-12-30 - clean-path packaged test: the package runs from a directory outside the repo (T-202)
+- Copied the full T-199 package (0.82 GB, exe 13:59:24, pak 14:36:34) to `C:\Users\shubh\lf_clean_test_131`; the copied exe SHA-256 `74DD7C86...` matches `Dist\Windows`.
+- From that copy: packaged headless self-check **authority 18/0 then 19/0, build 4/0 (seq 2413), demolish 3/0, discovery 3/0**, 0 fatal/ensure, 0 repo-path references; account E2E with fresh `clean131-b2d6ef504c@...` -> `char_a85b7a833421`, seq 1->2, **RESULT PASS**, exit 0, 0 repo-path references.
+- Limits: same machine/user/local Nakama; a path-independence copy test, not a clean-OS install; copy carried the package Saved folder; -nullrhi, no audio listening. Audit `Documentation/AUDITS/2026-12-30-clean-path-package-test.md`.
+
 ## 2026-12-30 - respawn-toast runtime probe: log line added, still not observed in headless harness (T-201)
 - `LFGameHUDWidget.cpp`: include `LFGameplay.h` and log `LF HUD: respawn toast shown (...)` from `ShowRespawnToast` (diagnostic only).
 - Build Both OK: Editor 191.27 s, Game 64.42 s, exe **15:00:47**. 2-client harness `.git/harness_r131.md`: **27/27 PASS** (authority 19/0, all wires/panel probes).
