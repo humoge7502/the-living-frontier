@@ -15,7 +15,7 @@
 //   Integration/nakama_guild_smoke.mjs          (53 checks)  Frontier Guilds (create/join/leave/kick/info/list)
 //   Integration/nakama_characters_smoke.mjs     (22 checks)
 //   Integration/nakama_missions_smoke.mjs        (11 checks)
-//   Security/nakama_authorization_probe.mjs     (14 checks)
+//   Security/nakama_authorization_probe.mjs     (22 checks)
 // The world suite (Tests/Integration/nakama_world_smoke.mjs) asserts that the world document
 // starts absent and rewrites it, so it is opt-in (--world). Run it against a fresh stack
 // (CI does: the compose stack is disposable there) or after backing up lf_world.

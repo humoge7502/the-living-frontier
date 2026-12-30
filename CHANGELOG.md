@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-12-30 - authorization probe: guild cross-account isolation checks (14 -> 22), fresh-stack --world 11 suites / 323 checks (T-198B)
+- `Tests/Security/nakama_authorization_probe.mjs` gains 8 guild checks: account A creates a guild; account B cannot create or join with account A's private character (`character_not_found`); account B joins A's guild as its own character (2 members); a member cannot kick the leader (`not_leader`); B leaves (not disbanded); B leaving again is `not_in_guild`; A (last member) leaving disbands the guild so no test state is left behind. Probe -> **22 passed, 0 failed**.
+- Default runner: **8 suites, 264 checks, 0 failed** (probe 22). Fresh isolated stack `lfci2` `--world`: **11 suites, 323 checks, 0 failed** (`.git/fresh_stack_world_suites_guilds_probe_2026-12-30.log`), stack torn down with `down -v`. Docs: runner header, TEST_RESULTS, SECURITY_REPORT (probe 22 + guild cross-account row). No backend code change.
+
 ## 2026-12-30 - packaged candidate refreshed on the terrain/art world: exe 13:59:24 / pak 14:36:34 (T-199)
 - `Dist\Windows` repackaged from the tree at `d28d075`: packaged exe **13:59:24** (the same binary as the T-194 2-client 27/27 and T-196 15-client 27/27 runs), `LivingFrontier-Windows.pak` **14:36:34**, 13 audio assets re-cooked 14:36:14-17. Previous package kept as `Dist\Windows_2026-12-30_1430_1430_prev`.
 - Packaged headless self-check (`.git/pkg179_headless.log`): authority 18/0 then 19/0, build 4/0 (seq 2370), demolish 3/0, discovery 3/0 (A-C, D skipped), Aether Bloom began/ended, First Light + Foothold, **0 fatal/ensure**. Account E2E (`.git/pkg179_account.log`): fresh account, create Pathfinder, save seq 1 -> 2, **RESULT PASS**. Visual QA (`.git/pkg179_visualqa.log`): exit 0, 5 PNGs 14:43:25-14:43:39, meanLuma 94.1-98.0, distinct4bit 127-214.

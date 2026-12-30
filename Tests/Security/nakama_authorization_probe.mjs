@@ -15,6 +15,9 @@
 //   9. account B cannot buy with account A's character as the buyer (character_not_found)
 //  10. account B cannot cancel account A's listing (not_seller)
 //  11. account A can cancel its own listing (refunded) - state left clean
+//  12. account A creates a guild; account B cannot create/join with account A's character
+//  13. account B joins A's guild as its own character; a member cannot kick the leader
+//  14. account B leaves; leaving again is not_in_guild; A (last member) leaving disbands the guild
 //
 // Usage: node Tests/Security/nakama_authorization_probe.mjs [base_url] [server_key]
 // Exit 0 only when every check passes.
@@ -186,6 +189,52 @@ async function main() {
     check('account A cancels its own listing (refunded, state left clean)',
       cancelOwn?.ok === true && cancelOwn?.status === 'cancelled' && cancelOwn?.refunded === 1,
       JSON.stringify(cancelOwn).slice(0, 140));
+
+    // 13-20. Frontier Guilds cross-account isolation (2026-12-30)
+    // A guild's membership checks are account-scoped: B cannot use A's character, and only the
+    // guild leader may kick. The guild is disbanded at the end so no test state is left behind.
+    const guildId = 'gld_authprobe_' + hex(8);
+    const guildTag = ('AP' + hex(3).toUpperCase()).slice(0, 5);
+    const guildCreate = await playerA.call('lf_guild_create', {
+      guildId, name: 'Auth Probe Guild', tag: guildTag, characterId: charId,
+    });
+    check('account A creates a guild', guildCreate?.ok === true && guildCreate?.applied === true,
+      JSON.stringify(guildCreate).slice(0, 140));
+
+    const guildForeignChar = await playerB.call('lf_guild_create', {
+      guildId: 'gld_authprobe_b_' + hex(6), name: 'Foreign Guild', tag: ('BQ' + hex(3).toUpperCase()).slice(0, 5),
+      characterId: privateAChar,
+    });
+    check('account B cannot create a guild with account A\'s character',
+      guildForeignChar?.ok === false && guildForeignChar?.error === 'character_not_found',
+      JSON.stringify(guildForeignChar).slice(0, 140));
+
+    const guildJoinForeign = await playerB.call('lf_guild_join', { guildId, characterId: privateAChar });
+    check('account B cannot join with account A\'s character',
+      guildJoinForeign?.ok === false && guildJoinForeign?.error === 'character_not_found',
+      JSON.stringify(guildJoinForeign).slice(0, 140));
+
+    const guildJoinOwn = await playerB.call('lf_guild_join', { guildId, characterId: charId });
+    check('account B joins A\'s guild with its own character (2 members)',
+      guildJoinOwn?.ok === true && guildJoinOwn?.memberCount === 2, JSON.stringify(guildJoinOwn).slice(0, 140));
+
+    const guildKickAsMember = await playerB.call('lf_guild_kick', { guildId, targetUserId: authA.userId });
+    check('a member cannot kick the guild leader',
+      guildKickAsMember?.ok === false && guildKickAsMember?.error === 'not_leader',
+      JSON.stringify(guildKickAsMember).slice(0, 140));
+
+    const guildLeaveB = await playerB.call('lf_guild_leave', { guildId });
+    check('account B leaves the guild', guildLeaveB?.ok === true && guildLeaveB?.left === true && guildLeaveB?.disbanded === false,
+      JSON.stringify(guildLeaveB).slice(0, 140));
+
+    const guildLeaveAgain = await playerB.call('lf_guild_leave', { guildId });
+    check('account B cannot leave a guild it is no longer in',
+      guildLeaveAgain?.ok === false && guildLeaveAgain?.error === 'not_in_guild',
+      JSON.stringify(guildLeaveAgain).slice(0, 140));
+
+    const guildLeaveA = await playerA.call('lf_guild_leave', { guildId });
+    check('account A leaves last -> guild disbanded (state left clean)',
+      guildLeaveA?.ok === true && guildLeaveA?.disbanded === true, JSON.stringify(guildLeaveA).slice(0, 140));
 
     playerA.close();
     playerB.close();
