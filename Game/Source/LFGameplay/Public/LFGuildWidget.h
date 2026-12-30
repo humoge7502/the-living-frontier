@@ -78,6 +78,19 @@ public:
 	/** JSON payload for lf_guild_kick (leader only; the backend re-validates everything). */
 	static FString BuildKickPayload(const FString& GuildId, const FString& TargetUserId);
 
+	/** Test hook (client probe): fills the form fields and runs the matching button handler. */
+	void ProbeRunAction(const FString& Action, const FString& Arg1, const FString& Arg2);
+
+	/** Test hook: the current status line / MY GUILD block text. */
+	FString ProbeGetStatus() const;
+	FString ProbeGetMyGuildText() const;
+
+	/**
+	 * Test hook (headless probe): UMG widgets do not tick under -nullrhi, so the probe pumps the
+	 * backend reply inbox itself; in a rendered session NativeTick does this every frame.
+	 */
+	void ProbePumpReplies();
+
 private:
 	UFUNCTION() void OnCreateClicked();
 	UFUNCTION() void OnJoinClicked();

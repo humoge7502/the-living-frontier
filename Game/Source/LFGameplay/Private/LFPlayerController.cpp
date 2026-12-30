@@ -565,6 +565,11 @@ bool ALFPlayerController::IsGuildPanelOpen() const
 	return GuildWidget && GuildWidget->IsPanelOpen();
 }
 
+ULFGuildWidget* ALFPlayerController::GetGuildWidget() const
+{
+	return GuildWidget;
+}
+
 bool ALFPlayerController::ServerBackendRpc_Validate(int32 InRequestId, const FString& InRpcId, const FString& InJsonPayload)
 {
 	// Frontier Guilds (lf_guild_*) and Frontier Exchange (lf_market_*) only. The backend validates
@@ -584,7 +589,12 @@ bool ALFPlayerController::ServerBackendRpc_Validate(int32 InRequestId, const FSt
 			break;
 		}
 	}
-	return bAllowed && InJsonPayload.Len() <= 512;
+	const bool bOk = bAllowed && InJsonPayload.Len() <= 512;
+	if (!bOk)
+	{
+		UE_LOG(LogLFGameplay, Warning, TEXT("LF BackendRpc: validation refused %s (%d chars)"), *InRpcId, InJsonPayload.Len());
+	}
+	return bOk;
 }
 
 namespace
@@ -623,6 +633,8 @@ void ALFPlayerController::ServerBackendRpc_Implementation(int32 InRequestId, con
 	// NOTE: local name cannot be 'Character' - APlayerController already has a member with that name.
 	ALivingFrontierCharacter* PawnCharacter = Cast<ALivingFrontierCharacter>(GetPawn());
 	ULFPersistenceComponent* Persistence = PawnCharacter ? PawnCharacter->GetPersistence() : nullptr;
+	UE_LOG(LogLFGameplay, Log, TEXT("LF BackendRpc: request %d %s for pawn %s (persistence %s)"),
+		InRequestId, *InRpcId, *GetNameSafe(PawnCharacter), Persistence ? TEXT("present") : TEXT("MISSING"));
 	if (!Persistence)
 	{
 		ClientBackendReply(InRequestId, false, FString());
@@ -704,6 +716,7 @@ void ALFPlayerController::ServerBackendRpc_Implementation(int32 InRequestId, con
 
 void ALFPlayerController::ClientBackendReply_Implementation(int32 InRequestId, bool bTransportOk, const FString& InJsonPayload)
 {
+	UE_LOG(LogLFGameplay, Log, TEXT("LF BackendRpc: reply %d transport=%s (%d chars)"), InRequestId, bTransportOk ? TEXT("ok") : TEXT("failed"), InJsonPayload.Len());
 	FLFBackendReply Reply;
 	Reply.RequestId = InRequestId;
 	Reply.bTransportOk = bTransportOk;

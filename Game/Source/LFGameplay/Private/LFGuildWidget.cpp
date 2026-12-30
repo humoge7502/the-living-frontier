@@ -389,12 +389,11 @@ void ULFGuildWidget::OnCreateClicked()
 		SetStatus(TEXT("Enter a tag of 2-5 letters or digits (e.g. LF)."));
 		return;
 	}
+	// No local character-id check: the client copy of the persistence component never knows this
+	// character's backend id (the server owns the Nakama session), so it is empty on remote
+	// clients. ServerBackendRpc overwrites characterId with the server-side value before the
+	// backend call, and answers not_ready while the character is still loading.
 	const FString CharacterId = GetLocalCharacterId();
-	if (CharacterId.IsEmpty())
-	{
-		SetStatus(TEXT("Your character is not loaded yet."));
-		return;
-	}
 	const FString GuildId = MakeGuildId(Tag, FGuid::NewGuid().ToString(EGuidFormats::Digits).Left(12));
 	bMutationInFlight = true;
 	SetStatus(TEXT("Creating guild..."));
@@ -419,12 +418,8 @@ void ULFGuildWidget::OnJoinClicked()
 		SetStatus(FString::Printf(TEXT("No guild with tag %s in the directory - press Refresh."), *Tag));
 		return;
 	}
+	// characterId may be empty on a remote client; the server overwrites it (see OnCreateClicked).
 	const FString CharacterId = GetLocalCharacterId();
-	if (CharacterId.IsEmpty())
-	{
-		SetStatus(TEXT("Your character is not loaded yet."));
-		return;
-	}
 	bMutationInFlight = true;
 	SetStatus(FString::Printf(TEXT("Joining %s..."), *Tag));
 	SendGuildRpc(TEXT("lf_guild_join"), BuildJoinPayload(*GuildId, CharacterId), TEXT("join"));
@@ -772,4 +767,47 @@ FString ULFGuildWidget::BuildLeavePayload(const FString& GuildId)
 	TSharedPtr<FJsonObject> Payload = MakeShared<FJsonObject>();
 	Payload->SetStringField(TEXT("guildId"), GuildId);
 	return SerializeJsonObject(Payload);
+}
+
+void ULFGuildWidget::ProbeRunAction(const FString& Action, const FString& Arg1, const FString& Arg2)
+{
+	if (Action == TEXT("create"))
+	{
+		if (NameInput) { NameInput->SetText(FText::FromString(Arg1)); }
+		if (TagInput) { TagInput->SetText(FText::FromString(Arg2)); }
+		OnCreateClicked();
+	}
+	else if (Action == TEXT("join"))
+	{
+		if (JoinTagInput) { JoinTagInput->SetText(FText::FromString(Arg1)); }
+		OnJoinClicked();
+	}
+	else if (Action == TEXT("leave"))
+	{
+		OnLeaveClicked();
+	}
+	else if (Action == TEXT("kick"))
+	{
+		if (KickIndexInput) { KickIndexInput->SetText(FText::FromString(Arg1)); }
+		OnKickClicked();
+	}
+	else if (Action == TEXT("refresh"))
+	{
+		OnRefreshClicked();
+	}
+}
+
+void ULFGuildWidget::ProbePumpReplies()
+{
+	DispatchReplies();
+}
+
+FString ULFGuildWidget::ProbeGetStatus() const
+{
+	return StatusText ? StatusText->GetText().ToString() : FString();
+}
+
+FString ULFGuildWidget::ProbeGetMyGuildText() const
+{
+	return MyGuildText ? MyGuildText->GetText().ToString() : FString();
 }

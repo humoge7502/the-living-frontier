@@ -15,6 +15,7 @@
 #include "LFClientSettings.h"
 #include "LFChatRelay.h"
 #include "LFGameHUDWidget.h"
+#include "LFGuildWidget.h"
 #include "LFGameplay.h"
 #include "LFLandingHUD.h"
 #include "LFMissionComponent.h"
@@ -846,6 +847,110 @@ void ALFAutoTestReporter::Tick(float DeltaSeconds)
 						UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest CLIENT: MISSION PROBE FAILED - mission panel did not close."));
 					}
 				}
+			}
+		}
+		// Frontier Guilds probe (T-233): opens the real panel with G and drives its own Create and
+		// Leave buttons against the backend from a REMOTE client. This is the path that uses the
+		// server-side identity patch (the client never knows its character id) and the
+		// ClientBackendReply inbox; it runs after every panel probe (33 s) and finishes by 48 s.
+		if (GuildProbeStage < 6)
+		{
+			GuildProbeElapsed += DeltaSeconds;
+			ALFPlayerController* GuildPC = Cast<ALFPlayerController>(UGameplayStatics::GetPlayerController(this, 0));
+			ULFGuildWidget* GuildWidget = GuildPC ? GuildPC->GetGuildWidget() : nullptr;
+			if (GuildWidget)
+			{
+				// UMG widgets do not tick under -nullrhi (KI-031-era finding: the headless harness
+				// never ticks UMG), so the probe pumps the backend reply inbox itself.
+				GuildWidget->ProbePumpReplies();
+			}
+			if (GuildProbeStage == 0 && GuildProbeElapsed >= 36.f)
+			{
+				GuildProbeStage = 1;
+				// 5-char tag [A-Z0-9]: "Q" + 4 hex digits, unique per probe run.
+				GuildProbeTag = FString::Printf(TEXT("Q%s"), *FGuid::NewGuid().ToString(EGuidFormats::Digits).Left(4).ToUpper());
+				if (GuildPC)
+				{
+					GuildPC->ToggleGuild();
+				}
+			}
+			else if (GuildProbeStage == 1 && GuildProbeElapsed >= 38.5f)
+			{
+				GuildProbeStage = 2;
+				if (GuildPC && GuildPC->IsGuildPanelOpen() && GuildWidget)
+				{
+					UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest CLIENT: guild probe PASS - guild panel opened (G)."));
+					// Clear any guild left over from an aborted earlier run before creating one.
+					GuildWidget->ProbeRunAction(TEXT("leave"), FString(), FString());
+				}
+				else
+				{
+					UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest CLIENT: GUILD PROBE FAILED - guild panel did not open."));
+					GuildProbeStage = 6;
+				}
+			}
+			else if (GuildProbeStage == 2 && GuildProbeElapsed >= 41.f)
+			{
+				GuildProbeStage = 3;
+				if (GuildWidget)
+				{
+					GuildWidget->ProbeRunAction(TEXT("create"), TEXT("Probe Guild"), GuildProbeTag);
+					UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest CLIENT: guild probe: create requested (tag %s)."), *GuildProbeTag);
+				}
+			}
+			else if (GuildProbeStage == 3 && GuildProbeElapsed >= 43.5f)
+			{
+				GuildProbeStage = 4;
+				if (GuildWidget)
+				{
+					const FString Status = GuildWidget->ProbeGetStatus();
+					const FString MyGuild = GuildWidget->ProbeGetMyGuildText();
+					const bool bCreated = Status.Contains(TEXT("Guild created")) && MyGuild.Contains(FString::Printf(TEXT("[%s]"), *GuildProbeTag));
+					if (bCreated)
+					{
+						UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest CLIENT: guild probe PASS - create round trip (status '%s')."), *Status);
+					}
+					else
+					{
+						UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest CLIENT: GUILD PROBE FAILED - create round trip (status '%s' my guild '%s')."), *Status, *MyGuild.Left(80));
+					}
+					if (Status.Contains(TEXT("Guild created")))
+					{
+						// Always clean up a guild this probe created, pass or fail.
+						GuildWidget->ProbeRunAction(TEXT("leave"), FString(), FString());
+						UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest CLIENT: guild probe: leave requested."));
+					}
+					else
+					{
+						GuildProbeStage = 6;
+					}
+				}
+			}
+			else if (GuildProbeStage == 4 && GuildProbeElapsed >= 46.f)
+			{
+				GuildProbeStage = 5;
+				if (GuildWidget)
+				{
+					const FString Status = GuildWidget->ProbeGetStatus();
+					const FString MyGuild = GuildWidget->ProbeGetMyGuildText();
+					if (Status.Contains(TEXT("left the guild")) && MyGuild.Contains(TEXT("Not in a guild")))
+					{
+						UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest CLIENT: guild probe PASS - leave round trip (status '%s')."), *Status);
+					}
+					else
+					{
+						UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest CLIENT: GUILD PROBE FAILED - leave round trip (status '%s' my guild '%s')."), *Status, *MyGuild.Left(80));
+					}
+				}
+			}
+			else if (GuildProbeStage == 5 && GuildProbeElapsed >= 47.f)
+			{
+				GuildProbeStage = 6;
+				if (GuildPC && GuildPC->IsGuildPanelOpen())
+				{
+					GuildPC->ToggleGuild();
+				}
+				UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest CLIENT: guild probe complete."));
 			}
 		}
 		TickAccumulator += DeltaSeconds;

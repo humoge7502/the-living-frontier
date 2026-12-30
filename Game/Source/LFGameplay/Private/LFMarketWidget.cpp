@@ -399,12 +399,11 @@ void ULFMarketWidget::OnListClicked()
 		SetStatus(TEXT("Price must be a whole number from 1 to 1000000000."));
 		return;
 	}
+	// No local character-id check: the client copy of the persistence component never knows this
+	// character's backend id (the server owns the Nakama session), so it is empty on remote
+	// clients. ServerBackendRpc overwrites characterId with the server-side value before the
+	// backend call, and answers not_ready while the character is still loading.
 	const FString CharacterId = GetLocalCharacterId();
-	if (CharacterId.IsEmpty())
-	{
-		SetStatus(TEXT("Your character is not loaded yet."));
-		return;
-	}
 	const FString ListingId = MakeListingId(FGuid::NewGuid().ToString(EGuidFormats::Digits).Left(12));
 	bMutationInFlight = true;
 	SetStatus(FString::Printf(TEXT("Listing %s x%d for %d credits..."), *ItemId, Count, Price));
@@ -424,12 +423,8 @@ void ULFMarketWidget::OnBuyClicked()
 		return;
 	}
 	const FListing& Listing = BrowseListings[Index - 1];
+	// buyerCharacterId may be empty on a remote client; the server overwrites it.
 	const FString CharacterId = GetLocalCharacterId();
-	if (CharacterId.IsEmpty())
-	{
-		SetStatus(TEXT("Your character is not loaded yet."));
-		return;
-	}
 	bMutationInFlight = true;
 	SetStatus(FString::Printf(TEXT("Buying %s x%d for %d credits..."), *Listing.ItemId, Listing.Count, Listing.Price));
 	SendMarketRpc(TEXT("lf_market_buy"), BuildBuyPayload(Listing.ListingId, Listing.SellerUserId, CharacterId), TEXT("buy"));

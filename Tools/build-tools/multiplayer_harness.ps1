@@ -500,6 +500,17 @@ $results['World event chat announcement'] = [pscustomobject]@{
     Detail = if ($eventChatBegin) { 'world event announced in the chat relay as FRONTIER' }
              else { 'no FRONTIER world-event line found in the chat relay log' }
 }
+# Frontier Guilds panel round trip (T-233): each remote client opens the real panel with G and
+# drives its own Create + Leave buttons against the backend through ServerBackendRpc.
+$guildCreate = Select-String -InputObject $clientAll -Pattern 'guild probe PASS - create round trip' -Quiet
+$guildLeave = Select-String -InputObject $clientAll -Pattern 'guild probe PASS - leave round trip' -Quiet
+$guildFail = Select-String -InputObject $clientAll -Pattern 'GUILD PROBE FAILED' -Quiet
+$results['Guild panel create/leave round trip'] = [pscustomobject]@{
+    Pass = ($guildCreate -and $guildLeave -and -not $guildFail)
+    Detail = if ($guildCreate -and $guildLeave) { 'guild probe PASS - create + leave round trip on the remote clients' }
+             elseif ($guildFail) { 'GUILD PROBE FAILED - see client logs' }
+             else { 'guild probe did not report' }
+}
 # --- Report ---
 Write-Host ""
 Write-Host "== RESULTS ==" -ForegroundColor Cyan

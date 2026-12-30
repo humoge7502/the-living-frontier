@@ -774,6 +774,7 @@ void ULFPersistenceComponent::CallBackendRpc(const FString& RpcId, const FString
 {
 	if (!NakamaClient || !NakamaClient->IsAuthenticated())
 	{
+		UE_LOG(LogLFGameplay, Warning, TEXT("CallBackendRpc %s refused for %s: no authenticated Nakama client"), *RpcId, *CharacterId);
 		if (OnDone) { OnDone(false, FString()); }
 		return;
 	}

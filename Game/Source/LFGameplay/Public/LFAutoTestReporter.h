@@ -421,6 +421,15 @@ private:
 	float HudScaleProbeElapsed = 0.f;
 	int32 HudScaleProbeStage = 0;
 
+	/**
+	 * Client-side Frontier Guilds probe (T-233): opens the real guild panel (G), drives its own
+	 * Create and Leave buttons against the backend through ServerBackendRpc and checks the panel
+	 * text. Stage 0..6 (6 = done or aborted).
+	 */
+	float GuildProbeElapsed = 0.f;
+	int32 GuildProbeStage = 0;
+	FString GuildProbeTag;
+
 	float TickAccumulator = 0.f;
 
 	/**

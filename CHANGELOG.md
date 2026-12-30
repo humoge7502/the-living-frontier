@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 2026-12-31 - remote-client guild/market buttons fixed + client guild probe (T-235)
+- **Bug**: guild/market mutation handlers read `CharacterId` from the client copy of `ULFPersistenceComponent`, which is disabled by design and never knows it -> on REMOTE clients Create/Join/List/Buy refused with `Your character is not loaded yet.` (only the listen host worked). Removed the 4 local guards; the server already overwrites `characterId`/`buyerCharacterId` (T-223) and answers `not_ready` while loading.
+- Diagnostics: `ServerBackendRpc` request/reply/validation logs + `CallBackendRpc` refusal warning.
+- Client probe (LFAutoTestReporter, stages 36-47 s) opens the real guild panel with G and drives its own Create + Leave buttons on BOTH remote clients; `ULFGuildWidget` probe hooks incl. `ProbePumpReplies` (UMG does not tick under -nullrhi). New harness gate `Guild panel create/leave round trip` -> **28 gates**.
+- Verified exe 01:32:40: 2-client harness **28/28, all checks passed** (`.git/harness_guildprobe3.md`: both clients `Guild created: Probe Guild [Q86D7]/[Q20C7]` then `You left the guild... disbanded`); automation 15/15 (`.git/automation_probe2.log`); `-lfvisualqa` 19 shots (`.git/lfqa_probe.log`). Audit `Documentation/AUDITS/2026-12-31-remote-client-guild-probe.md`.
+
 ## 2026-12-31 - packaged candidate on exe 00:37:13 (T-232 guild kick): packaged harness 27/27, 19-shot visual QA (T-234)
 - `Dist\Windows` repackaged: exe **00:37:13** (SHA-256 `0E3348DF9570CC6E4883EC49B315A292C835C0BE1A786A6F3ACCDD1B4FB0187D` = dev exe), pak **00:57:48**, 13 audio re-cooked ~00:57:41. Previous package kept as `Dist\Windows_2026-12-31_0055_prev`.
 - Packaged headless (`.git/pkg234_headless.log`): authority 18/0 then 19/0, build 4/0 (seq 2595), demolish 3/0, discovery 3/0, Aether Bloom, First Light + Foothold, 0 fatal/ensure. Account E2E (`.git/pkg234_account.log`): `pkg234-c057df82e1@...` -> `char_3a9e171f087c`, seq 1->2, **RESULT PASS**.
