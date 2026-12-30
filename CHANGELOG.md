@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 2026-12-31 - release checklist row 2 truth-sync: art/presentation status updated for T-212/T-217/T-225 (T-236)
+- Row 2 now records the T-212 invisible-UMG fix (all 12 widgets render), `SM_VendorTerminal` kiosk mesh replacing the box kiosks + floating sign cubes, lowered crystal emission, stronger fog; T-217 HUD outline/two-line legend, all-panel capture and image review; T-225 dark input fields. Still NOT MET - stylized prototype (KI-011/043/045).
+
 ## 2026-12-31 - remote-client guild/market buttons fixed + client guild probe (T-235)
 - **Bug**: guild/market mutation handlers read `CharacterId` from the client copy of `ULFPersistenceComponent`, which is disabled by design and never knows it -> on REMOTE clients Create/Join/List/Buy refused with `Your character is not loaded yet.` (only the listen host worked). Removed the 4 local guards; the server already overwrites `characterId`/`buyerCharacterId` (T-223) and answers `not_ready` while loading.
 - Diagnostics: `ServerBackendRpc` request/reply/validation logs + `CallBackendRpc` refusal warning.
