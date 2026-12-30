@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-12-31 - Unreal automation re-run on the current code (editor build 02:22:39): 15/15 Success (T-243)
+- `UnrealEditor-Cmd ... "-ExecCmds=Automation RunTests LivingFrontier; Quit" -unattended -nullrhi -nosplash -nopause`: **Found 15 automation tests, 15 Success / 0 Fail**, TEST COMPLETE exit 0, 54.1 s (`.git/automation_r147b.log`).
+- The first attempt used `Start-Process -ArgumentList`, which dropped the quotes around ExecCmds; the editor sat at "Ready to start automation" ~13 min with no tests found. Killed; the `&` call operator rerun kept the quotes and finished in 54 s.
+
 ## 2026-12-31 - follow-up probe on the frame-time shift: GPU not clock-throttled; machine on battery (T-242)
 - GPU sampled during a rendered `-lfvisualqa` capture: SM clock 2600-2720 MHz (max 3090), power 26-32 W, 45-51 C, util 44-55 %; idle 40 C/9.8 W. Same D3D12 adapter (RTX 5050) chosen in the fast T-229 and slow T-241 logs.
 - Machine is on battery (Win32_Battery discharging, 23 % -> 20 %, Balanced plan). CPU clock not informative (WMI reports 2500 = max nominal). Battery-mode CPU behaviour is a candidate but unconfirmed; cause still undetermined, no code change.
