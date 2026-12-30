@@ -43,6 +43,7 @@ const HIGH_CREDITS = parseInt(process.env.LF_OPS_HIGH_CREDITS || '1000000', 10);
 const HIGH_TRADE = parseInt(process.env.LF_OPS_HIGH_TRADE || '50000', 10);
 const HIGH_TRANSFER = parseInt(process.env.LF_OPS_HIGH_TRANSFER || '100000', 10);
 const HIGH_PENDING = parseInt(process.env.LF_OPS_HIGH_PENDING || '100000', 10);
+const HIGH_LISTING = parseInt(process.env.LF_OPS_HIGH_LISTING || '50000', 10);
 
 function sql(query) {
   const result = spawnSync('docker', ['compose', 'exec', '-T', PG_SERVICE, 'psql', '-U', PG_USER, '-d', PG_DB, '-t', '-A', '-c', query], {
@@ -95,6 +96,7 @@ try {
       (SELECT count(*)::int FROM storage WHERE collection='lf_transfer') AS transfers,
       (SELECT count(*)::int FROM storage WHERE collection='lf_world' AND key='world_main') AS world_docs,
       (SELECT count(*)::int FROM storage WHERE collection='lf_chat' AND key='chat_main') AS chat_docs,
+      (SELECT count(*)::int FROM storage WHERE collection='lf_market') AS market_listings,
       (SELECT count(*)::int FROM lf_audit_log) AS audit_rows
   ) t;`)[0] || {};
   L.push('## Overview');
@@ -105,6 +107,7 @@ try {
     ['credit transfers (lf_transfer)', fmt(num(overview.transfers))],
     ['world documents (lf_world/world_main)', fmt(num(overview.world_docs))],
     ['chat archive (lf_chat/chat_main)', fmt(num(overview.chat_docs))],
+    ['market listings (lf_market)', fmt(num(overview.market_listings))],
     ['audit log rows (lf_audit_log)', fmt(num(overview.audit_rows))],
   ]));
   L.push('');
@@ -204,13 +207,45 @@ try {
   }
   L.push('');
 
+  // --- Frontier Exchange market (2026-12-30) --------------------------------
+  const marketStatus = sqlJson(`SELECT coalesce(json_agg(t),'[]'::json) FROM (
+    SELECT coalesce(value->>'status','(none)') AS status, count(*)::int AS n,
+           coalesce(sum((value->>'price')::bigint),0)::bigint AS sum_price,
+           coalesce(sum((value->>'count')::bigint),0)::bigint AS sum_count
+    FROM storage WHERE collection='lf_market' GROUP BY 1 ORDER BY n DESC
+  ) t;`);
+  L.push('## Frontier Exchange market - listings by status');
+  L.push('');
+  L.push(table(['Status', 'Count', 'Sum price', 'Sum item count'], marketStatus.map((s) => [
+    s.status, fmt(num(s.n)), fmt(num(s.sum_price)), fmt(num(s.sum_count)),
+  ])));
+  L.push('');
+  const openListings = sqlJson(`SELECT coalesce(json_agg(t),'[]'::json) FROM (
+    SELECT value->>'listingId' AS listing_id, value->>'itemId' AS item_id,
+           (value->>'count')::int AS count, (value->>'price')::bigint AS price,
+           value->>'sellerCharacterId' AS seller_char, (value->>'createdAt')::bigint AS created_at
+    FROM storage WHERE collection='lf_market' AND value->>'status'='open'
+    ORDER BY (value->>'price')::bigint DESC NULLS LAST, listing_id LIMIT ${limit}
+  ) t;`);
+  L.push(`## Open listings, highest price first (top ${limit})`);
+  L.push('');
+  if (openListings.length) {
+    L.push(table(['Listing', 'Item', 'Count', 'Price', 'Seller character', 'Created (epoch)'], openListings.map((m) => [
+      m.listing_id, m.item_id, fmt(num(m.count)), fmt(num(m.price)), m.seller_char, m.created_at,
+    ])));
+  } else {
+    L.push('No open listings.');
+  }
+  L.push('');
+
   // --- Heuristic flags ------------------------------------------------------
   const flags = sqlJson(`SELECT json_agg(t) FROM (
     SELECT
       (SELECT count(*)::int FROM storage WHERE collection='lf_character' AND (value->>'credits')::bigint >= ${HIGH_CREDITS}) AS high_credit_chars,
       (SELECT count(*)::int FROM storage WHERE collection='lf_trade' AND value->>'status'='accepted' AND greatest((value->>'giveCredits')::bigint,(value->>'requestCredits')::bigint) >= ${HIGH_TRADE}) AS large_accepted_trades,
       (SELECT count(*)::int FROM storage WHERE collection='lf_trade' AND value->>'status'='pending' AND greatest((value->>'giveCredits')::bigint,(value->>'requestCredits')::bigint) >= ${HIGH_PENDING}) AS large_pending_trades,
-      (SELECT count(*)::int FROM storage WHERE collection='lf_transfer' AND (value->>'amount')::bigint >= ${HIGH_TRANSFER}) AS large_transfers
+      (SELECT count(*)::int FROM storage WHERE collection='lf_transfer' AND (value->>'amount')::bigint >= ${HIGH_TRANSFER}) AS large_transfers,
+      (SELECT count(*)::int FROM storage WHERE collection='lf_market' AND value->>'status'='open' AND (value->>'price')::bigint >= ${HIGH_LISTING}) AS large_open_listings
   ) t;`)[0] || {};
   L.push('## Heuristic review flags (thresholds via env)');
   L.push('');
@@ -219,6 +254,7 @@ try {
     ['accepted trades with give/request >=', fmt(HIGH_TRADE), fmt(num(flags.large_accepted_trades))],
     ['pending trades with give/request >=', fmt(HIGH_PENDING), fmt(num(flags.large_pending_trades))],
     ['transfers with amount >=', fmt(HIGH_TRANSFER), fmt(num(flags.large_transfers))],
+    ['open market listings with price >=', fmt(HIGH_LISTING), fmt(num(flags.large_open_listings))],
   ]));
   L.push('');
   L.push('Flags are simple thresholds over stored values; they say "look at this", not "cheating".');

@@ -85,4 +85,4 @@ Integrity rules enforced server-side:
   cancel any time; a sold listing is closed permanently).
 - Per-account rate limiting on market RPCs is not implemented (same as the trade RPCs).
 - Pricing is unconstrained gameplay-wise (any price in 1..1e9) — no economy tuning data yet.
-- Listings are not exposed in `Tools/build-tools/ops_report.mjs` (the audit log rows are).
+- Listings ARE now exposed read-only in `Tools/build-tools/ops_report.mjs` (added later on 2026-12-30, T-185): overview count, listings by status, highest-priced open listings, and a `LF_OPS_HIGH_LISTING` review flag. No moderation actions (remove/ban) exist for listings.

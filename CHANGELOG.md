@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 2026-12-30 - ops report: Frontier Exchange market visibility (T-185)
+- `Tools/build-tools/ops_report.mjs` (read-only operator audit over docker compose postgres): overview row `market listings (lf_market)`; new section **Frontier Exchange market - listings by status** (count / sum price / sum item count for open, sold, cancelled) and **Open listings, highest price first (top N)** (listing id, item, count, price, seller character, created epoch); new review flag `open market listings with price >=` threshold via env `LF_OPS_HIGH_LISTING` (default 50000). Verified on the dev stack: exit 0, 17 listing records (9 cancelled, 7 sold, 1 open — the open one is a leftover from the first failed auth-probe run, a throwaway account), flags table shows the new row. Docs: market audit limit updated. Limits: read-only review aid, no listing moderation actions.
+
 ## 2026-12-30 - security probe: market cross-account isolation checks (T-184)
 - `Tests/Security/nakama_authorization_probe.mjs` grows from 8 to **14 checks**: account A saves a second character id that exists only on A; account B cannot list items from it (`character_not_found`); account A lists its own item; account B cannot buy with account A's character as the buyer (`character_not_found`); account B cannot cancel account A's listing (`not_seller`); account A cancels its own listing (refunded, state left clean). First run caught a test-setup bug (B had saved the same character id in its own namespace, so B's own list legitimately succeeded) — fixed by using an A-only id; re-run **14 passed, 0 failed**.
 - `node Tests/run_backend_suites.mjs` -> **7 suites, 187 checks, 0 failed**. Docs updated (TEST_RESULTS, SECURITY_REPORT, market audit). No backend code change.
