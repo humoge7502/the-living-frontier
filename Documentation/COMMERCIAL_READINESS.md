@@ -8,7 +8,7 @@ results. It does not override `RELEASE_CHECKLIST.md` (release gates) or `KNOWN_I
 
 - A playable PC vertical slice (one region, "Landing Basin") running on a local listen server:
   explore, harvest, scan/survey (12 discovery sites + journal/lore), craft (Survey Scanner, Field
-  Medkit), build/demolish (Habitat, Aether Beacon with respawn anchor), 7-contract chain, 2
+  Medkit), build/demolish (Habitat, Aether Beacon with respawn anchor), 8-contract chain, 2
   rotating world events, creatures (grazer herd, predator), day cycle, 2 supply kiosks, credits,
   progression, 2-party trade, chat + private messages, guilds backend + panel, player market
   backend + panel, account sign-in/pilot creation.
@@ -25,7 +25,7 @@ results. It does not override `RELEASE_CHECKLIST.md` (release gates) or `KNOWN_I
 | Area | State | Gap |
 |---|---|---|
 | Visual fidelity | Stylized low-poly prototype; art pass in progress | Production-grade art, animation, VFX, clouds/weather (KI-011, KI-043, KI-045) |
-| Content volume | 1 region, 2 structure types, 2 creatures, 7 contracts | Premium playtime: more regions/creatures/building/economy depth |
+| Content volume | 1 region, 2 structure types, 2 creatures, 8 contracts | Premium playtime: more regions/creatures/building/economy depth |
 | Audio | Synthesized placeholder set, never verified by ear | Production audio, mixing, verified playback |
 | Platform | Windows Development exe only | Shipping configuration, installer, clean-machine test |
 | Dedicated server | Blocked (KI-007) | Source-built engine or server-capable build for real hosted play |

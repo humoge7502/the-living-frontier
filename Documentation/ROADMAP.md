@@ -17,7 +17,7 @@ in [`TASK_REGISTRY.md`](TASK_REGISTRY.md), with release gates in
 | 5 Creatures / ecology | grazer herd (wander/feed/sleep/flee/regroup/herd alarm), predator (patrol/chase/feed/sleep), predation + respawn | Verified via runtime logs/harness; no animation hooks |
 | 6 Settlement building | habitat + Aether Beacon placement, cost, ownership, demolish + half refund, persistence, territory registry | Partial — no storage/power/processing/members |
 | 7 Economy | credits, harvest bounty, kiosk sinks, two-party trade escrow, **Frontier Exchange market backend + in-game panel (P, T-223)**, economyRevision guard, audit log | Core verified |
-| 8 Missions / narrative | 7-contract Frontier Contracts chain, discovery lore, survey completion bonus, settlement founding announcements | Verified (server-side completion, persisted) |
+| 8 Missions / narrative | 8-contract Frontier Contracts chain, discovery lore, survey completion bonus, settlement founding announcements | Verified (server-side completion, persisted) |
 | 9 Social | global chat relay + archive + local mute + `/tell` private messages + `/reply` + PM HUD toast, trade panel, social panel, **Frontier Guilds backend + in-game panel (G, T-220; kick T-232)** | Partial — no party system, friends list, guild chat channel or moderation UI |
 | 10 Combat | predator attacks, damage, health regen, medkit, respawn | Minimal (survival-loop combat only) |
 | 11 World events | Aether Bloom / Salvage Rush rotation, persisted schedule, chat announcements, HUD countdown | Verified |

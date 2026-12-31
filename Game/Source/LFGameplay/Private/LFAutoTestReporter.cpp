@@ -2317,7 +2317,7 @@ void ALFAutoTestReporter::RunDiscoverySelfCheck()
 			TArray<FString> WithPrereqs = SavedMissions;
 			TArray<FString> Prereqs = {
 				TEXT("mission_first_light"), TEXT("mission_foothold"), TEXT("mission_cartographer"),
-				TEXT("mission_frontier_steward"), TEXT("mission_long_survey"), TEXT("mission_beacon_of_hope")
+				TEXT("mission_frontier_steward"), TEXT("mission_long_survey"), TEXT("mission_deep_survey"), TEXT("mission_beacon_of_hope")
 			};
 			for (const FString& Id : Prereqs)
 			{
@@ -2387,7 +2387,7 @@ void ALFAutoTestReporter::RunDiscoverySelfCheck()
 			TArray<FString> WithPrereqsG = SavedMissionsG;
 			TArray<FString> PrereqsG = {
 				TEXT("mission_first_light"), TEXT("mission_foothold"), TEXT("mission_cartographer"),
-				TEXT("mission_frontier_steward"), TEXT("mission_long_survey")
+				TEXT("mission_frontier_steward"), TEXT("mission_long_survey"), TEXT("mission_deep_survey")
 			};
 			for (const FString& Id : PrereqsG)
 			{

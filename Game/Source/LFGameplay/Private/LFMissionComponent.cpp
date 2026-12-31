@@ -48,7 +48,14 @@ const TArray<FLFMissionDef>& ULFMissionComponent::GetMissionDefs()
 			[](const ALivingFrontierCharacter* C) { return C && C->GetDiscoveryCount() >= 5 && C->GetProgressionLevel() >= 5; }
 		},
 		{
-			TEXT("mission_beacon_of_hope"), TEXT("Beacon of Hope"), TEXT("Build an Aether Beacon"), TEXT("mission_long_survey"), 120, 250,
+			// T-252: a deeper survey step between The Long Survey and the Aether Beacon contract;
+			// with 12 authored sites now in the basin, 8 is two thirds of the survey without
+			// demanding the full completion (that stays The Whole Basin's job).
+			TEXT("mission_deep_survey"), TEXT("Deep Survey"), TEXT("Survey 8 discovery sites"), TEXT("mission_long_survey"), 130, 220,
+			[](const ALivingFrontierCharacter* C) { return C && C->GetDiscoveryCount() >= 8; }
+		},
+		{
+			TEXT("mission_beacon_of_hope"), TEXT("Beacon of Hope"), TEXT("Build an Aether Beacon"), TEXT("mission_deep_survey"), 120, 250,
 			[](const ALivingFrontierCharacter* C)
 			{
 				if (!C)
