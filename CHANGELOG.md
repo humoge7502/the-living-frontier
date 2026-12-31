@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 2026-12-31 - 5-minute 2-client soak PASS on exe 02:22:39; very slow client welcome (T-244)
+- `soak_test.ps1 -Minutes 5 -ClientCount 2 -SampleSeconds 30` on exe **02:22:39**: **PASS** (`.git/soak_r147.md`) - 10 samples, 3 processes at every sample, 2/2 clients welcomed, **0 fatal/ensure** on server and clients, working set 1014.6 -> 1023.5 MB (+8.9 MB; peak 1024.3 MB), DB 14.60 MB unchanged, storage rows 2893 -> 2893, characters 1478 -> 1478.
+- Anomaly: first sample at t=234 s; the server start + client welcome took ~200 s (previous soaks ~28 s; total 521 s). Sampling covered t=234..521 s. Consistent with the slow machine state on battery (T-241/T-242); not investigated further.
+- Limits: -nullrhi memory only, no gameplay probes; audit `Documentation/AUDITS/2026-12-31-soak-t239.md`.
+
 ## 2026-12-31 - Unreal automation re-run on the current code (editor build 02:22:39): 15/15 Success (T-243)
 - `UnrealEditor-Cmd ... "-ExecCmds=Automation RunTests LivingFrontier; Quit" -unattended -nullrhi -nosplash -nopause`: **Found 15 automation tests, 15 Success / 0 Fail**, TEST COMPLETE exit 0, 54.1 s (`.git/automation_r147b.log`).
 - The first attempt used `Start-Process -ArgumentList`, which dropped the quotes around ExecCmds; the editor sat at "Ready to start automation" ~13 min with no tests found. Killed; the `&` call operator rerun kept the quotes and finished in 54 s.
