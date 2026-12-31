@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-12-31 - KI-052 closed: 2-client harness back to 30/30 after the star-dome collision fix + the art pass's 19:19 map rebuild (T-253)
+- 2-client 100 s harness on exe 19:12 + cook 19:20: **30/30 gates PASS** (`.git/harness_ki052_b.md`), authority self-check 17/18 passed 0 failed, 0 `recovered pawn` lines, server log `LFBlockoutGenerator: landing basin spawned (seed 1337) + workbench + creatures; 12 discovery sites.` - the 19:19 art-pass map rebuild restored the blockout generator and the star-dome `NO_COLLISION_ASSETS` fix (re-imported 19:0x, cooked) removed the Z~70,098 depenetration.
+- KI-052 moved to Resolved in `KNOWN_ISSUES.md`. Audit `Documentation/AUDITS/2026-12-31-ki052-star-dome-collision.md`.
+
 ## 2026-12-31 - KI-052 root cause found and fixed in the tree: star dome box collider (T-253)
 - Root cause of the 20/30 harness (KI-052): the art pass's new `SM_StarDome` (1 m sphere spawned as `LF_StarDome` at scale x700) received the standard BOX collider from `import_assets.py` -> a 1,400 m cube over the basin; client pawns were depenetrated to Z~70,098 at spawn and `ServerInteract` hit `StaticMeshActor_1` instead of the node.
 - Fix (working tree, uncommitted with the art WIP): `NO_COLLISION_ASSETS = {"SM_StarDome", "SM_DustMote"}` in `Art/Source/import_assets.py`; the rebuild loop now removes collisions and leaves them empty (log `collision left EMPTY for <name> (sky/particle mesh, KI-052)`). Re-import exit 0 (15 meshes, terrain still COMPLEX_AS_SIMPLE ok=True simple=0, `.git/import_ki052.log`); cook exit 0, 0 errors, `SM_StarDome.uasset` 19:17 (`.git/cook_ki052.log`).
