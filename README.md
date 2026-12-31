@@ -14,6 +14,7 @@ Original persistent-world sci-fi exploration / survival / civilization-building 
 > (KI-007) and the packaged build has not been tested on a clean machine - not production-ready.
 > See `CURRENT_STATUS.md`, `Documentation/KNOWN_ISSUES.md` and `Documentation/RELEASE_CHECKLIST.md`
 > for exactly what is and is not done. Build/run/test/package commands: [BUILD_AND_RUN.md](BUILD_AND_RUN.md).
+> Registers: `Documentation/IP_REGISTER.md` (IP/provenance), `RISK_REGISTER.md`, `COMMERCIAL_READINESS.md`, `ACQUISITION_DATA_ROOM_INDEX.md`, `ASSET_LICENCES.md`.
 > Honest scope: PC vertical slice first -> small multiplayer -> persistent world -> scale by measurement.
 > We do **not** attempt a simultaneous global photoreal MMO. Architecture is designed to scale into one.
 
