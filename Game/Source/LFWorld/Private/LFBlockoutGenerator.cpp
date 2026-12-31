@@ -207,6 +207,16 @@ void ALFBlockoutGenerator::BeginPlay()
 		{ TEXT("Site_Quiet_Monolith"), TEXT("Quiet Monolith"),
 		  TEXT("A single black slab, taller than the survey mast. Every instrument aimed at it reports the same temperature as the observer's hand."),
 		  225.f, 14200.f },
+		// T-250: three more authored sites, same voice and basin flat zone (r <= 205 m).
+		{ TEXT("Site_Ember_Causeway"), TEXT("Ember Causeway"),
+		  TEXT("A causeway of fitted stone runs arrow-straight for sixty paces, then stops mid-basin as if the ground it crossed had been removed. Its joints still hold a faint warmth no survey has explained."),
+		  0.f, 12200.f },
+		{ TEXT("Site_Lantern_Grove"), TEXT("Lantern Grove"),
+		  TEXT("The trees here carry pale nodules that brighten as dusk falls. A cut nodule keeps glowing for days, and the grazers will not graze beneath these boughs at all."),
+		  320.f, 6500.f },
+		{ TEXT("Site_Tidefall_Grotto"), TEXT("Tidefall Grotto"),
+		  TEXT("A collapsed sinkhole that breathes cool air. On the far wall fossil ripples mark a shoreline where there has been no standing water for an age."),
+		  170.f, 19000.f },
 	};
 
 	int32 SpawnedSiteCount = 0;

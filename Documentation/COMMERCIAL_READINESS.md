@@ -7,7 +7,7 @@ results. It does not override `RELEASE_CHECKLIST.md` (release gates) or `KNOWN_I
 ## 1. What a publisher/investor can actually see today
 
 - A playable PC vertical slice (one region, "Landing Basin") running on a local listen server:
-  explore, harvest, scan/survey (9 discovery sites + journal/lore), craft (Survey Scanner, Field
+  explore, harvest, scan/survey (12 discovery sites + journal/lore), craft (Survey Scanner, Field
   Medkit), build/demolish (Habitat, Aether Beacon with respawn anchor), 7-contract chain, 2
   rotating world events, creatures (grazer herd, predator), day cycle, 2 supply kiosks, credits,
   progression, 2-party trade, chat + private messages, guilds backend + panel, player market
