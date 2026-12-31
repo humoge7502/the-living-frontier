@@ -67,9 +67,13 @@ void ULFSettingsWidget::NativeOnInitialized()
 	AddText(TEXT("SETTINGS"), 24, FLinearColor(0.85f, 0.95f, 1.f));
 
 	AddText(TEXT("CONTROLS"), 13, FLinearColor(0.95f, 0.9f, 0.55f));
-	AddText(TEXT("WASD move   |   Mouse look   |   Shift sprint   |   Space jump"), 12, FLinearColor(0.86f, 0.92f, 0.96f));
-	AddText(TEXT("E interact   |   F scan   |   B build   |   X demolish"), 12, FLinearColor(0.86f, 0.92f, 0.96f));
-	AddText(TEXT("J archive   |   T trade   |   H medkit   |   Enter chat   |   Esc settings"), 12, FLinearColor(0.86f, 0.92f, 0.96f));
+	// Kept in sync with the HUD's F1 controls overlay (T-246/T-247): single-space separators and
+	// <= 69 chars per line so the auto-sized panel does not widen (it has no text wrap).
+	AddText(TEXT("WASD move | Mouse look | Shift sprint | Ctrl crouch | Space jump"), 12, FLinearColor(0.86f, 0.92f, 0.96f));
+	AddText(TEXT("E interact | F scan | H medkit | B build | Shift+B Beacon | X demolish"), 12, FLinearColor(0.86f, 0.92f, 0.96f));
+	AddText(TEXT("I inventory | M map | C crafting | O players | G guilds | K character"), 12, FLinearColor(0.86f, 0.92f, 0.96f));
+	AddText(TEXT("N settlements | L contracts | J archive | T trade | P exchange"), 12, FLinearColor(0.86f, 0.92f, 0.96f));
+	AddText(TEXT("Enter chat | Esc settings | F1 controls overlay"), 12, FLinearColor(0.86f, 0.92f, 0.96f));
 	AddText(TEXT("PANEL SHORTCUTS (rebindable)"), 13, FLinearColor(0.95f, 0.9f, 0.55f));
 	PanelShortcutText = AddText(FString(), 12, FLinearColor(0.86f, 0.92f, 0.96f));
 	PanelKeyStatusText = AddText(TEXT("Click a shortcut button, then press the new key (Esc cancels)."), 12, FLinearColor(0.8f, 0.95f, 0.85f));

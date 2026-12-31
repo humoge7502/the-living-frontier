@@ -49,3 +49,30 @@ HUD scale.
   over-shoulder camera but worth a human look).
 - No human play/feel pass (unchanged from T-246).
 - `Dist\Windows` (exe 02:22:39) still predates T-246/T-247; repackage owed.
+
+## Addendum — exe 15:05:33 (T-248: settings controls list synced; marker observed in LFQA_14)
+
+- **Settings CONTROLS list synced with the HUD (T-248).** `LFSettingsWidget.cpp` still carried the
+  pre-T-246 three-line controls legend (no crouch, no Shift+B, no guilds/market/social/sheet/
+  settlements/contracts, no F1). Replaced with five lines in single-space pipe format, each
+  <= 69 characters so the auto-sized (non-wrapping) settings panel keeps its width:
+  `WASD move | Mouse look | Shift sprint | Ctrl crouch | Space jump`,
+  `E interact | F scan | H medkit | B build | Shift+B Beacon | X demolish`,
+  `I inventory | M map | C crafting | O players | G guilds | K character`,
+  `N settlements | L contracts | J archive | T trade | P exchange`,
+  `Enter chat | Esc settings | F1 controls overlay`.
+- **Verified on exe 15:05:33:** Build Both OK; `-lfvisualqa` 20 shots exit 0 (`.git/lfqa_hud10.log`)
+  — `LFQA_14_settings.png` transcribes all five lines and the SETTINGS panel is fully inside the
+  frame (not clipped top/bottom); Unreal automation 15/15 Success (`.git/automation_hud4.log`);
+  2-client 100 s harness **30/30 gates PASS** (`.git/harness_hud3.md`), authority 18 passed /
+  0 failed. `LFQA_06_spawn_hud.png` reticle pixels confirmed again in this run (bright 2x2 centre
+  luma 239 inside a dark ~6x5 patch luma 87-101 at x 637-642, y 357-362).
+- **Marker seen in a rendered frame.** `LFQA_14_settings.png` shows the T-247 target-marker pill
+  reading `Habitat` at the projected position of a habitat structure along the capture camera's
+  aim — dimmed behind the translucent settings panel (HUD z-order 10, panels above), which also
+  shows the marker can sit near the top-centre world-event banner when the traced object is far
+  away and high on screen. First rendered evidence of the marker; a clean unobstructed marker
+  frame is still owed.
+- The settings panel's "PANEL SHORTCUTS" summary still uses its own names (O social, K sheet,
+  L missions) while the controls list says O players / K character / L contracts - same panel,
+  two vocabularies (cosmetic, noted by the image review; not changed here).
