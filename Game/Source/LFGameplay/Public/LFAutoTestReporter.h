@@ -417,6 +417,10 @@ private:
 	float MissionProbeElapsed = 0.f;
 	int32 MissionProbeStage = 0;
 
+	/** Client-side HUD controls-overlay probe: simulated F1 key tap, open then closed check. Stage 0..3. */
+	float HudHelpProbeElapsed = 0.f;
+	int32 HudHelpProbeStage = 0;
+
 	/** Client-side accessibility probe: HUD scale 1.0 -> 1.3 -> 1.0 applied to the live HUD widget. */
 	float HudScaleProbeElapsed = 0.f;
 	int32 HudScaleProbeStage = 0;

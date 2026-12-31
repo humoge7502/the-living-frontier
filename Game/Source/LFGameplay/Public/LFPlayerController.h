@@ -142,6 +142,10 @@ public:
 	void CloseMarket();
 	bool IsMarketPanelOpen() const;
 
+	/** HUD controls overlay (F1): toggles the full key reference on the local HUD widget. */
+	void ToggleHudHelp();
+	bool IsHudHelpOpen() const;
+
 	/**
 	 * Re-reads the panel shortcuts stored in [LFControls] (FLFClientSettings::GetPanelKey) and
 	 * rebinds the local key bindings (inventory / map / crafting / social / character sheet /

@@ -380,6 +380,10 @@ void ALFPlayerController::SetupInputComponent()
 		InputComponent->BindAction(TEXT("Chat"), IE_Pressed, this, &ALFPlayerController::ToggleChat);
 		InputComponent->BindAction(TEXT("ChatEscape"), IE_Pressed, this, &ALFPlayerController::HandleEscape);
 		BindPanelShortcutKeys();
+		// F1: the HUD controls overlay. A fixed engine key (not rebindable, not stored in the
+		// panel-shortcut table), so a player who has rebound every panel key can still find
+		// the key reference from the one-line hint the HUD always shows.
+		InputComponent->BindKey(EKeys::F1, IE_Pressed, this, &ALFPlayerController::ToggleHudHelp);
 	}
 }
 
@@ -1231,6 +1235,33 @@ void ALFPlayerController::CloseInventory()
 bool ALFPlayerController::IsInventoryPanelOpen() const
 {
 	return InventoryWidget && InventoryWidget->IsPanelOpen();
+}
+
+void ALFPlayerController::ToggleHudHelp()
+{
+	if (!IsLocalController())
+	{
+		return;
+	}
+	if (ALFLandingHUD* Hud = Cast<ALFLandingHUD>(GetHUD()))
+	{
+		if (ULFGameHUDWidget* HudWidget = Hud->GetHUDWidget())
+		{
+			HudWidget->ToggleControlsHelp();
+		}
+	}
+}
+
+bool ALFPlayerController::IsHudHelpOpen() const
+{
+	if (const ALFLandingHUD* Hud = Cast<ALFLandingHUD>(GetHUD()))
+	{
+		if (const ULFGameHUDWidget* HudWidget = Hud->GetHUDWidget())
+		{
+			return HudWidget->IsControlsHelpOpen();
+		}
+	}
+	return false;
 }
 
 void ALFPlayerController::ToggleMap()

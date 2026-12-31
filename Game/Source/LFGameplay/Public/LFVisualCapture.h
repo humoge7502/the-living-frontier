@@ -23,7 +23,8 @@ enum class ELFCapturePanel : uint8
 	Chat,
 	MainMenu,
 	Guild,
-	Market
+	Market,
+	ControlsHelp
 };
 
 /**

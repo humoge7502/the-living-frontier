@@ -6,8 +6,12 @@
 #include "Components/Border.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
+#include "Components/HorizontalBox.h"
+#include "Components/HorizontalBoxSlot.h"
+#include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
+#include "Components/VerticalBoxSlot.h"
 #include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/ConfigCacheIni.h"
@@ -27,22 +31,114 @@
 
 namespace
 {
-	UTextBlock* MakeLabel(UWidgetTree* Tree, UVerticalBox* Parent, const FString& InitialText)
+	/**
+	 * Width of the left HUD column in UMG logical pixels: every panel body and every bar is
+	 * this wide, and panel text wraps at this width, so the three panels share one right edge.
+	 * 380 was chosen after the T-246 visual review: at 280 the font-16 lines wrapped every
+	 * ~22 characters (Craft the Survey Scanner took four lines).
+	 */
+	constexpr float LFBarWidth = 380.f;
+
+	UTextBlock* MakeText(UWidgetTree* Tree, const FString& InitialText, int32 FontSize)
 	{
 		UTextBlock* Text = Tree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
 		Text->SetText(FText::FromString(InitialText));
 		FSlateFontInfo Font = Text->GetFont();
-		Font.Size = 22;
-		// 1px dark glyph outline: the labels sit directly over bright sky, pale props and lit
-		// terrain and washed out in the T-212/T-215 visual reviews. An outline keeps them
-		// legible without a screen-sized translucent backing panel (see the note above).
+		Font.Size = FontSize;
+		// 1px dark glyph outline: labels can sit over bright sky, pale props and lit terrain.
 		Font.OutlineSettings.OutlineSize = 1;
 		Font.OutlineSettings.OutlineColor = FLinearColor(0.f, 0.f, 0.f, 0.85f);
 		Text->SetFont(Font);
 		Text->SetColorAndOpacity(FSlateColor(FLinearColor::White));
 		Text->SetShadowOffset(FVector2D(1.5f, 1.5f));
+		return Text;
+	}
+
+	UTextBlock* MakeLabel(UWidgetTree* Tree, UPanelWidget* Parent, const FString& InitialText, int32 FontSize = 18)
+	{
+		UTextBlock* Text = MakeText(Tree, InitialText, FontSize);
 		Parent->AddChild(Text);
 		return Text;
+	}
+
+	/** Adds a child to a vertical box with a bottom gap and left alignment. */
+	UVerticalBoxSlot* AddRow(UVerticalBox* Box, UWidget* Child, float BottomPad)
+	{
+		if (UVerticalBoxSlot* RowSlot = Cast<UVerticalBoxSlot>(Box->AddChild(Child)))
+		{
+			RowSlot->SetPadding(FMargin(0.f, 0.f, 0.f, BottomPad));
+			RowSlot->SetHorizontalAlignment(HAlign_Left);
+			return RowSlot;
+		}
+		return nullptr;
+	}
+
+	/** Dark translucent panel with a vertical body; appended to the HUD column. */
+	UBorder* MakePanel(UWidgetTree* Tree, UVerticalBox* Column, UVerticalBox*& OutBody)
+	{
+		UBorder* Panel = Tree->ConstructWidget<UBorder>(UBorder::StaticClass());
+		Panel->SetBrushColor(FLinearColor(0.015f, 0.03f, 0.05f, 0.62f));
+		Panel->SetPadding(FMargin(12.f, 8.f));
+		Panel->SetHorizontalAlignment(HAlign_Left);
+		Panel->SetVerticalAlignment(VAlign_Top);
+		if (UVerticalBoxSlot* PanelSlot = Cast<UVerticalBoxSlot>(Column->AddChild(Panel)))
+		{
+			PanelSlot->SetPadding(FMargin(0.f, 0.f, 0.f, 6.f));
+			PanelSlot->SetHorizontalAlignment(HAlign_Left);
+		}
+		OutBody = Tree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
+		// Fixed content width: without it each panel auto-sized to its own longest line and the
+		// column had ragged right edges (T-246 visual review).
+		USizeBox* BodyBox = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass());
+		BodyBox->SetWidthOverride(LFBarWidth);
+		BodyBox->SetContent(OutBody);
+		Panel->SetContent(BodyBox);
+		return Panel;
+	}
+
+	/**
+	 * A track + fill bar of fixed logical width. The fill is a UBorder inside a small canvas
+	 * whose width is set fractionally each tick by SetBarFill - no dependence on the engine's
+	 * default progress-bar style, which is a light gray brush that washed out on these panels.
+	 * Returns the fill border.
+	 */
+	UBorder* MakeBar(UWidgetTree* Tree, UVerticalBox* Parent, float Height,
+		const FLinearColor& TrackColor, const FLinearColor& FillColor)
+	{
+		USizeBox* Box = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass());
+		Box->SetWidthOverride(LFBarWidth);
+		Box->SetHeightOverride(Height);
+		AddRow(Parent, Box, 5.f);
+
+		UCanvasPanel* Canvas = Tree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass());
+		Box->SetContent(Canvas);
+
+		UBorder* Track = Tree->ConstructWidget<UBorder>(UBorder::StaticClass());
+		Track->SetBrushColor(TrackColor);
+		if (UCanvasPanelSlot* TrackSlot = Canvas->AddChildToCanvas(Track))
+		{
+			TrackSlot->SetAnchors(FAnchors(0.f, 0.f));
+			TrackSlot->SetOffsets(FMargin(0.f, 0.f, LFBarWidth, Height));
+		}
+
+		UBorder* Fill = Tree->ConstructWidget<UBorder>(UBorder::StaticClass());
+		Fill->SetBrushColor(FillColor);
+		if (UCanvasPanelSlot* FillSlot = Canvas->AddChildToCanvas(Fill))
+		{
+			FillSlot->SetAnchors(FAnchors(0.f, 0.f));
+			FillSlot->SetOffsets(FMargin(0.f, 0.f, LFBarWidth, Height));
+			FillSlot->SetZOrder(1);
+		}
+		return Fill;
+	}
+
+	void SetBarFill(UBorder* Fill, float Height, float Fraction)
+	{
+		if (UCanvasPanelSlot* FillSlot = Fill ? Cast<UCanvasPanelSlot>(Fill->Slot) : nullptr)
+		{
+			const float Clamped = FMath::Clamp(Fraction, 0.f, 1.f);
+			FillSlot->SetOffsets(FMargin(0.f, 0.f, LFBarWidth * Clamped, Height));
+		}
 	}
 }
 
@@ -71,6 +167,9 @@ void ULFGameHUDWidget::ApplyHudScaleNow()
 	AppliedHudScale = GetHudScale();
 	SetRenderTransformPivot(FVector2D(0.f, 0.f));
 	SetRenderScale(FVector2D(AppliedHudScale, AppliedHudScale));
+	// Re-place the anchored widgets for the new scale right away (the probe reads state in the
+	// same frame it applies the scale; waiting for the next tick would leave one frame off).
+	UpdateAnchoredLayout(LastLayoutSize, true);
 }
 
 void ULFGameHUDWidget::ApplySfxVolumeNow()
@@ -95,6 +194,54 @@ void ULFGameHUDWidget::ApplyHudScaleIfChanged()
 		SetRenderScale(FVector2D(Wanted, Wanted));
 	}
 }
+
+void ULFGameHUDWidget::UpdateAnchoredLayout(const FVector2D& LocalSize, bool bForce)
+{
+	if (LocalSize.X < 1.f || LocalSize.Y < 1.f)
+	{
+		return;
+	}
+	if (!bForce && LocalSize.Equals(LastLayoutSize, 0.5f) && FMath::IsNearlyEqual(LastLayoutScale, AppliedHudScale, 0.001f))
+	{
+		return;
+	}
+	LastLayoutSize = LocalSize;
+	LastLayoutScale = AppliedHudScale;
+
+	// The widget renders at AppliedHudScale around its top-left corner, so the logical canvas
+	// is the screen divided by the scale. Placing the anchored widgets in those logical pixels
+	// keeps them at the intended screen position for every scale (1.0 normal, 1.3 large).
+	const float S = FMath::Max(0.25f, AppliedHudScale);
+	const float LW = LocalSize.X / S;
+	const float LH = LocalSize.Y / S;
+
+	auto Place = [](UCanvasPanelSlot* Target, float X, float Y, float W, float H)
+	{
+		if (!Target)
+		{
+			return;
+		}
+		Target->SetAnchors(FAnchors(0.f, 0.f));
+		Target->SetAlignment(FVector2D(0.f, 0.f));
+		Target->SetAutoSize(false);
+		// Non-stretched canvas slots (SConstraintCanvas): Offset.Right/Bottom are the widget's
+		// SIZE in logical pixels and Offset.Left/Top is the position (minus alignment * size).
+		// Passing far-edge coordinates here made the controls overlay 1080 px wide and pinned
+		// to the bottom-right corner (T-246 second capture).
+		Target->SetOffsets(FMargin(X, Y, W, H));
+	};
+
+	// Interact prompt: bottom-centre, just above the lower edge.
+	Place(PromptSlot, (LW - 640.f) * 0.5f, LH - 100.f, 640.f, 44.f);
+	// World-event banner: top-centre.
+	Place(BannerSlot, (LW - 600.f) * 0.5f, 10.f, 600.f, 34.f);
+	// Discovery / respawn / private-message toast: upper-centre.
+	Place(ToastSlot, (LW - 760.f) * 0.5f, LH * 0.16f, 760.f, 140.f);
+	// Full-screen overlays: centred in the logical canvas.
+	Place(ControlsSlot, (LW - 800.f) * 0.5f, FMath::Max(8.f, (LH - 540.f) * 0.5f), 800.f, 540.f);
+	Place(ArchiveSlot, (LW - 820.f) * 0.5f, FMath::Max(8.f, (LH - 580.f) * 0.5f), 820.f, 580.f);
+}
+
 void ULFGameHUDWidget::NativeOnInitialized()
 {
 	Super::NativeOnInitialized();
@@ -102,135 +249,223 @@ void ULFGameHUDWidget::NativeOnInitialized()
 	UCanvasPanel* Root = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("RootCanvas"));
 	WidgetTree->RootWidget = Root;
 
-	// NOTE: a translucent UBorder behind the whole column was tried and reverted (T-216): the
-	// column auto-sizes to the longest legend line, so the backing became a screen-sized dark
-	// rectangle covering ~60% of the view. Contrast comes from the 1px glyph outline in
-	// MakeLabel instead.
-	UVerticalBox* Stats = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("StatsBox"));
-	if (UCanvasPanelSlot* StatsSlot = Cast<UCanvasPanelSlot>(Root->AddChild(Stats)))
+	// Left column: three compact dark panels + a shortcut hint. All top-left anchored, so the
+	// accessibility HUD scale grows it down/right exactly like the old HUD did.
+	UVerticalBox* Column = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("HudColumn"));
+	if (UCanvasPanelSlot* ColumnSlot = Cast<UCanvasPanelSlot>(Root->AddChild(Column)))
 	{
-		StatsSlot->SetAnchors(FAnchors(0.f, 0.f));
-		StatsSlot->SetOffsets(FMargin(24.f, 20.f, 0.f, 0.f));
-		StatsSlot->SetAutoSize(true);
+		ColumnSlot->SetAnchors(FAnchors(0.f, 0.f));
+		ColumnSlot->SetOffsets(FMargin(20.f, 14.f, 0.f, 0.f));
+		ColumnSlot->SetAutoSize(true);
 	}
 
-	FerriteText = MakeLabel(WidgetTree, Stats, TEXT("Ferrite Shard: 0"));
-	HealthText = MakeLabel(WidgetTree, Stats, TEXT("Health: 100 / 100"));
-	HealthText->SetColorAndOpacity(FSlateColor(FLinearColor(1.f, 0.55f, 0.5f)));
-	StaminaText = MakeLabel(WidgetTree, Stats, TEXT("Stamina: 100 / 100"));
-	StaminaText->SetColorAndOpacity(FSlateColor(FLinearColor(0.7f, 0.9f, 0.55f)));
-	LevelText = MakeLabel(WidgetTree, Stats, TEXT("Level 1 (0 XP)"));
-	LevelText->SetColorAndOpacity(FSlateColor(FLinearColor(0.7f, 0.9f, 1.f)));
-	CreditsText = MakeLabel(WidgetTree, Stats, TEXT("Credits: 0"));
-	CreditsText->SetColorAndOpacity(FSlateColor(FLinearColor(0.85f, 0.92f, 0.55f)));
-	// Dynamic world event banner (Aether Bloom); empty until the replicated flag turns on.
-	WorldEventText = MakeLabel(WidgetTree, Stats, FString());
-	WorldEventText->SetColorAndOpacity(FSlateColor(FLinearColor(1.f, 0.8f, 0.3f)));
-	ScannerText = MakeLabel(WidgetTree, Stats, TEXT("Survey Scanner: not crafted"));
+	// --- VITALS panel --------------------------------------------------------------
+	UVerticalBox* VitalsBody = nullptr;
+	MakePanel(WidgetTree, Column, VitalsBody);
 
-	// Journal progress. Shown even at 0/4 so a new player can see there is something to chart
-	// before they own the scanner - the objective should be visible before the tool exists.
-	JournalText = MakeLabel(WidgetTree, Stats, TEXT("Sites charted: 0"));
+	{
+		UHorizontalBox* HeaderRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
+		{
+			USizeBox* HeaderBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass());
+			HeaderBox->SetWidthOverride(LFBarWidth);
+			HeaderBox->SetContent(HeaderRow);
+			AddRow(VitalsBody, HeaderBox, 2.f);
+		}
+
+		LevelText = MakeText(WidgetTree, TEXT("LV 1  |  XP 0 / 100"), 19);
+		LevelText->SetColorAndOpacity(FSlateColor(FLinearColor(0.72f, 0.9f, 1.f)));
+		if (UHorizontalBoxSlot* SlotL = HeaderRow->AddChildToHorizontalBox(LevelText))
+		{
+			SlotL->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+			SlotL->SetHorizontalAlignment(HAlign_Left);
+		}
+		CreditsText = MakeText(WidgetTree, TEXT("CREDITS 0"), 19);
+		CreditsText->SetColorAndOpacity(FSlateColor(FLinearColor(0.95f, 0.85f, 0.45f)));
+		if (UHorizontalBoxSlot* SlotR = HeaderRow->AddChildToHorizontalBox(CreditsText))
+		{
+			SlotR->SetSize(FSlateChildSize(ESlateSizeRule::Automatic));
+			SlotR->SetHorizontalAlignment(HAlign_Right);
+		}
+	}
+
+	// XP bar: thin cyan line under the header row.
+	XpBarFill = MakeBar(WidgetTree, VitalsBody, 5.f,
+		FLinearColor(0.08f, 0.1f, 0.13f, 0.92f), FLinearColor(0.35f, 0.78f, 0.98f, 0.98f));
+
+	HealthText = MakeLabel(WidgetTree, VitalsBody, TEXT("HEALTH 100 / 100"), 16);
+	HealthText->SetColorAndOpacity(FSlateColor(FLinearColor(1.f, 0.62f, 0.58f)));
+	HealthBarFill = MakeBar(WidgetTree, VitalsBody, 12.f,
+		FLinearColor(0.08f, 0.09f, 0.11f, 0.92f), FLinearColor(0.92f, 0.3f, 0.26f, 0.98f));
+
+	StaminaText = MakeLabel(WidgetTree, VitalsBody, TEXT("STAMINA 100 / 100"), 16);
+	StaminaText->SetColorAndOpacity(FSlateColor(FLinearColor(0.72f, 0.9f, 0.6f)));
+	StaminaBarFill = MakeBar(WidgetTree, VitalsBody, 8.f,
+		FLinearColor(0.08f, 0.09f, 0.11f, 0.92f), FLinearColor(0.55f, 0.84f, 0.42f, 0.98f));
+
+	FerriteText = MakeLabel(WidgetTree, VitalsBody, TEXT("Ferrite 0  |  Medkit 0"), 16);
+	FerriteText->SetColorAndOpacity(FSlateColor(FLinearColor(0.95f, 0.96f, 0.98f)));
+
+	ScannerText = MakeLabel(WidgetTree, VitalsBody, TEXT("Scanner: not crafted"), 15);
+	ScannerText->SetColorAndOpacity(FSlateColor(FLinearColor(0.62f, 0.86f, 0.82f)));
+	ScannerText->SetAutoWrapText(true);
+	ScannerText->SetWrapTextAt(LFBarWidth);
+
+	// --- NAVIGATION panel ----------------------------------------------------------
+	UVerticalBox* NavBody = nullptr;
+	MakePanel(WidgetTree, Column, NavBody);
+
+	HeadingText = MakeLabel(WidgetTree, NavBody, TEXT("HEADING  N 000"), 16);
+	HeadingText->SetColorAndOpacity(FSlateColor(FLinearColor(0.78f, 0.88f, 0.98f)));
+
+	CompassText = MakeLabel(WidgetTree, NavBody, TEXT(""), 15);
+	CompassText->SetColorAndOpacity(FSlateColor(FLinearColor(0.7f, 0.8f, 0.9f)));
+	CompassText->SetAutoWrapText(true);
+	CompassText->SetWrapTextAt(LFBarWidth);
+
+	JournalText = MakeLabel(WidgetTree, NavBody, TEXT("SITES  0 charted"), 15);
 	JournalText->SetColorAndOpacity(FSlateColor(FLinearColor(0.55f, 0.95f, 0.85f)));
 
-	// Navigation line. The basin is large and the HUD gave no sense of direction at all: a player
-	// could see a beacon but not which way it lay, how far, or whether they were facing it.
-	CompassText = MakeLabel(WidgetTree, Stats, TEXT("Heading N 000"));
-	CompassText->SetColorAndOpacity(FSlateColor(FLinearColor(0.75f, 0.85f, 0.95f)));
+	// --- OBJECTIVES panel ----------------------------------------------------------
+	UVerticalBox* ObjectivesBody = nullptr;
+	MakePanel(WidgetTree, Column, ObjectivesBody);
 
-	// Onboarding checklist. A new player previously saw stats and a controls line but nothing
-	// telling them what to do first; these four steps are derived from the pawn's own replicated
-	// state, so they tick off as the loop is completed.
-	ObjectivesText = MakeLabel(WidgetTree, Stats, TEXT("OBJECTIVES"));
-	ObjectivesText->SetColorAndOpacity(FSlateColor(FLinearColor(0.75f, 0.9f, 0.7f)));
+	ObjectivesText = MakeLabel(WidgetTree, ObjectivesBody, TEXT("OBJECTIVES"), 15);
+	ObjectivesText->SetColorAndOpacity(FSlateColor(FLinearColor(0.78f, 0.92f, 0.74f)));
+	ObjectivesText->SetAutoWrapText(true);
+	ObjectivesText->SetWrapTextAt(LFBarWidth);
 
-	// Shows where the character's state came from, so a player (or QA) can tell at a glance
-	// whether this session is backed by the server or running purely in memory.
-	PersistText = MakeLabel(WidgetTree, Stats, FString());
-	PersistText->SetColorAndOpacity(FSlateColor(FLinearColor(0.6f, 0.75f, 0.8f)));
+	ContractText = MakeLabel(WidgetTree, ObjectivesBody, TEXT(""), 15);
+	ContractText->SetColorAndOpacity(FSlateColor(FLinearColor(0.96f, 0.86f, 0.55f)));
+	ContractText->SetAutoWrapText(true);
+	ContractText->SetWrapTextAt(LFBarWidth);
+	ContractText->SetVisibility(ESlateVisibility::Collapsed);
+
+	// --- Diagnostics + shortcut hint (no panel) -------------------------------------
+	// Persistence status: only shown when it is NOT the normal Ready state (offline/failed),
+	// or under -lfautotest (reporter present) where the sequence number is QA evidence. The old
+	// always-on "loaded seq N" line was flagged as debug text on the player-facing HUD.
+	PersistText = MakeLabel(WidgetTree, Column, FString(), 13);
+	PersistText->SetColorAndOpacity(FSlateColor(FLinearColor(0.55f, 0.72f, 0.78f)));
+	PersistText->SetVisibility(ESlateVisibility::Collapsed);
+
+	{
+		UBorder* HintPanel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
+		HintPanel->SetBrushColor(FLinearColor(0.015f, 0.03f, 0.05f, 0.55f));
+		HintPanel->SetPadding(FMargin(8.f, 3.f));
+		HintPanel->SetHorizontalAlignment(HAlign_Left);
+		HintPanel->SetVerticalAlignment(VAlign_Center);
+		if (UVerticalBoxSlot* HintSlot = Cast<UVerticalBoxSlot>(Column->AddChild(HintPanel)))
+		{
+			HintSlot->SetPadding(FMargin(0.f, 0.f, 0.f, 4.f));
+			HintSlot->SetHorizontalAlignment(HAlign_Left);
+		}
+		HintText = MakeLabel(WidgetTree, HintPanel, TEXT("[F1] Controls  |  [Esc] Settings  |  [Enter] Chat"), 14);
+		HintText->SetColorAndOpacity(FSlateColor(FLinearColor(0.72f, 0.78f, 0.84f)));
+	}
 
 	// Hidden until -lfautotest spawns the reporter; shows the replicated server counters.
-	NetTestText = MakeLabel(WidgetTree, Stats, FString());
+	NetTestText = MakeLabel(WidgetTree, Column, FString(), 18);
 	NetTestText->SetColorAndOpacity(FSlateColor(FLinearColor(0.4f, 0.9f, 1.f)));
 	NetTestText->SetVisibility(ESlateVisibility::Collapsed);
 
-	// Two lines: the single legend was ~215 characters and clipped at the right edge of a
-	// 1280x720 frame after "M map |" (T-212/T-215 visual reviews).
-	UTextBlock* Controls = MakeLabel(WidgetTree, Stats,
-	TEXT("WASD move | Mouse look | Shift sprint | Space jump | E interact | F scan | B build | Shift+B beacon | X demolish | H medkit | P exchange"));
-	Controls->SetColorAndOpacity(FSlateColor(FLinearColor(0.75f, 0.8f, 0.85f)));
-	UTextBlock* PanelControls = MakeLabel(WidgetTree, Stats,
-	TEXT("I inventory | M map | C crafting | O social | G guild | K sheet | N settlements | J archive | T trade | Enter chat | Esc settings"));
-	PanelControls->SetColorAndOpacity(FSlateColor(FLinearColor(0.75f, 0.8f, 0.85f)));
-
-	PromptText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("PromptText"));
-	{
-		FSlateFontInfo Font = PromptText->GetFont();
-		Font.Size = 26;
-		PromptText->SetFont(Font);
-	}
-	PromptText->SetColorAndOpacity(FSlateColor(FLinearColor::Yellow));
+	// --- Interact prompt (bottom-centre; positioned by UpdateAnchoredLayout) --------
+	PromptText = MakeText(WidgetTree, FString(), 26);
+	PromptText->SetColorAndOpacity(FSlateColor(FLinearColor(1.f, 0.92f, 0.45f)));
 	PromptText->SetShadowOffset(FVector2D(2.f, 2.f));
+	PromptText->SetJustification(ETextJustify::Center);
 	PromptText->SetVisibility(ESlateVisibility::Hidden);
-	if (UCanvasPanelSlot* PromptSlot = Cast<UCanvasPanelSlot>(Root->AddChild(PromptText)))
-	{
-		PromptSlot->SetAnchors(FAnchors(0.5f, 1.f, 0.5f, 1.f));
-		PromptSlot->SetAlignment(FVector2D(0.5f, 1.f));
-		PromptSlot->SetOffsets(FMargin(-250.f, -110.f, 250.f, -70.f));
-		PromptSlot->SetAutoSize(false);
-	}
+	PromptSlot = Cast<UCanvasPanelSlot>(Root->AddChild(PromptText));
 
-	// --- Survey archive -------------------------------------------------------
-	// Every discovery site already carries a title and a paragraph of lore, but until now the HUD
-	// showed only "Sites charted: 2 / 4", so the environmental storytelling was authored and then
-	// never displayed. This panel is its reader.
+	// --- World-event banner (top-centre pill) ---------------------------------------
+	WorldEventPanel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("WorldEventPanel"));
+	WorldEventPanel->SetBrushColor(FLinearColor(0.02f, 0.04f, 0.06f, 0.62f));
+	WorldEventPanel->SetPadding(FMargin(14.f, 4.f));
+	WorldEventPanel->SetHorizontalAlignment(HAlign_Center);
+	WorldEventPanel->SetVerticalAlignment(VAlign_Center);
+	WorldEventPanel->SetVisibility(ESlateVisibility::Collapsed);
+	BannerSlot = Cast<UCanvasPanelSlot>(Root->AddChild(WorldEventPanel));
+
+	WorldEventText = MakeText(WidgetTree, FString(), 18);
+	WorldEventText->SetColorAndOpacity(FSlateColor(FLinearColor(1.f, 0.82f, 0.38f)));
+	WorldEventText->SetJustification(ETextJustify::Center);
+	WorldEventPanel->SetContent(WorldEventText);
+
+	// --- Survey archive (J) ---------------------------------------------------------
+	// Every discovery site already carries a title and a paragraph of lore; this panel is its
+	// reader. Positioned by UpdateAnchoredLayout so it stays centred at any HUD scale.
 	ArchivePanel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("ArchivePanel"));
 	ArchivePanel->SetBrushColor(FLinearColor(0.02f, 0.05f, 0.07f, 0.92f));
 	ArchivePanel->SetPadding(FMargin(24.f, 18.f));
+	ArchivePanel->SetHorizontalAlignment(HAlign_Left);
+	ArchivePanel->SetVerticalAlignment(VAlign_Top);
 	ArchivePanel->SetVisibility(ESlateVisibility::Collapsed);
-	if (UCanvasPanelSlot* ArchiveSlot = Cast<UCanvasPanelSlot>(Root->AddChild(ArchivePanel)))
-	{
-		ArchiveSlot->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
-		ArchiveSlot->SetAlignment(FVector2D(0.5f, 0.5f));
-		ArchiveSlot->SetOffsets(FMargin(-380.f, -260.f, 760.f, 520.f));
-		ArchiveSlot->SetAutoSize(false);
-	}
+	ArchiveSlot = Cast<UCanvasPanelSlot>(Root->AddChild(ArchivePanel));
 
 	ArchiveEntries = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("ArchiveEntries"));
 	ArchivePanel->SetContent(ArchiveEntries);
 
-	ArchiveHeader = MakeLabel(WidgetTree, ArchiveEntries, TEXT("SURVEY ARCHIVE"));
-	{
-		FSlateFontInfo HeaderFont = ArchiveHeader->GetFont();
-		HeaderFont.Size = 28;
-		ArchiveHeader->SetFont(HeaderFont);
-	}
+	ArchiveHeader = MakeLabel(WidgetTree, ArchiveEntries, TEXT("SURVEY ARCHIVE"), 28);
 	ArchiveHeader->SetColorAndOpacity(FSlateColor(FLinearColor(0.55f, 0.95f, 0.85f)));
 
-	// --- Discovery toast -----------------------------------------------------
-	// A survey that succeeds previously gave the player no visible signal at all - the site turned
-	// cyan and the counter ticked up, but nothing said what had been found or what it paid. This
-	// is the moment-of-discovery feedback, distinct from the archive which is the record.
-	DiscoveryToastText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("DiscoveryToast"));
+	// --- Controls overlay (F1) ------------------------------------------------------
+	ControlsPanel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("ControlsPanel"));
+	ControlsPanel->SetBrushColor(FLinearColor(0.015f, 0.03f, 0.05f, 0.94f));
+	ControlsPanel->SetPadding(FMargin(24.f, 18.f));
+	ControlsPanel->SetHorizontalAlignment(HAlign_Left);
+	ControlsPanel->SetVerticalAlignment(VAlign_Top);
+	ControlsPanel->SetVisibility(ESlateVisibility::Collapsed);
+	ControlsSlot = Cast<UCanvasPanelSlot>(Root->AddChild(ControlsPanel));
+
+	UVerticalBox* HelpBody = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
+	ControlsPanel->SetContent(HelpBody);
+
 	{
-		FSlateFontInfo ToastFont = DiscoveryToastText->GetFont();
-		ToastFont.Size = 22;
-		DiscoveryToastText->SetFont(ToastFont);
+		UTextBlock* HelpHeader = MakeLabel(WidgetTree, HelpBody, TEXT("CONTROLS    [F1] to close"), 24);
+		HelpHeader->SetColorAndOpacity(FSlateColor(FLinearColor(0.55f, 0.95f, 0.85f)));
+
+		ControlsBodyText = MakeLabel(WidgetTree, HelpBody, FString(), 14);
+		ControlsBodyText->SetColorAndOpacity(FSlateColor(FLinearColor(0.88f, 0.92f, 0.96f)));
+		ControlsBodyText->SetAutoWrapText(true);
+		ControlsBodyText->SetWrapTextAt(750.f);
+		// One short line per key group, hard-wrapped by hand at <= 58 characters: at font 14 the
+		// 750 px body fits ~61 characters (UMG glyphs are wider than they look), and letting
+		// Slate wrap produced flush-left orphan fragments ("scan", "structure", "K" split from
+		// "character") in the T-246 reviews. Line pitch measured 24 slate px at font 15, so the
+		// 21 lines at font 14 need ~470 px + header + padding = the 540 px slot height below.
+		ControlsBodyText->SetText(FText::FromString(FString::Join(TArray<FString>({
+			TEXT("MOVEMENT"),
+			TEXT("  WASD move | Mouse look | Shift sprint"),
+			TEXT("  Ctrl crouch | Space jump"),
+			TEXT(""),
+			TEXT("ACTIONS"),
+			TEXT("  E interact / harvest / craft / kiosk | F survey scan"),
+			TEXT("  H use medkit | B build habitat"),
+			TEXT("  Shift+B Aether Beacon | X demolish your structure"),
+			TEXT(""),
+			TEXT("PANELS"),
+			TEXT("  I inventory | M map | C crafting | O players"),
+			TEXT("  G guilds | K character | N settlements"),
+			TEXT("  L contracts | J archive | T trade | P exchange"),
+			TEXT(""),
+			TEXT("SOCIAL"),
+			TEXT("  Enter chat | /tell <name> <msg>"),
+			TEXT("  /reply <msg> | /mute <name>"),
+			TEXT(""),
+			TEXT("SYSTEM"),
+			TEXT("  Esc settings | F1 this help"),
+		}), TEXT("\n"))));
 	}
+
+	// --- Discovery / respawn / PM toast (upper-centre) ------------------------------
+	DiscoveryToastText = MakeText(WidgetTree, FString(), 22);
 	DiscoveryToastText->SetColorAndOpacity(FSlateColor(FLinearColor(0.85f, 1.f, 0.95f)));
 	DiscoveryToastText->SetShadowOffset(FVector2D(2.f, 2.f));
 	DiscoveryToastText->SetAutoWrapText(true);
 	DiscoveryToastText->SetJustification(ETextJustify::Center);
 	DiscoveryToastText->SetVisibility(ESlateVisibility::Collapsed);
-	if (UCanvasPanelSlot* ToastSlot = Cast<UCanvasPanelSlot>(Root->AddChild(DiscoveryToastText)))
-	{
-		ToastSlot->SetAnchors(FAnchors(0.5f, 0.22f, 0.5f, 0.22f));
-		ToastSlot->SetAlignment(FVector2D(0.5f, 0.5f));
-		ToastSlot->SetOffsets(FMargin(-380.f, -60.f, 380.f, 60.f));
-		ToastSlot->SetAutoSize(false);
-	}
+	ToastSlot = Cast<UCanvasPanelSlot>(Root->AddChild(DiscoveryToastText));
 
-	// --- Audio ---------------------------------------------------------------
+	// --- Audio ---------------------------------------------------------------------
 	// Original synthesized set (Art/Source/generate_audio.py -> import_audio.py). Loaded by path so
 	// a missing asset is silent rather than a hard failure.
 	DiscoveryChimeSound = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/S_DiscoveryChime.S_DiscoveryChime"));
@@ -252,6 +487,16 @@ void ULFGameHUDWidget::NativeOnInitialized()
 	{
 		MusicComponent = UGameplayStatics::SpawnSound2D(this, MusicSound, 0.22f * FLFClientSettings::GetSfxVolume());
 	}
+}
+
+void ULFGameHUDWidget::ToggleControlsHelp()
+{
+	if (!ControlsPanel)
+	{
+		return;
+	}
+	bControlsHelpOpen = !bControlsHelpOpen;
+	ControlsPanel->SetVisibility(bControlsHelpOpen ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
 }
 
 void ULFGameHUDWidget::ShowDiscoveryToast(const FString& SiteId)
@@ -362,7 +607,7 @@ void ULFGameHUDWidget::RefreshArchive(ALivingFrontierCharacter* Character)
 	if (Charted.Num() == 0)
 	{
 		UTextBlock* Empty = MakeLabel(WidgetTree, ArchiveEntries,
-			TEXT("Nothing charted yet. Craft the Survey Scanner, then press F while looking at a beacon."));
+			TEXT("Nothing charted yet. Craft the Survey Scanner, then press F while looking at a beacon."), 18);
 		Empty->SetColorAndOpacity(FSlateColor(FLinearColor(0.7f, 0.75f, 0.8f)));
 		return;
 	}
@@ -383,26 +628,17 @@ void ULFGameHUDWidget::RefreshArchive(ALivingFrontierCharacter* Character)
 		const ALFDiscoverySite* const* Found = SitesById.Find(FName(*SiteId));
 
 		UTextBlock* Title = MakeLabel(WidgetTree, ArchiveEntries,
-			Found ? (*Found)->DisplayName.ToString() : SiteId);
-		{
-			FSlateFontInfo TitleFont = Title->GetFont();
-			TitleFont.Size = 24;
-			Title->SetFont(TitleFont);
-		}
+			Found ? (*Found)->DisplayName.ToString() : SiteId, 24);
 		Title->SetColorAndOpacity(FSlateColor(FLinearColor(0.85f, 0.92f, 0.7f)));
 
 		// A journal entry whose site no longer exists in the level is a content change, not a bug,
 		// so say that rather than rendering an empty paragraph.
 		UTextBlock* Lore = MakeLabel(WidgetTree, ArchiveEntries, Found
 			? (*Found)->Lore.ToString()
-			: TEXT("(this site is no longer present in the basin)"));
-		{
-			FSlateFontInfo LoreFont = Lore->GetFont();
-			LoreFont.Size = 18;
-			Lore->SetFont(LoreFont);
-		}
+			: TEXT("(this site is no longer present in the basin)"), 18);
 		Lore->SetColorAndOpacity(FSlateColor(FLinearColor(0.78f, 0.83f, 0.88f)));
 		Lore->SetAutoWrapText(true);
+		Lore->SetWrapTextAt(760.f);
 	}
 }
 
@@ -411,6 +647,7 @@ void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 	Super::NativeTick(MyGeometry, InDeltaTime);
 
 	ApplyHudScaleIfChanged();
+	UpdateAnchoredLayout(MyGeometry.GetLocalSize(), false);
 
 	ALivingFrontierCharacter* Character = Cast<ALivingFrontierCharacter>(GetOwningPlayerPawn());
 	if (!Character)
@@ -431,16 +668,20 @@ void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 		}
 	}
 
-	FerriteText->SetText(FText::FromString(
-		FString::Printf(TEXT("Ferrite Shard: %d   |   Field Medkit: %d (H use)"),
-			Character->GetResourceCount(TEXT("FerriteShard")),
-			Character->GetResourceCount(TEXT("Medkit")))));
+	// --- Vitals --------------------------------------------------------------------
+	const int32 FerriteNow = Character->GetResourceCount(TEXT("FerriteShard"));
+	const int32 MedkitNow = Character->GetResourceCount(TEXT("Medkit"));
+	if (FerriteText)
+	{
+		FerriteText->SetText(FText::FromString(MedkitNow > 0
+			? FString::Printf(TEXT("Ferrite %d  |  Medkit %d  [H]"), FerriteNow, MedkitNow)
+			: FString::Printf(TEXT("Ferrite %d  |  Medkit %d"), FerriteNow, MedkitNow)));
+	}
 
 	// Harvest tick: the replicated count rising is the one signal every machine shares, so the
 	// sound hangs off it rather than off the server-only harvest function (which would leave
 	// clients silent). A restored or reset count is never treated as a harvest.
 	{
-		const int32 FerriteNow = Character->GetResourceCount(TEXT("FerriteShard"));
 		const int32 FerriteBefore = FerriteCountSeen;
 		if (FerriteCountSeen >= 0 && FerriteNow > FerriteCountSeen && HarvestSound)
 		{
@@ -456,7 +697,6 @@ void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 		// (2 ferrite -> 1 medkit), not a supply-terminal purchase (which spends credits), and the
 		// Survey Scanner turning online is the other crafted item. Both are shared replicated state.
 		{
-			const int32 MedkitNow = Character->GetResourceCount(TEXT("Medkit"));
 			const bool bCraftedMedkit = MedkitCountSeen >= 0 && MedkitNow > MedkitCountSeen
 				&& FerriteBefore >= 0 && FerriteNow < FerriteBefore;
 			const int32 ScannerNow = Character->HasScanner() ? 1 : 0;
@@ -473,6 +713,7 @@ void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 			ScannerSeen = ScannerNow;
 		}
 	}
+
 	// Build tick: the replicated structures-built count rising means a structure completed. Hanging
 	// the sound off this shared count (as the harvest tick does) lets the host and every client
 	// hear the build, where a play call in the server-only build path would only reach the host.
@@ -488,15 +729,17 @@ void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 		}
 		StructuresBuiltSeen = BuiltNow;
 	}
+
 	if (HealthText)
 	{
-		HealthText->SetText(FText::FromString(
-			FString::Printf(TEXT("Health: %d / %d"), Character->GetHealth(), Character->GetMaxHealth())));
+		const int32 HealthNow = Character->GetHealth();
+		const int32 MaxHealth = FMath::Max(1, Character->GetMaxHealth());
+		HealthText->SetText(FText::FromString(FString::Printf(TEXT("HEALTH %d / %d"), HealthNow, MaxHealth)));
+		SetBarFill(HealthBarFill, 12.f, static_cast<float>(HealthNow) / static_cast<float>(MaxHealth));
 
 		// Damage flash: a fall in the replicated health is the one signal of being hit every
-		// machine shares (the damage itself is server-only). The readout blinks bright red for a
-		// moment so a hit reads even when the player is looking away from the bar.
-		const int32 HealthNow = Character->GetHealth();
+		// machine shares (the damage itself is server-only). The bar and readout blink bright
+		// red for a moment so a hit reads even when the player is looking away from the bar.
 		if (HealthSeen >= 0 && HealthNow < HealthSeen)
 		{
 			HealthFlashRemaining = 0.35f;
@@ -512,12 +755,21 @@ void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 		{
 			HealthFlashRemaining -= InDeltaTime;
 			HealthText->SetColorAndOpacity(FSlateColor(FLinearColor(1.f, 0.15f, 0.1f)));
+			if (HealthBarFill)
+			{
+				HealthBarFill->SetBrushColor(FLinearColor(1.f, 0.18f, 0.12f, 1.f));
+			}
 		}
 		else
 		{
-			HealthText->SetColorAndOpacity(FSlateColor(FLinearColor(1.f, 0.55f, 0.5f)));
+			HealthText->SetColorAndOpacity(FSlateColor(FLinearColor(1.f, 0.62f, 0.58f)));
+			if (HealthBarFill)
+			{
+				HealthBarFill->SetBrushColor(FLinearColor(0.92f, 0.3f, 0.26f, 0.98f));
+			}
 		}
 	}
+
 	// Death/respawn notice (T-179): the replicated RespawnCount rises once per death; the toast
 	// says where the character stood back up (the HUD never sees health reach 0 because the
 	// server restores it in the same call as the teleport).
@@ -529,61 +781,84 @@ void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 		}
 		RespawnCountSeen = RespawnNow;
 	}
+
 	if (StaminaText)
 	{
-		StaminaText->SetText(FText::FromString(
-			FString::Printf(TEXT("Stamina: %.0f / %.0f"), Character->GetStamina(), Character->GetMaxStamina())));
+		const float StaminaNow = Character->GetStamina();
+		const float MaxStamina = FMath::Max(1.f, Character->GetMaxStamina());
+		StaminaText->SetText(FText::FromString(FString::Printf(TEXT("STAMINA %.0f / %.0f"), StaminaNow, MaxStamina)));
+		SetBarFill(StaminaBarFill, 8.f, StaminaNow / MaxStamina);
+	}
+
+	if (LevelText)
+	{
+		const int32 Level = Character->GetProgressionLevel();
+		const int32 Xp = Character->GetXp();
+		const int32 ToNext = Character->GetXpToNextLevel();
+		LevelText->SetText(FText::FromString(ToNext > 0
+			? FString::Printf(TEXT("LV %d  |  XP %d / %d"), Level, Xp, Xp + ToNext)
+			: FString::Printf(TEXT("LV %d  |  MAX"), Level)));
+		SetBarFill(XpBarFill, 5.f, ToNext > 0 ? static_cast<float>(Xp) / static_cast<float>(Xp + ToNext) : 1.f);
 	}
 	if (CreditsText)
 	{
-		CreditsText->SetText(FText::FromString(
-			FString::Printf(TEXT("Credits: %d"), Character->GetCredits())));
+		CreditsText->SetText(FText::FromString(FString::Printf(TEXT("CREDITS %d"), Character->GetCredits())));
 	}
-	if (LevelText)
-	{
-		const int32 ToNext = Character->GetXpToNextLevel();
-		LevelText->SetText(FText::FromString(ToNext > 0
-			? FString::Printf(TEXT("Level %d  (%d XP to go)"), Character->GetProgressionLevel(), ToNext)
-			: FString::Printf(TEXT("Level %d  (max)"), Character->GetProgressionLevel())));
-	}
-	if (WorldEventText)
+
+	if (WorldEventText && WorldEventPanel)
 	{
 		const ALFWorldEventDirector* Director = ALFWorldEventDirector::Find(this);
 		FString EventLine;
+		FLinearColor EventColor(0.62f, 0.68f, 0.74f);
 		if (Director && Director->IsBloomActive())
 		{
-			EventLine = FString::Printf(TEXT("WORLD EVENT: Aether Bloom - Ferrite yield x2  (%.0f s left)"), Director->GetBloomRemaining());
+			EventLine = FString::Printf(TEXT("WORLD EVENT  -  Aether Bloom: Ferrite yield x2  (%.0f s left)"), Director->GetBloomRemaining());
+			EventColor = FLinearColor(1.f, 0.82f, 0.38f);
 		}
 		else if (Director && Director->IsSalvageRushActive())
 		{
-			EventLine = FString::Printf(TEXT("WORLD EVENT: Salvage Rush - Harvest credits x2  (%.0f s left)"), Director->GetSalvageRemaining());
+			EventLine = FString::Printf(TEXT("WORLD EVENT  -  Salvage Rush: Harvest credits x2  (%.0f s left)"), Director->GetSalvageRemaining());
+			EventColor = FLinearColor(1.f, 0.82f, 0.38f);
 		}
 		else if (Director && Director->GetNextEventIn() > 0.f)
 		{
 			EventLine = FString::Printf(TEXT("NEXT WORLD EVENT in %.0f s"), Director->GetNextEventIn());
 		}
 		WorldEventText->SetText(FText::FromString(EventLine));
+		WorldEventText->SetColorAndOpacity(FSlateColor(EventColor));
+		WorldEventPanel->SetVisibility(EventLine.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
 	}
+
 	if (PersistText)
 	{
-		// The component only exists on the server; clients show the replicated result instead of
-		// a status, so hide the line rather than printing a misleading "disabled".
+		// Shown for QA runs (reporter present: the sequence number is evidence) and whenever
+		// persistence is not in its normal Ready state (offline/failed/loading is useful signal).
+		// Hidden for a normal player session once the character is loaded - the old always-on
+		// "loaded seq N" line read as debug text.
+		const ALFAutoTestReporter* Reporter = Cast<ALFAutoTestReporter>(
+			UGameplayStatics::GetActorOfClass(GetWorld(), ALFAutoTestReporter::StaticClass()));
 		const ULFPersistenceComponent* Persistence = Character->GetPersistence();
-		if (Persistence && Persistence->GetState() != ELFPersistenceState::Disabled)
+		const bool bShowPersist = Persistence && Persistence->GetState() != ELFPersistenceState::Disabled
+			&& (Reporter != nullptr || Persistence->GetState() != ELFPersistenceState::Ready);
+		if (bShowPersist)
 		{
 			PersistText->SetVisibility(ESlateVisibility::HitTestInvisible);
-			PersistText->SetText(FText::FromString(
-				FString::Printf(TEXT("%s"), *Persistence->GetStatusText())));
+			PersistText->SetText(FText::FromString(Persistence->GetStatusText()));
 		}
 		else
 		{
 			PersistText->SetVisibility(ESlateVisibility::Collapsed);
 		}
 	}
-	ScannerText->SetText(FText::FromString(Character->HasScanner()
-		? TEXT("Survey Scanner: ONLINE (extended interact range)")
-		: TEXT("Survey Scanner: not crafted — Workbench needs 3x Ferrite")));
 
+	if (ScannerText)
+	{
+		ScannerText->SetText(FText::FromString(Character->HasScanner()
+			? TEXT("Scanner ONLINE  -  [F] survey")
+			: TEXT("Scanner: not crafted (Workbench)")));
+	}
+
+	// --- Navigation ----------------------------------------------------------------
 	if (JournalText)
 	{
 		// Count the sites actually present in the level rather than hard-coding 4, so the
@@ -600,153 +875,133 @@ void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 		// When every site is charted, say so: the compass's "uncharted signal" hint has gone away.
 		const FString JournalLine = TotalSites > 0
 			? (ChartedNow >= TotalSites
-				? FString::Printf(TEXT("Sites charted: %d / %d (all charted)"), ChartedNow, TotalSites)
-				: FString::Printf(TEXT("Sites charted: %d / %d"), ChartedNow, TotalSites))
-			: FString::Printf(TEXT("Sites charted: %d"), ChartedNow);
+				? FString::Printf(TEXT("SITES  %d / %d  (all charted)"), ChartedNow, TotalSites)
+				: FString::Printf(TEXT("SITES  %d / %d charted"), ChartedNow, TotalSites))
+			: FString::Printf(TEXT("SITES  %d charted"), ChartedNow);
 		JournalText->SetText(FText::FromString(JournalLine));
 	}
 
-	if (CompassText)
+	if (HeadingText || CompassText)
 	{
 		// Heading from the pawn's body facing (not the camera): the camera can look around while
 		// the player stands still, and a compass must follow where the character is pointed.
 		const float Yaw = FMath::Fmod(Character->GetActorRotation().Yaw + 360.f, 360.f);
 		static const TCHAR* const Cardinals[] = { TEXT("N"), TEXT("NE"), TEXT("E"), TEXT("SE"), TEXT("S"), TEXT("SW"), TEXT("W"), TEXT("NW") };
 		const int32 Sector = FMath::RoundToInt(Yaw / 45.f) % 8;
-
-		FString Line = FString::Printf(TEXT("Heading %s %03.0f"), Cardinals[Sector], Yaw);
-
-		// Nearest charted site and nearest still-uncharted signal. The uncharted one is
-		// deliberately not named - navigation must not spoil what the survey is meant to reveal.
-		const ALFDiscoverySite* NearestCharted = nullptr;
-		float BestCharted = TNumericLimits<float>::Max();
-		float BestUncharted = TNumericLimits<float>::Max();
-		FVector UnchartedLocation = FVector::ZeroVector;
-		if (UWorld* World = GetWorld())
+		if (HeadingText)
 		{
-			for (TActorIterator<ALFDiscoverySite> It(World); It; ++It)
+			HeadingText->SetText(FText::FromString(FString::Printf(TEXT("HEADING  %s %03.0f"), Cardinals[Sector], Yaw)));
+		}
+
+		// Nearest still-uncharted signal. Deliberately not named - navigation must not spoil
+		// what the survey is meant to reveal. This is the first hint slot when one exists.
+		TArray<FString> Hints;
+		{
+			float BestUncharted = TNumericLimits<float>::Max();
+			FVector UnchartedLocation = FVector::ZeroVector;
+			if (UWorld* World = GetWorld())
 			{
-				const float Dist = FVector::Dist2D(It->GetActorLocation(), Character->GetActorLocation());
-				if (Character->HasDiscovered(It->SiteId))
+				for (TActorIterator<ALFDiscoverySite> It(World); It; ++It)
 				{
-					if (Dist < BestCharted)
+					const float Dist = FVector::Dist2D(It->GetActorLocation(), Character->GetActorLocation());
+					if (!Character->HasDiscovered(It->SiteId) && Dist < BestUncharted)
 					{
-						BestCharted = Dist;
-						NearestCharted = *It;
+						BestUncharted = Dist;
+						UnchartedLocation = It->GetActorLocation();
 					}
 				}
-				else if (Dist < BestUncharted)
-				{
-					BestUncharted = Dist;
-					UnchartedLocation = It->GetActorLocation();
-				}
+			}
+			if (BestUncharted < TNumericLimits<float>::Max())
+			{
+				const FVector ToSignal = UnchartedLocation - Character->GetActorLocation();
+				const float SignalYaw = FMath::Fmod(FMath::RadiansToDegrees(FMath::Atan2(ToSignal.Y, ToSignal.X)) + 360.f, 360.f);
+				const int32 SignalSector = FMath::RoundToInt(SignalYaw / 45.f) % 8;
+				Hints.Add(FString::Printf(TEXT("uncharted signal %s %.0f m"), Cardinals[SignalSector], BestUncharted / 100.f));
 			}
 		}
 
-		if (NearestCharted)
-		{
-			// Bearing relative to the pawn's facing: 0 = straight ahead, positive = to the right.
-			const FVector To = NearestCharted->GetActorLocation() - Character->GetActorLocation();
-			const float Bearing = FMath::RadiansToDegrees(FMath::Atan2(To.Y, To.X));
-			const float Relative = FMath::UnwindDegrees(Bearing - Character->GetActorRotation().Yaw);
-			Line += FString::Printf(TEXT("   |   %s  %.0fm  %+.0f deg"),
-				*NearestCharted->DisplayName.ToString(), BestCharted / 100.f, Relative);
-		}
-		if (BestUncharted < TNumericLimits<float>::Max())
-		{
-			// Cardinal bearing to the signal (same N/E/S/W mapping as the heading above), so the
-			// distance hint also tells the player which way to walk. The site stays unnamed.
-			const FVector ToSignal = UnchartedLocation - Character->GetActorLocation();
-			const float SignalYaw = FMath::Fmod(FMath::RadiansToDegrees(FMath::Atan2(ToSignal.Y, ToSignal.X)) + 360.f, 360.f);
-			const int32 SignalSector = FMath::RoundToInt(SignalYaw / 45.f) % 8;
-			Line += FString::Printf(TEXT("   |   uncharted signal %s %.0fm"), Cardinals[SignalSector], BestUncharted / 100.f);
-		}
-		// Nearest Aether Beacon this player owns: the anchor DieAndRespawn will pick. Showing the
-		// distance is a navigation aid back to it (the marker is drawn on the map as a cyan B).
+		// Helper for the owned-structure bearings (respawn beacon + nearest outpost).
+		const FString OwnerId = ULFPersistenceComponent::MakeCharacterId(
+			Character->GetPlayerState() ? Character->GetPlayerState()->GetPlayerName() : Character->GetName());
 		float BestOwnBeacon = TNumericLimits<float>::Max();
 		FVector OwnBeaconLocation = FVector::ZeroVector;
-		if (UWorld* BeaconWorld = GetWorld())
+		float BestOutpost = TNumericLimits<float>::Max();
+		FVector OutpostLocation = FVector::ZeroVector;
+		float BestVendor = TNumericLimits<float>::Max();
+		FVector VendorLocation = FVector::ZeroVector;
+		if (UWorld* StructWorld = GetWorld())
 		{
-			const FString BeaconOwnerId = ULFPersistenceComponent::MakeCharacterId(
-				Character->GetPlayerState() ? Character->GetPlayerState()->GetPlayerName() : Character->GetName());
-			for (TActorIterator<ALFStructure> It(BeaconWorld); It; ++It)
+			for (TActorIterator<ALFStructure> It(StructWorld); It; ++It)
 			{
-				if (It->IsConstructionComplete() && It->GetStructureType() == ELFStructureType::Beacon
-					&& It->GetOwnerId() == BeaconOwnerId)
+				if (!It->IsConstructionComplete() || It->GetOwnerId() != OwnerId)
 				{
-					const float BeaconDist = FVector::Dist2D(It->GetActorLocation(), Character->GetActorLocation());
-					if (BeaconDist < BestOwnBeacon)
+					continue;
+				}
+				const float Dist = FVector::Dist2D(It->GetActorLocation(), Character->GetActorLocation());
+				if (It->GetStructureType() == ELFStructureType::Beacon)
+				{
+					if (Dist < BestOwnBeacon)
 					{
-						BestOwnBeacon = BeaconDist;
+						BestOwnBeacon = Dist;
 						OwnBeaconLocation = It->GetActorLocation();
 					}
 				}
-			}
-		}
-		if (BestOwnBeacon < TNumericLimits<float>::Max())
-		{
-			const FVector ToBeacon = OwnBeaconLocation - Character->GetActorLocation();
-			const float BeaconYaw = FMath::Fmod(FMath::RadiansToDegrees(FMath::Atan2(ToBeacon.Y, ToBeacon.X)) + 360.f, 360.f);
-			const int32 BeaconSector = FMath::RoundToInt(BeaconYaw / 45.f) % 8;
-			Line += FString::Printf(TEXT("   |   respawn beacon %s %.0fm"), Cardinals[BeaconSector], BestOwnBeacon / 100.f);
-		}
-		// Nearest construction-complete non-Beacon structure this character owns: the return-home
-		// hint to their outpost. The settlement registry is server-side and its array is not
-		// replicated, so read the owned ALFStructure actors every client already receives.
-		float BestOutpost = TNumericLimits<float>::Max();
-		FVector OutpostLocation = FVector::ZeroVector;
-		if (UWorld* OutpostWorld = GetWorld())
-		{
-			const FString OutpostOwnerId = ULFPersistenceComponent::MakeCharacterId(
-				Character->GetPlayerState() ? Character->GetPlayerState()->GetPlayerName() : Character->GetName());
-			for (TActorIterator<ALFStructure> It(OutpostWorld); It; ++It)
-			{
-				if (It->IsConstructionComplete() && It->GetStructureType() != ELFStructureType::Beacon
-					&& It->GetOwnerId() == OutpostOwnerId)
+				else if (Dist < BestOutpost)
 				{
-					const float OutpostDist = FVector::Dist2D(It->GetActorLocation(), Character->GetActorLocation());
-					if (OutpostDist < BestOutpost)
-					{
-						BestOutpost = OutpostDist;
-						OutpostLocation = It->GetActorLocation();
-					}
+					BestOutpost = Dist;
+					OutpostLocation = It->GetActorLocation();
 				}
 			}
-		}
-		if (BestOutpost < TNumericLimits<float>::Max())
-		{
-			const FVector ToOutpost = OutpostLocation - Character->GetActorLocation();
-			const float OutpostYaw = FMath::Fmod(FMath::RadiansToDegrees(FMath::Atan2(ToOutpost.Y, ToOutpost.X)) + 360.f, 360.f);
-			const int32 OutpostSector = FMath::RoundToInt(OutpostYaw / 45.f) % 8;
-			Line += FString::Printf(TEXT("   |   nearest outpost %s %.0fm"), Cardinals[OutpostSector], BestOutpost / 100.f);
-		}
-		// Nearest supply kiosk (the two ALFVendorTerminal actors by the workbench): a find-it hint so
-		// a new player can locate the medkit and Ferrite-cache kiosks from the compass line.
-		float BestVendor = TNumericLimits<float>::Max();
-		FVector VendorLocation = FVector::ZeroVector;
-		if (UWorld* VendorWorld = GetWorld())
-		{
-			for (TActorIterator<ALFVendorTerminal> It(VendorWorld); It; ++It)
+			for (TActorIterator<ALFVendorTerminal> It(StructWorld); It; ++It)
 			{
-				const float VendorDist = FVector::Dist2D(It->GetActorLocation(), Character->GetActorLocation());
-				if (VendorDist < BestVendor)
+				const float Dist = FVector::Dist2D(It->GetActorLocation(), Character->GetActorLocation());
+				if (Dist < BestVendor)
 				{
-					BestVendor = VendorDist;
+					BestVendor = Dist;
 					VendorLocation = It->GetActorLocation();
 				}
 			}
 		}
+
+		auto AddBearingHint = [&Hints, Character](const TCHAR* Label, const FVector& Location, float Dist)
+		{
+			const FVector To = Location - Character->GetActorLocation();
+			const float BearingYaw = FMath::Fmod(FMath::RadiansToDegrees(FMath::Atan2(To.Y, To.X)) + 360.f, 360.f);
+			const int32 BearingSector = FMath::RoundToInt(BearingYaw / 45.f) % 8;
+			Hints.Add(FString::Printf(TEXT("%s %s %.0f m"), Label, Cardinals[BearingSector], Dist / 100.f));
+		};
+		if (BestOwnBeacon < TNumericLimits<float>::Max())
+		{
+			AddBearingHint(TEXT("respawn beacon"), OwnBeaconLocation, BestOwnBeacon);
+		}
+		if (BestOutpost < TNumericLimits<float>::Max())
+		{
+			AddBearingHint(TEXT("outpost"), OutpostLocation, BestOutpost);
+		}
 		if (BestVendor < TNumericLimits<float>::Max())
 		{
-			const FVector ToVendor = VendorLocation - Character->GetActorLocation();
-			const float VendorYaw = FMath::Fmod(FMath::RadiansToDegrees(FMath::Atan2(ToVendor.Y, ToVendor.X)) + 360.f, 360.f);
-			const int32 VendorSector = FMath::RoundToInt(VendorYaw / 45.f) % 8;
-			Line += FString::Printf(TEXT("   |   supply kiosk %s %.0fm"), Cardinals[VendorSector], BestVendor / 100.f);
+			AddBearingHint(TEXT("supply kiosk"), VendorLocation, BestVendor);
 		}
 
-		CompassText->SetText(FText::FromString(Line));
+		// The old single-line compass listed every bearing at once (~120 chars). The NAV panel
+		// shows the two most useful: the uncharted signal first, then the next landmark.
+		if (CompassText)
+		{
+			FString HintLine;
+			for (int32 Index = 0; Index < Hints.Num() && Index < 2; ++Index)
+			{
+				if (!HintLine.IsEmpty())
+				{
+					HintLine += TEXT("\n");
+				}
+				HintLine += Hints[Index];
+			}
+			CompassText->SetText(FText::FromString(HintLine));
+			CompassText->SetVisibility(HintLine.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
+		}
 	}
 
+	// --- Objectives ----------------------------------------------------------------
 	if (ObjectivesText)
 	{
 		// Derived from replicated pawn state only, so host and clients show the same checklist.
@@ -754,20 +1009,8 @@ void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 		const bool bHasScanner = Character->HasScanner();
 		const int32 Built = Character->GetStructuresBuilt();
 		const int32 Charted = Character->GetDiscoveryCount();
+		const int32 Level = Character->GetProgressionLevel();
 
-		// "Gather 3 Ferrite" is complete once the scanner is owned too: crafting spends the ferrite,
-		// and a checklist that unticks itself after the player uses it would be confusing.
-		FString Obj = TEXT("OBJECTIVES\n");
-		Obj += (Ferrite >= 3 || bHasScanner)
-			? TEXT("[x] Gather 3 Ferrite\n")
-			: FString::Printf(TEXT("[ ] Gather 3 Ferrite (%d/3)\n"), Ferrite);
-		Obj += bHasScanner
-			? TEXT("[x] Craft the Survey Scanner\n")
-			: TEXT("[ ] Craft the Survey Scanner (workbench, 3 Ferrite)\n");
-		Obj += Charted >= 1 ? TEXT("[x] Survey a site with [F]\n") : TEXT("[ ] Survey a site with [F]\n");
-		Obj += Built >= 1 ? TEXT("[x] Build a structure with [B]\n") : TEXT("[ ] Build a structure with [B]\n");
-		// Aether Beacon objective: counted from the replicated structures this player owns, so the
-		// checklist ticks the moment the beacon is built (host and clients agree).
 		int32 OwnBeacons = 0;
 		if (UWorld* ObjWorld = Character->GetWorld())
 		{
@@ -782,39 +1025,56 @@ void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 				}
 			}
 		}
-		Obj += OwnBeacons >= 1
-			? TEXT("[x] Build an Aether Beacon with [Shift+B]\n")
-			: TEXT("[ ] Build an Aether Beacon with [Shift+B] (5 Ferrite)\n");
 
-		// Longer-term milestones: derived from the same replicated state, so host and clients agree.
-		const int32 Level = Character->GetProgressionLevel();
-		Obj += Charted >= 3
-			? TEXT("[x] Chart 3 survey sites\n")
-			: FString::Printf(TEXT("[ ] Chart 3 survey sites (%d/3)\n"), Charted);
-		Obj += Built >= 3
-			? TEXT("[x] Build 3 structures\n")
-			: FString::Printf(TEXT("[ ] Build 3 structures (%d/3)\n"), Built);
-		Obj += Level >= 5 ? TEXT("[x] Reach level 5\n") : FString::Printf(TEXT("[ ] Reach level 5 (level %d)\n"), Level);
-		const TArray<FString>& DoneMissions = Character->GetCompletedMissions();
-		if (DoneMissions.Num() > 0)
+		// Full checklist in progression order; the panel shows the count plus the next two
+		// incomplete steps instead of all eight lines.
+		TArray<FString> Incomplete;
+		int32 Total = 0;
+		int32 Done = 0;
+		auto AddStep = [&Incomplete, &Total, &Done](bool bComplete, const FString& Text)
 		{
-			const FString& LastId = DoneMissions.Last();
-			FString LastTitle = LastId;
-			int32 LastCredits = 0;
-			int32 LastXp = 0;
-			for (const FLFMissionDef& Def : ULFMissionComponent::GetMissionDefs())
+			++Total;
+			if (bComplete)
 			{
-				if (Def.Id == LastId)
-				{
-					LastTitle = Def.Title;
-					LastCredits = Def.RewardCredits;
-					LastXp = Def.RewardXp;
-					break;
-				}
+				++Done;
 			}
-			Obj += FString::Printf(TEXT("\nLast contract: %s (+%d credits, +%d XP)"), *LastTitle, LastCredits, LastXp);
+			else
+			{
+				Incomplete.Add(Text);
+			}
+		};
+		// "Gather 3 Ferrite" is complete once the scanner is owned too: crafting spends the ferrite,
+		// and a checklist that unticks itself after the player uses it would be confusing.
+		AddStep(Ferrite >= 3 || bHasScanner,
+			Ferrite >= 3 || bHasScanner ? FString() : FString::Printf(TEXT("Gather 3 Ferrite (%d / 3)"), Ferrite));
+		AddStep(bHasScanner, TEXT("Craft the Survey Scanner"));
+		AddStep(Charted >= 1, TEXT("Survey a site with [F]"));
+		AddStep(Built >= 1, TEXT("Build a structure with [B]"));
+		AddStep(OwnBeacons >= 1, TEXT("Build an Aether Beacon (Shift+B)"));
+		AddStep(Charted >= 3, FString::Printf(TEXT("Chart 3 survey sites (%d / 3)"), Charted));
+		AddStep(Built >= 3, FString::Printf(TEXT("Build 3 structures (%d / 3)"), Built));
+		AddStep(Level >= 5, FString::Printf(TEXT("Reach level 5 (now %d)"), Level));
+
+		FString Obj = FString::Printf(TEXT("OBJECTIVES  %d / %d"), Done, Total);
+		if (Incomplete.Num() == 0)
+		{
+			Obj += TEXT("\nAll objectives complete.");
 		}
+		for (int32 Index = 0; Index < Incomplete.Num() && Index < 2; ++Index)
+		{
+			Obj += FString::Printf(TEXT("\n- %s"), *Incomplete[Index]);
+		}
+		if (Incomplete.Num() > 2)
+		{
+			Obj += FString::Printf(TEXT("\n  (+%d more)"), Incomplete.Num() - 2);
+		}
+		ObjectivesText->SetText(FText::FromString(Obj));
+	}
+
+	if (ContractText)
+	{
 		// Next available contract: the first incomplete mission whose prerequisite is done.
+		FString ContractLine;
 		for (const FLFMissionDef& Def : ULFMissionComponent::GetMissionDefs())
 		{
 			if (Character->HasCompletedMission(Def.Id))
@@ -825,12 +1085,18 @@ void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 			{
 				continue;
 			}
-			Obj += FString::Printf(TEXT("\nNext contract: %s - %s"), *Def.Title, *Def.Objective);
+			ContractLine = FString::Printf(TEXT("\nCONTRACT  %s  [L]"), *Def.Title);
 			break;
 		}
-		ObjectivesText->SetText(FText::FromString(Obj));
+		if (ContractLine.IsEmpty() && ULFMissionComponent::GetMissionDefs().Num() > 0)
+		{
+			ContractLine = TEXT("\nCONTRACTS  all complete");
+		}
+		ContractText->SetText(FText::FromString(ContractLine));
+		ContractText->SetVisibility(ContractLine.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
 	}
 
+	// --- Interact prompt ------------------------------------------------------------
 	AActor* Target = Character->TraceInteractTarget();
 	FString Prompt;
 	if (Cast<ALFResourceNode>(Target))
@@ -874,7 +1140,7 @@ void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 		if (ALFDiscoverySite* Site = Cast<ALFDiscoverySite>(Character->TraceScannableTarget()))
 		{
 			Prompt = Character->HasDiscovered(Site->SiteId)
-				? FString::Printf(TEXT("%s — already charted"), *Site->DisplayName.ToString())
+				? FString::Printf(TEXT("%s - already charted"), *Site->DisplayName.ToString())
 				: FString::Printf(TEXT("[F] Survey: %s"), *Site->DisplayName.ToString());
 		}
 	}

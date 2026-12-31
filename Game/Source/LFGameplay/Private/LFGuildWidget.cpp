@@ -21,7 +21,7 @@
 
 namespace
 {
-	TSharedPtr<FJsonObject> ParseRootObject(const FString& Json)
+	TSharedPtr<FJsonObject> GuildParseRootObject(const FString& Json)
 	{
 		if (Json.IsEmpty())
 		{
@@ -36,14 +36,14 @@ namespace
 		return Root;
 	}
 
-	FString StringField(const FJsonObject& Object, const TCHAR* Field)
+	FString GuildStringField(const FJsonObject& Object, const TCHAR* Field)
 	{
 		FString Value;
 		Object.TryGetStringField(Field, Value);
 		return Value;
 	}
 
-	int32 IntField(const FJsonObject& Object, const TCHAR* Field, int32 Default)
+	int32 GuildIntField(const FJsonObject& Object, const TCHAR* Field, int32 Default)
 	{
 		double Number = 0.0;
 		if (Object.TryGetNumberField(Field, Number))
@@ -53,14 +53,14 @@ namespace
 		return Default;
 	}
 
-	bool BoolField(const FJsonObject& Object, const TCHAR* Field, bool Default)
+	bool GuildBoolField(const FJsonObject& Object, const TCHAR* Field, bool Default)
 	{
 		bool Value = Default;
 		Object.TryGetBoolField(Field, Value);
 		return Value;
 	}
 
-	FString SerializeJsonObject(const TSharedPtr<FJsonObject>& Payload)
+	FString GuildSerializeJsonObject(const TSharedPtr<FJsonObject>& Payload)
 	{
 		// Condensed writer: compact one-line payloads (the pretty print policy indents with
 		// newlines and tabs, which is fine for the backend but noisy for request logs).
@@ -550,7 +550,7 @@ FString ULFGuildWidget::ParseDirectory(const FString& Json, TMap<FString, FStrin
 {
 	OutTagToId.Reset();
 	OutLines.Reset();
-	const TSharedPtr<FJsonObject> Root = ParseRootObject(Json);
+	const TSharedPtr<FJsonObject> Root = GuildParseRootObject(Json);
 	if (!Root.IsValid())
 	{
 		return TEXT("Directory unavailable (bad reply).");
@@ -567,12 +567,12 @@ FString ULFGuildWidget::ParseDirectory(const FString& Json, TMap<FString, FStrin
 		{
 			continue;
 		}
-		const FString Tag = StringField(**Guild, TEXT("tag"));
-		const FString GuildId = StringField(**Guild, TEXT("guildId"));
-		const FString Name = StringField(**Guild, TEXT("name"));
-		const FString Leader = StringField(**Guild, TEXT("leaderName"));
-		const int32 MemberCount = IntField(**Guild, TEXT("memberCount"), 0);
-		const int32 MaxMembers = IntField(**Guild, TEXT("maxMembers"), 16);
+		const FString Tag = GuildStringField(**Guild, TEXT("tag"));
+		const FString GuildId = GuildStringField(**Guild, TEXT("guildId"));
+		const FString Name = GuildStringField(**Guild, TEXT("name"));
+		const FString Leader = GuildStringField(**Guild, TEXT("leaderName"));
+		const int32 MemberCount = GuildIntField(**Guild, TEXT("memberCount"), 0);
+		const int32 MaxMembers = GuildIntField(**Guild, TEXT("maxMembers"), 16);
 		if (Tag.IsEmpty() || GuildId.IsEmpty())
 		{
 			continue;
@@ -584,7 +584,7 @@ FString ULFGuildWidget::ParseDirectory(const FString& Json, TMap<FString, FStrin
 	{
 		return TEXT("No guilds yet - create the first one.");
 	}
-	const int32 Total = IntField(*Root, TEXT("total"), OutLines.Num());
+	const int32 Total = GuildIntField(*Root, TEXT("total"), OutLines.Num());
 	return FString::Printf(TEXT("%d guild(s) on record:"), FMath::Max(Total, OutLines.Num()));
 }
 
@@ -592,12 +592,12 @@ FString ULFGuildWidget::ParseMyGuild(const FString& Json, FString& OutGuildId, F
 {
 	OutGuildId.Reset();
 	OutTag.Reset();
-	const TSharedPtr<FJsonObject> Root = ParseRootObject(Json);
+	const TSharedPtr<FJsonObject> Root = GuildParseRootObject(Json);
 	if (!Root.IsValid())
 	{
 		return TEXT("Guild status unavailable (bad reply).");
 	}
-	if (!BoolField(*Root, TEXT("inGuild"), false))
+	if (!GuildBoolField(*Root, TEXT("inGuild"), false))
 	{
 		return TEXT("Not in a guild. Create one below or join one from the directory.");
 	}
@@ -607,14 +607,14 @@ FString ULFGuildWidget::ParseMyGuild(const FString& Json, FString& OutGuildId, F
 		return TEXT("Not in a guild.");
 	}
 	const FJsonObject& G = **Guild;
-	const FString GuildId = StringField(G, TEXT("guildId"));
-	const FString Tag = StringField(G, TEXT("tag"));
-	const FString Name = StringField(G, TEXT("name"));
-	const FString Leader = StringField(G, TEXT("leaderName"));
-	const int32 MaxMembers = IntField(G, TEXT("maxMembers"), 16);
+	const FString GuildId = GuildStringField(G, TEXT("guildId"));
+	const FString Tag = GuildStringField(G, TEXT("tag"));
+	const FString Name = GuildStringField(G, TEXT("name"));
+	const FString Leader = GuildStringField(G, TEXT("leaderName"));
+	const int32 MaxMembers = GuildIntField(G, TEXT("maxMembers"), 16);
 	const TArray<TSharedPtr<FJsonValue>>* Members = nullptr;
 	G.TryGetArrayField(TEXT("members"), Members);
-	const int32 MemberCount = IntField(G, TEXT("memberCount"), Members ? Members->Num() : 0);
+	const int32 MemberCount = GuildIntField(G, TEXT("memberCount"), Members ? Members->Num() : 0);
 	OutGuildId = GuildId;
 	OutTag = Tag;
 
@@ -633,7 +633,7 @@ FString ULFGuildWidget::ParseMyGuild(const FString& Json, FString& OutGuildId, F
 			}
 			++MemberNumber;
 			Text += FString::Printf(TEXT("\n   %d. %s  (%s)"), MemberNumber,
-				*StringField(**Member, TEXT("name")), *StringField(**Member, TEXT("role")));
+				*GuildStringField(**Member, TEXT("name")), *GuildStringField(**Member, TEXT("role")));
 		}
 	}
 	return Text;
@@ -642,8 +642,8 @@ FString ULFGuildWidget::ParseMyGuild(const FString& Json, FString& OutGuildId, F
 void ULFGuildWidget::ParseMyGuildMembers(const FString& Json, TArray<FMember>& OutMembers)
 {
 	OutMembers.Reset();
-	const TSharedPtr<FJsonObject> Root = ParseRootObject(Json);
-	if (!Root.IsValid() || !BoolField(*Root, TEXT("inGuild"), false))
+	const TSharedPtr<FJsonObject> Root = GuildParseRootObject(Json);
+	if (!Root.IsValid() || !GuildBoolField(*Root, TEXT("inGuild"), false))
 	{
 		return;
 	}
@@ -665,9 +665,9 @@ void ULFGuildWidget::ParseMyGuildMembers(const FString& Json, TArray<FMember>& O
 			continue;
 		}
 		FMember Row;
-		Row.UserId = StringField(**Member, TEXT("userId"));
-		Row.Name = StringField(**Member, TEXT("name"));
-		Row.Role = StringField(**Member, TEXT("role"));
+		Row.UserId = GuildStringField(**Member, TEXT("userId"));
+		Row.Name = GuildStringField(**Member, TEXT("name"));
+		Row.Role = GuildStringField(**Member, TEXT("role"));
 		OutMembers.Add(Row);
 	}
 }
@@ -703,7 +703,7 @@ FString ULFGuildWidget::BuildKickPayload(const FString& GuildId, const FString& 
 	TSharedPtr<FJsonObject> Payload = MakeShared<FJsonObject>();
 	Payload->SetStringField(TEXT("guildId"), GuildId);
 	Payload->SetStringField(TEXT("targetUserId"), TargetUserId);
-	return SerializeJsonObject(Payload);
+	return GuildSerializeJsonObject(Payload);
 }
 
 bool ULFGuildWidget::ParseGuildReply(const FString& Json, bool bTransportOk, FString& OutMessage)
@@ -713,19 +713,19 @@ bool ULFGuildWidget::ParseGuildReply(const FString& Json, bool bTransportOk, FSt
 		OutMessage = TEXT("Could not reach the backend.");
 		return false;
 	}
-	const TSharedPtr<FJsonObject> Root = ParseRootObject(Json);
+	const TSharedPtr<FJsonObject> Root = GuildParseRootObject(Json);
 	if (!Root.IsValid())
 	{
 		OutMessage = TEXT("The backend returned an unreadable reply.");
 		return false;
 	}
-	if (BoolField(*Root, TEXT("ok"), false))
+	if (GuildBoolField(*Root, TEXT("ok"), false))
 	{
 		OutMessage.Reset();
 		return true;
 	}
-	const FString Error = StringField(*Root, TEXT("error"));
-	const FString Message = StringField(*Root, TEXT("message"));
+	const FString Error = GuildStringField(*Root, TEXT("error"));
+	const FString Message = GuildStringField(*Root, TEXT("message"));
 	OutMessage = Error.IsEmpty()
 		? (Message.IsEmpty() ? FString(TEXT("request refused")) : Message)
 		: (Message.IsEmpty() ? Error : Error + TEXT(": ") + Message);
@@ -734,14 +734,14 @@ bool ULFGuildWidget::ParseGuildReply(const FString& Json, bool bTransportOk, FSt
 
 bool ULFGuildWidget::GuildReplyFlag(const FString& Json, const TCHAR* Field)
 {
-	const TSharedPtr<FJsonObject> Root = ParseRootObject(Json);
-	return Root.IsValid() && BoolField(*Root, Field, false);
+	const TSharedPtr<FJsonObject> Root = GuildParseRootObject(Json);
+	return Root.IsValid() && GuildBoolField(*Root, Field, false);
 }
 
 FString ULFGuildWidget::GuildReplyString(const FString& Json, const TCHAR* Field)
 {
-	const TSharedPtr<FJsonObject> Root = ParseRootObject(Json);
-	return Root.IsValid() ? StringField(*Root, Field) : FString();
+	const TSharedPtr<FJsonObject> Root = GuildParseRootObject(Json);
+	return Root.IsValid() ? GuildStringField(*Root, Field) : FString();
 }
 
 FString ULFGuildWidget::BuildCreatePayload(const FString& GuildId, const FString& Name, const FString& Tag, const FString& CharacterId)
@@ -751,7 +751,7 @@ FString ULFGuildWidget::BuildCreatePayload(const FString& GuildId, const FString
 	Payload->SetStringField(TEXT("name"), Name);
 	Payload->SetStringField(TEXT("tag"), Tag);
 	Payload->SetStringField(TEXT("characterId"), CharacterId);
-	return SerializeJsonObject(Payload);
+	return GuildSerializeJsonObject(Payload);
 }
 
 FString ULFGuildWidget::BuildJoinPayload(const FString& GuildId, const FString& CharacterId)
@@ -759,14 +759,14 @@ FString ULFGuildWidget::BuildJoinPayload(const FString& GuildId, const FString& 
 	TSharedPtr<FJsonObject> Payload = MakeShared<FJsonObject>();
 	Payload->SetStringField(TEXT("guildId"), GuildId);
 	Payload->SetStringField(TEXT("characterId"), CharacterId);
-	return SerializeJsonObject(Payload);
+	return GuildSerializeJsonObject(Payload);
 }
 
 FString ULFGuildWidget::BuildLeavePayload(const FString& GuildId)
 {
 	TSharedPtr<FJsonObject> Payload = MakeShared<FJsonObject>();
 	Payload->SetStringField(TEXT("guildId"), GuildId);
-	return SerializeJsonObject(Payload);
+	return GuildSerializeJsonObject(Payload);
 }
 
 void ULFGuildWidget::ProbeRunAction(const FString& Action, const FString& Arg1, const FString& Arg2)

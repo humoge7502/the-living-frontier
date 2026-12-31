@@ -4,9 +4,27 @@
 #include "Blueprint/UserWidget.h"
 #include "LFGameHUDWidget.generated.h"
 
+class UBorder;
+class UCanvasPanelSlot;
 class UTextBlock;
+class UVerticalBox;
 
-/** Phase 1 HUD (all-C++ UMG): ferrite count, scanner state, interact prompt, controls reminder. */
+/**
+ * Phase 1 HUD (all-C++ UMG).
+ *
+ * Layout (T-246 redesign, after the T-245 image review called the old HUD "a wall of text"):
+ *   - top-left column: a VITALS panel (level / XP bar, credits, health bar, stamina bar,
+ *     carried resources, scanner state), a NAV panel (heading + two nearest bearings +
+ *     charted-sites count), an OBJECTIVES panel (progress header + the next two incomplete
+ *     steps + the next contract) and a one-line shortcut hint. Every panel is a dark
+ *     translucent border so the text no longer fights bright terrain and sky.
+ *   - top-centre: the world-event banner (amber while an event runs, dim countdown between).
+ *   - bottom-centre: the contextual interact prompt.
+ *   - centre: the survey archive (J) and the controls overlay (F1).
+ *   All screen-anchored widgets are positioned by UpdateAnchoredLayout() in logical pixels,
+ *   so the accessibility HUD scale (1.3x) keeps them on screen instead of pushing them off
+ *   the bottom/right edges the way fixed anchors did.
+ */
 UCLASS()
 class LFGAMEPLAY_API ULFGameHUDWidget : public UUserWidget
 {
@@ -18,6 +36,10 @@ public:
 
 	/** True while the discovery archive is open. Toggled by the Journal input action. */
 	void ToggleArchive();
+
+	/** F1: the full controls overlay. Collapsed by default so the HUD stays uncluttered. */
+	void ToggleControlsHelp();
+	bool IsControlsHelpOpen() const { return bControlsHelpOpen; }
 
 	/** Accessibility: HUD scale stored in GameUserSettings.ini under [LFAccessibility] HudScale. */
 	static float GetHudScale();
@@ -43,6 +65,20 @@ private:
 	/** Render scale currently applied to the HUD (1.0 = normal, 1.3 = large). */
 	float AppliedHudScale = 1.f;
 	void ApplyHudScaleIfChanged();
+
+	/** Geometry + scale the anchored widgets were last positioned for. */
+	FVector2D LastLayoutSize = FVector2D::ZeroVector;
+	float LastLayoutScale = -1.f;
+
+	/**
+	 * Positions the screen-anchored widgets (prompt, world-event banner, toast, controls
+	 * overlay, survey archive) in logical pixels for the current widget size and HUD scale.
+	 * The whole widget is render-scaled around its top-left corner, so a widget placed with
+	 * anchors at the bottom/centre drifts off screen at 1.3x; computing its logical position
+	 * as screenPosition / scale keeps it where it belongs at any scale.
+	 */
+	void UpdateAnchoredLayout(const FVector2D& LocalSize, bool bForce);
+
 	/**
 	 * Rebuilds the archive body from the character's persisted journal.
 	 *
@@ -63,6 +99,7 @@ private:
 	/** Transient "respawned at ..." notice, shown in the discovery toast widget (T-179). */
 	void ShowRespawnToast(bool bAtBeacon);
 
+	/** Discovery / respawn / private-message toast text. */
 	UPROPERTY()
 	TObjectPtr<UTextBlock> DiscoveryToastText;
 
@@ -129,11 +166,11 @@ private:
 	int32 DiscoveryCountSeen = -1;
 
 	UPROPERTY()
-	TObjectPtr<class UBorder> ArchivePanel;
+	TObjectPtr<UBorder> ArchivePanel;
 
 	/** One line per charted site: title, then its lore. Rebuilt by RefreshArchive. */
 	UPROPERTY()
-	TObjectPtr<class UVerticalBox> ArchiveEntries;
+	TObjectPtr<UVerticalBox> ArchiveEntries;
 
 	UPROPERTY()
 	TObjectPtr<UTextBlock> ArchiveHeader;
@@ -143,51 +180,115 @@ private:
 	/** Journal size at the last rebuild, so a new discovery refreshes an open panel. */
 	int32 ArchiveCachedCount = -1;
 
+	/** Controls overlay (F1). */
 	UPROPERTY()
-	TObjectPtr<UTextBlock> FerriteText;
-
-	/** Server-replicated health ("Health: 88 / 100"). */
-	UPROPERTY()
-	TObjectPtr<UTextBlock> HealthText;
-
-	/** Server-replicated sprint reserve ("Stamina: 62 / 100"). */
-	UPROPERTY()
-	TObjectPtr<UTextBlock> StaminaText;
+	TObjectPtr<UBorder> ControlsPanel;
 
 	UPROPERTY()
-	TObjectPtr<UTextBlock> ScannerText;
+	TObjectPtr<UTextBlock> ControlsBodyText;
 
-	UPROPERTY()
-	TObjectPtr<UTextBlock> CreditsText;
+	bool bControlsHelpOpen = false;
 
-	/** Level and XP toward the next level ("Level 2 (35 / 400 XP)"). */
+	/** --- Vitals panel ------------------------------------------------------------- */
+
+	/** "LV 2  |  XP 35 / 100" (the left half of the panel header row). */
 	UPROPERTY()
 	TObjectPtr<UTextBlock> LevelText;
 
-	/** Dynamic world-event banner: "Aether Bloom - Ferrite yield x2" while the replicated event is on. */
+	/** "CR 120" (the right half of the panel header row). */
 	UPROPERTY()
-	TObjectPtr<UTextBlock> WorldEventText;
+	TObjectPtr<UTextBlock> CreditsText;
 
-	/** Persistence status ("loaded seq 3" / "offline: ...") or hidden when persistence is off. */
+	/** "HEALTH 100 / 100". */
 	UPROPERTY()
-	TObjectPtr<UTextBlock> PersistText;
+	TObjectPtr<UTextBlock> HealthText;
+
+	/** "STAMINA 100 / 100". */
+	UPROPERTY()
+	TObjectPtr<UTextBlock> StaminaText;
+
+	/** "Ferrite 4   |   Medkit 0" (the [H] hint appears only when a medkit is carried). */
+	UPROPERTY()
+	TObjectPtr<UTextBlock> FerriteText;
+
+	/** "Scanner ONLINE - [F] survey" / "Scanner: craft at the Workbench (3 Ferrite)". */
+	UPROPERTY()
+	TObjectPtr<UTextBlock> ScannerText;
+
+	/** Fill bars: width is HealthBarFill.W * fraction on the health row. */
+	UPROPERTY()
+	TObjectPtr<UBorder> HealthBarFill;
 
 	UPROPERTY()
-	TObjectPtr<UTextBlock> PromptText;
+	TObjectPtr<UBorder> StaminaBarFill;
 
-	/** Survey journal progress ("Sites charted: 2 / 4"). */
 	UPROPERTY()
-	TObjectPtr<UTextBlock> JournalText;
+	TObjectPtr<UBorder> XpBarFill;
 
-	/** Heading and nearest-site bearings ("Heading NE 041 | Meridian Spire 210m +23 deg"). */
+	/** --- Navigation panel --------------------------------------------------------- */
+
+	/** "HEADING  NE 041". */
+	UPROPERTY()
+	TObjectPtr<UTextBlock> HeadingText;
+
+	/** Up to two nearest bearings, one per hint ("uncharted signal NE 32m | supply kiosk NE 5m"). */
 	UPROPERTY()
 	TObjectPtr<UTextBlock> CompassText;
 
-	/** Onboarding checklist derived from the pawn's own state ("[x] Craft the Survey Scanner"). */
+	/** "SITES  2 / 9 charted" (says "(all charted)" when every site is charted). */
+	UPROPERTY()
+	TObjectPtr<UTextBlock> JournalText;
+
+	/** --- Objectives panel --------------------------------------------------------- */
+
+	/** "OBJECTIVES  2 / 8" plus the next two incomplete steps. */
 	UPROPERTY()
 	TObjectPtr<UTextBlock> ObjectivesText;
+
+	/** "CONTRACT  First Light - Survey 1 discovery site" (hidden when no contract is available). */
+	UPROPERTY()
+	TObjectPtr<UTextBlock> ContractText;
+
+	/** --- World event banner (top-centre) ------------------------------------------ */
+
+	UPROPERTY()
+	TObjectPtr<UBorder> WorldEventPanel;
+
+	/** "WORLD EVENT: Aether Bloom - Ferrite yield x2  (32 s left)" / "NEXT WORLD EVENT in 17 s". */
+	UPROPERTY()
+	TObjectPtr<UTextBlock> WorldEventText;
+
+	/** --- Diagnostic + prompt ------------------------------------------------------ */
+
+	/** Persistence status. Hidden for normal play while persistence is Ready (no "loaded seq" wall). */
+	UPROPERTY()
+	TObjectPtr<UTextBlock> PersistText;
+
+	/** Contextual interact prompt, bottom-centre above the shortcut hint. */
+	UPROPERTY()
+	TObjectPtr<UTextBlock> PromptText;
+
+	/** One-line shortcut hint at the foot of the left column ("[F1] Controls | [Esc] Settings ..."). */
+	UPROPERTY()
+	TObjectPtr<UTextBlock> HintText;
 
 	/** Replicated server counters; only visible when the run uses -lfautotest. */
 	UPROPERTY()
 	TObjectPtr<UTextBlock> NetTestText;
+
+	/** Canvas slots of the screen-anchored widgets (positioned by UpdateAnchoredLayout). */
+	UPROPERTY()
+	TObjectPtr<UCanvasPanelSlot> PromptSlot;
+
+	UPROPERTY()
+	TObjectPtr<UCanvasPanelSlot> BannerSlot;
+
+	UPROPERTY()
+	TObjectPtr<UCanvasPanelSlot> ToastSlot;
+
+	UPROPERTY()
+	TObjectPtr<UCanvasPanelSlot> ControlsSlot;
+
+	UPROPERTY()
+	TObjectPtr<UCanvasPanelSlot> ArchiveSlot;
 };

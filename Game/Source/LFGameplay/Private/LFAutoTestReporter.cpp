@@ -850,6 +850,54 @@ void ALFAutoTestReporter::Tick(float DeltaSeconds)
 				}
 			}
 		}
+		// HUD controls overlay probe (T-246): a simulated F1 key tap through the real input path
+		// (InputKey -> BindKey(EKeys::F1) -> ToggleHudHelp -> ULFGameHUDWidget::ToggleControlsHelp),
+		// open then closed check. Runs in the free slot 34-36 s, before the guild probe.
+		if (HudHelpProbeStage < 3)
+		{
+			HudHelpProbeElapsed += DeltaSeconds;
+			if (HudHelpProbeStage == 0 && HudHelpProbeElapsed >= 34.f)
+			{
+				HudHelpProbeStage = 1;
+				if (ALFPlayerController* PC = Cast<ALFPlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
+				{
+					PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::F1, IE_Pressed, 1.f));
+					PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::F1, IE_Released, 0.f));
+				}
+			}
+			else if (HudHelpProbeStage == 1 && HudHelpProbeElapsed >= 35.f)
+			{
+				HudHelpProbeStage = 2;
+				if (ALFPlayerController* PC = Cast<ALFPlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
+				{
+					if (PC->IsHudHelpOpen())
+					{
+						UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest CLIENT: hud help probe PASS - controls overlay opened."));
+					}
+					else
+					{
+						UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest CLIENT: HUD HELP PROBE FAILED - controls overlay did not open."));
+					}
+					PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::F1, IE_Pressed, 1.f));
+					PC->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::F1, IE_Released, 0.f));
+				}
+			}
+			else if (HudHelpProbeStage == 2 && HudHelpProbeElapsed >= 35.8f)
+			{
+				HudHelpProbeStage = 3;
+				if (ALFPlayerController* PC = Cast<ALFPlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
+				{
+					if (!PC->IsHudHelpOpen())
+					{
+						UE_LOG(LogLFGameplay, Log, TEXT("LFAutoTest CLIENT: hud help probe PASS - controls overlay closed."));
+					}
+					else
+					{
+						UE_LOG(LogLFGameplay, Error, TEXT("LFAutoTest CLIENT: HUD HELP PROBE FAILED - controls overlay did not close."));
+					}
+				}
+			}
+		}
 		// Frontier Guilds probe (T-233): opens the real panel with G and drives its own Create and
 		// Leave buttons against the backend from a REMOTE client. This is the path that uses the
 		// server-side identity patch (the client never knows its character id) and the

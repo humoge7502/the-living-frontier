@@ -522,6 +522,18 @@ $results['Market panel read round trip'] = [pscustomobject]@{
              elseif ($marketFail) { 'MARKET PROBE FAILED - see client logs' }
              else { 'market probe did not report' }
 }
+# HUD controls overlay probe (T-246): each remote client taps F1 through the real input path
+# (InputKey -> BindKey(EKeys::F1) -> ToggleHudHelp) and the controller reports the overlay
+# opening then closing.
+$hudHelpOpen = Select-String -InputObject $clientAll -Pattern 'hud help probe PASS - controls overlay opened' -Quiet
+$hudHelpClose = Select-String -InputObject $clientAll -Pattern 'hud help probe PASS - controls overlay closed' -Quiet
+$hudHelpFail = Select-String -InputObject $clientAll -Pattern 'HUD HELP PROBE FAILED' -Quiet
+$results['HUD controls overlay (F1)'] = [pscustomobject]@{
+    Pass = ($hudHelpOpen -and $hudHelpClose -and -not $hudHelpFail)
+    Detail = if ($hudHelpOpen -and $hudHelpClose) { 'hud help probe PASS - F1 controls overlay opened and closed on the remote clients' }
+             elseif ($hudHelpFail) { 'HUD HELP PROBE FAILED - see client logs' }
+             else { 'hud help probe did not report' }
+}
 # --- Report ---
 Write-Host ""
 Write-Host "== RESULTS ==" -ForegroundColor Cyan

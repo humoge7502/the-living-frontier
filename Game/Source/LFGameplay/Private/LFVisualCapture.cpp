@@ -55,6 +55,9 @@ ALFVisualCapture::ALFVisualCapture()
 		{FVector(-600.f, -600.f, 170.f), FRotator(-8.f, 45.f, 0.f), TEXT("17_main_menu"), true, static_cast<uint8>(ELFCapturePanel::MainMenu)},
 		{FVector(-600.f, -600.f, 170.f), FRotator(-8.f, 45.f, 0.f), TEXT("18_guild_panel"), true, static_cast<uint8>(ELFCapturePanel::Guild)},
 		{FVector(-600.f, -600.f, 170.f), FRotator(-8.f, 45.f, 0.f), TEXT("19_market_panel"), true, static_cast<uint8>(ELFCapturePanel::Market)},
+		// 20. HUD v2 controls overlay (F1): the full key reference panel (T-246) over the new
+		//     vitals/nav/objectives panels - also proves the HUD redesign renders.
+		{FVector(-600.f, -600.f, 170.f), FRotator(-8.f, 45.f, 0.f), TEXT("20_controls_overlay"), true, static_cast<uint8>(ELFCapturePanel::ControlsHelp)},
 	};
 }
 
@@ -164,6 +167,12 @@ void ALFVisualCapture::ApplyPanel(int32 Index)
 	LFPC->CloseMainMenu();
 	LFPC->CloseGuild();
 	LFPC->CloseMarket();
+	// The controls overlay (F1) is a HUD toggle rather than a panel widget: close it whenever a
+	// shot starts so it never bleeds into the next frame.
+	if (LFPC->IsHudHelpOpen())
+	{
+		LFPC->ToggleHudHelp();
+	}
 
 	if (!Shots.IsValidIndex(Index))
 	{
@@ -185,6 +194,7 @@ void ALFVisualCapture::ApplyPanel(int32 Index)
 	case ELFCapturePanel::MainMenu: LFPC->OpenMainMenu(); break;
 	case ELFCapturePanel::Guild: LFPC->OpenGuild(); break;
 	case ELFCapturePanel::Market: LFPC->OpenMarket(); break;
+	case ELFCapturePanel::ControlsHelp: LFPC->ToggleHudHelp(); break;
 	default: break;
 	}
 }
