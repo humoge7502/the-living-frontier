@@ -22,6 +22,7 @@
 #include "LFMissionComponent.h"
 #include "LFStructure.h"
 #include "GameFramework/PlayerState.h"
+#include "GameFramework/PlayerController.h"
 #include "LFResourceNode.h"
 #include "LFWorkbench.h"
 #include "LFVendorTerminal.h"
@@ -233,6 +234,9 @@ void ULFGameHUDWidget::UpdateAnchoredLayout(const FVector2D& LocalSize, bool bFo
 
 	// Interact prompt: bottom-centre, just above the lower edge.
 	Place(PromptSlot, (LW - 640.f) * 0.5f, LH - 100.f, 640.f, 44.f);
+	// Centre reticle: dark 8x8 backing with the 4x4 dot centred on it.
+	Place(ReticleBackSlot, (LW - 8.f) * 0.5f, (LH - 8.f) * 0.5f, 8.f, 8.f);
+	Place(ReticleSlot, (LW - 4.f) * 0.5f, (LH - 4.f) * 0.5f, 4.f, 4.f);
 	// World-event banner: top-centre.
 	Place(BannerSlot, (LW - 600.f) * 0.5f, 10.f, 600.f, 34.f);
 	// Discovery / respawn / private-message toast: upper-centre.
@@ -375,6 +379,31 @@ void ULFGameHUDWidget::NativeOnInitialized()
 	PromptText->SetJustification(ETextJustify::Center);
 	PromptText->SetVisibility(ESlateVisibility::Hidden);
 	PromptSlot = Cast<UCanvasPanelSlot>(Root->AddChild(PromptText));
+
+	// --- Centre reticle + target marker (T-247) -------------------------------------
+	// The T-246 image review noted the player had no on-screen aim/affordance feedback: the
+	// prompt named the verb but nothing marked WHICH object was targeted. The reticle is a
+	// 4x4 dot at screen centre (tinted amber while a target is traced); the marker is a dark
+	// pill whose text is placed each tick at the projected screen position of the target.
+	// Dark 8x8 backing behind the 4x4 dot: a bare white dot at 0.6 alpha measured only +10 luma
+	// on bright ground in the first capture (invisible in play). The back gives it contrast on
+	// bright and dark surfaces alike.
+	ReticleBack = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("ReticleBack"));
+	ReticleBack->SetBrushColor(FLinearColor(0.f, 0.f, 0.f, 0.55f));
+	ReticleBackSlot = Cast<UCanvasPanelSlot>(Root->AddChild(ReticleBack));
+	ReticleDot = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("ReticleDot"));
+	ReticleDot->SetBrushColor(FLinearColor(1.f, 1.f, 1.f, 0.9f));
+	ReticleSlot = Cast<UCanvasPanelSlot>(Root->AddChild(ReticleDot));
+
+	TargetMarkerPanel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("TargetMarkerPanel"));
+	TargetMarkerPanel->SetBrushColor(FLinearColor(0.02f, 0.03f, 0.04f, 0.72f));
+	TargetMarkerPanel->SetPadding(FMargin(8.f, 2.f));
+	TargetMarkerPanel->SetVisibility(ESlateVisibility::Collapsed);
+	TargetMarkerSlot = Cast<UCanvasPanelSlot>(Root->AddChild(TargetMarkerPanel));
+
+	TargetMarkerText = MakeText(WidgetTree, FString(), 16);
+	TargetMarkerText->SetColorAndOpacity(FSlateColor(FLinearColor(1.f, 0.9f, 0.55f)));
+	TargetMarkerPanel->SetContent(TargetMarkerText);
 
 	// --- World-event banner (top-centre pill) ---------------------------------------
 	WorldEventPanel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("WorldEventPanel"));
@@ -1099,13 +1128,17 @@ void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 	// --- Interact prompt ------------------------------------------------------------
 	AActor* Target = Character->TraceInteractTarget();
 	FString Prompt;
+	// Short label for the floating target marker (T-247); empty = no marker for this target.
+	FString TargetLabel;
 	if (Cast<ALFResourceNode>(Target))
 	{
 		Prompt = TEXT("[E] Harvest Ferrite");
+		TargetLabel = TEXT("Ferrite Node");
 	}
 	else if (Cast<ALFWorkbench>(Target))
 	{
 		Prompt = Character->HasScanner() ? TEXT("Survey Scanner already crafted") : TEXT("[E] Craft Survey Scanner (3x Ferrite)");
+		TargetLabel = TEXT("Workbench");
 	}
 	else if (const ALFStructure* Structure = Cast<ALFStructure>(Target))
 	{
@@ -1123,6 +1156,7 @@ void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 				? FString::Printf(TEXT("[X] Demolish %s (your respawn anchor)"), *Structure->GetTypeDisplayName())
 				: FString::Printf(TEXT("[X] Demolish %s"), *Structure->GetTypeDisplayName()))
 			: FString::Printf(TEXT("%s owned by %s"), *Structure->GetTypeDisplayName(), *Structure->GetOwnerCharacterName());
+		TargetLabel = Structure->GetTypeDisplayName();
 	}
 	else if (const ALFVendorTerminal* Vendor = Cast<ALFVendorTerminal>(Target))
 	{
@@ -1130,11 +1164,13 @@ void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 			? FString::Printf(TEXT("[E] Buy Ferrite cache (%d Ferrite Shard for %d credits)"), Vendor->FerriteAmount, Vendor->FerritePrice)
 			: FString::Printf(TEXT("[E] Buy Field Medkit (%d credits, %d/%d carried)"),
 				Vendor->MedkitPrice, Character->GetResourceCount(FName(TEXT("Medkit"))), Vendor->MaxMedkits);
+		TargetLabel = Vendor->bSellsFerrite ? TEXT("Ferrite Cache Kiosk") : TEXT("Supply Terminal");
 	}
 
 	// Survey prompt takes precedence over the hand-interact prompt: if the player is looking at
 	// something chartable that is the more interesting verb, and the two traces run over
 	// different ranges so both can be true at once.
+	AActor* LabelledTarget = Target;
 	if (Character->HasScanner())
 	{
 		if (ALFDiscoverySite* Site = Cast<ALFDiscoverySite>(Character->TraceScannableTarget()))
@@ -1142,6 +1178,8 @@ void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 			Prompt = Character->HasDiscovered(Site->SiteId)
 				? FString::Printf(TEXT("%s - already charted"), *Site->DisplayName.ToString())
 				: FString::Printf(TEXT("[F] Survey: %s"), *Site->DisplayName.ToString());
+			TargetLabel = Site->DisplayName.ToString();
+			LabelledTarget = Site;
 		}
 	}
 
@@ -1149,6 +1187,54 @@ void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 	if (!Prompt.IsEmpty())
 	{
 		PromptText->SetText(FText::FromString(Prompt));
+	}
+
+	// --- Reticle + target marker (T-247) --------------------------------------------
+	// The reticle turns amber the moment a target is traced; the marker pill floats over the
+	// object itself so the bottom prompt has an obvious referent. Projection is in viewport
+	// (physical) pixels, so it is divided by (viewport / local slate size) * HudScale to land
+	// in the logical canvas UpdateAnchoredLayout positions widgets in.
+	const bool bHaveTarget = !Prompt.IsEmpty() && LabelledTarget != nullptr && !TargetLabel.IsEmpty();
+	if (ReticleDot)
+	{
+		ReticleDot->SetBrushColor(bHaveTarget
+			? FLinearColor(1.f, 0.82f, 0.3f, 0.95f)
+			: FLinearColor(1.f, 1.f, 1.f, 0.9f));
+	}
+	if (TargetMarkerPanel && TargetMarkerText && TargetMarkerSlot)
+	{
+		bool bMarkerPlaced = false;
+		if (bHaveTarget)
+		{
+			if (APlayerController* PC = GetOwningPlayer())
+			{
+				// Hover above the object's origin; ProjectWorldLocationToScreen fails behind the camera.
+				const FVector WorldPoint = LabelledTarget->GetActorLocation() + FVector(0.f, 0.f, 110.f);
+				FVector2D ScreenPos;
+				if (PC->ProjectWorldLocationToScreen(WorldPoint, ScreenPos, false))
+				{
+					int32 ViewX = 0;
+					int32 ViewY = 0;
+					PC->GetViewportSize(ViewX, ViewY);
+					const float LocalX = LastLayoutSize.X;
+					const float LogicalToPhysical = (LocalX > 1.f && ViewX > 0)
+						? (static_cast<float>(ViewX) / LocalX) * AppliedHudScale
+						: 1.f;
+					const FVector2D LogicalPos = ScreenPos / LogicalToPhysical;
+					TargetMarkerText->SetText(FText::FromString(TargetLabel));
+					TargetMarkerPanel->SetVisibility(ESlateVisibility::HitTestInvisible);
+					TargetMarkerSlot->SetAnchors(FAnchors(0.f, 0.f));
+					TargetMarkerSlot->SetAlignment(FVector2D(0.5f, 1.f));
+					TargetMarkerSlot->SetAutoSize(true);
+					TargetMarkerSlot->SetOffsets(FMargin(LogicalPos.X, LogicalPos.Y, 0.f, 0.f));
+					bMarkerPlaced = true;
+				}
+			}
+		}
+		if (!bMarkerPlaced)
+		{
+			TargetMarkerPanel->SetVisibility(ESlateVisibility::Collapsed);
+		}
 	}
 
 	// Rebuild the archive only while it is open, and only when the journal size changed under it.

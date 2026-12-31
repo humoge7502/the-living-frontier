@@ -268,6 +268,30 @@ private:
 	UPROPERTY()
 	TObjectPtr<UTextBlock> PromptText;
 
+	/** Small centre reticle dot; tinted amber while an interactable is under the aim (T-247). */
+	UPROPERTY()
+	TObjectPtr<UBorder> ReticleDot;
+
+	/** Dark backing square behind the reticle dot so it reads on bright ground (T-247). */
+	UPROPERTY()
+	TObjectPtr<UBorder> ReticleBack;
+
+	/** Dark pill that floats over the traced interactable and names it (T-247). */
+	UPROPERTY()
+	TObjectPtr<UBorder> TargetMarkerPanel;
+
+	UPROPERTY()
+	TObjectPtr<UTextBlock> TargetMarkerText;
+
+	UPROPERTY()
+	TObjectPtr<UCanvasPanelSlot> ReticleSlot;
+
+	UPROPERTY()
+	TObjectPtr<UCanvasPanelSlot> ReticleBackSlot;
+
+	UPROPERTY()
+	TObjectPtr<UCanvasPanelSlot> TargetMarkerSlot;
+
 	/** One-line shortcut hint at the foot of the left column ("[F1] Controls | [Esc] Settings ..."). */
 	UPROPERTY()
 	TObjectPtr<UTextBlock> HintText;
