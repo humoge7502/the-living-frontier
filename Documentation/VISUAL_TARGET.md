@@ -40,3 +40,31 @@ session in this same working tree (uncommitted art pass: new textures, meshes, `
 `2026-12-31-visual-perf-report.md` at 20:11). Only one session should drive the art pipeline at a
 time — edits, imports, cooks and exe builds from two sessions raced each other three times on
 2026-12-31.
+
+## Measured baseline vs target (2026-12-31, packaged 19:43 shots, PIL, same method)
+
+| Shot | luma | shadow % | bright % | sat | warm (R−B) | dominant palette |
+|---|---|---|---|---|---|---|
+| LFQA_01_spawn_ground | 121 | 2 | 4 | 0.29 | +15 | `#766E53 #867C64 #92A5B1 #55573F` |
+| LFQA_02_basin_wide | 120 | 1 | 1 | 0.28 | +27 | `#757455 #858067 #889174 #606045` |
+| LFQA_03_ferrite_close | 122 | 4 | 0 | 0.34 | +33 | `#7C7755 #87845F #929D73 #52583D` |
+| LFQA_04_scenery_line | 122 | 4 | 9 | 0.27 | +24 | `#74674E #888169 #B3B5B2 #534837` |
+| LFQA_05_from_range | 119 | 0 | 6 | 0.30 | +34 | `#857860 #7A6C50 #665840 #9F9A89` |
+
+Gap to each target:
+- **Alien vegetation** (target luma 68, 56 % shadow, sat 0.48, deep green `#14190B..#5C7141`):
+  current frames average luma ~120 with 0–4 % shadow and khaki-dominant palettes — there is no
+  deep canopy shade mass and no saturated green foliage mass in frame. Biggest gap.
+- **Landscape** (target luma 133, sat 0.14, cool −8, violet-grey `#4F515C..#DED4DD`):
+  current frames are warm (+15..+34) and more saturated (0.27–0.34) with a khaki palette; the
+  aerial perspective is warm dust, not a cool violet-grey haze ramp.
+- **Rendering** (target luma 62, 63 % shadow, rose accent `#B1878A`): current frames are high-key
+  with no low-key contrast; no rose/rim specular read anywhere.
+- **Crystals** (target warm gold `#C7925E..#F3DBA4`, 17 % bright): current bright share 0–9 %;
+  crystal clusters do not read as faceted gold-lit formations.
+
+Order of attack: (1) light + atmosphere (exposure, sun/skylight balance, cool fog tint → lifts
+shadow%, cools landscape), (2) vegetation density/colour (deep green canopy textures + more,
+larger foliage mass → drops luma and raises sat/green), (3) crystal material/emission + facet
+geometry (raises bright% and warm gold), (4) re-measure every `-lfvisualqa` frame against this
+table.
