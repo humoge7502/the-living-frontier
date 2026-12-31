@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 2026-12-31 - packaged candidate 19:43: 2-client harness 30/30 (T-254)
+- `package_windows.ps1` rebuilt `Dist/Windows` (RunUAT BUILD SUCCESSFUL, exit 0, `.git/package_1900.log`; `Dist/Windows/LivingFrontier.exe` 19:43, packaged binary 19:12).
+- **Packaged 2-client 100 s harness: 30/30 gates PASS** (`.git/harness_pkg_1943.md`, `-ExePath Dist\Windows\LivingFrontier\Binaries\Win64\LivingFrontier.exe -CookedLogsPath Dist\Windows\LivingFrontier\Saved\Logs`): 2/2 clients welcomed, authority 18 passed / 0 failed; first package carrying HUD v2 + F1 overlay + reticle/marker (T-246..248), 12 sites (T-250), Deep Survey (T-252), expired-trade escrow refund (T-251 backend) and the star-dome collision fix (T-253) with the current art cook.
+- Not re-run on the package: `-lfvisualqa` visual QA, soak test; RELEASE_CHECKLIST packaged-version references still cite 02:22:39 (refresh owed). Audit `Documentation/AUDITS/2026-12-31-package-1943-verification.md`.
+
 ## 2026-12-31 - KI-052 closed: 2-client harness back to 30/30 after the star-dome collision fix + the art pass's 19:19 map rebuild (T-253)
 - 2-client 100 s harness on exe 19:12 + cook 19:20: **30/30 gates PASS** (`.git/harness_ki052_b.md`), authority self-check 17/18 passed 0 failed, 0 `recovered pawn` lines, server log `LFBlockoutGenerator: landing basin spawned (seed 1337) + workbench + creatures; 12 discovery sites.` - the 19:19 art-pass map rebuild restored the blockout generator and the star-dome `NO_COLLISION_ASSETS` fix (re-imported 19:0x, cooked) removed the Z~70,098 depenetration.
 - KI-052 moved to Resolved in `KNOWN_ISSUES.md`. Audit `Documentation/AUDITS/2026-12-31-ki052-star-dome-collision.md`.
