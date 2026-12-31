@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 2026-12-31 - KI-052 root cause found and fixed in the tree: star dome box collider (T-253)
+- Root cause of the 20/30 harness (KI-052): the art pass's new `SM_StarDome` (1 m sphere spawned as `LF_StarDome` at scale x700) received the standard BOX collider from `import_assets.py` -> a 1,400 m cube over the basin; client pawns were depenetrated to Z~70,098 at spawn and `ServerInteract` hit `StaticMeshActor_1` instead of the node.
+- Fix (working tree, uncommitted with the art WIP): `NO_COLLISION_ASSETS = {"SM_StarDome", "SM_DustMote"}` in `Art/Source/import_assets.py`; the rebuild loop now removes collisions and leaves them empty (log `collision left EMPTY for <name> (sky/particle mesh, KI-052)`). Re-import exit 0 (15 meshes, terrain still COMPLEX_AS_SIMPLE ok=True simple=0, `.git/import_ki052.log`); cook exit 0, 0 errors, `SM_StarDome.uasset` 19:17 (`.git/cook_ki052.log`).
+- Next 2-client harness (`.git/harness_ki052_fix.md`): Z~70,098 depenetration gone - but 19/30 for a second, transient reason: the art pass's 18:57 map rebuild (re-saved 19:19 during the run) has no active blockout generator (no `landing basin spawned` log, `authority self-check skipped - no resource node in world`, `RPC probe skipped ... 0 considered`, pawns fall to Z~-2,900, 141 recoveries). KI-052 stays open until the art tree settles and a fresh cook returns to 30/30. Audit `Documentation/AUDITS/2026-12-31-ki052-star-dome-collision.md`.
+
 ## 2026-12-31 - Deep Survey contract: the chain is now eight contracts (T-252)
 - `LFMissionComponent.cpp`: new `mission_deep_survey` ("Deep Survey", "Survey 8 discovery sites", prerequisite `mission_long_survey`, 130 credits / 220 XP, predicate `GetDiscoveryCount() >= 8`); `mission_beacon_of_hope` prerequisite moved to `mission_deep_survey`. Chain stays strictly ordered, ends with `mission_whole_basin`.
 - `LFAutoTestReporter.cpp`: discovery checks F and G prerequisite lists gain `mission_deep_survey`.
