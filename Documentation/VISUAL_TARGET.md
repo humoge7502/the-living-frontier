@@ -68,3 +68,30 @@ shadow%, cools landscape), (2) vegetation density/colour (deep green canopy text
 larger foliage mass → drops luma and raises sat/green), (3) crystal material/emission + facet
 geometry (raises bright% and warm gold), (4) re-measure every `-lfvisualqa` frame against this
 table.
+
+## Audit of the concurrent art pass — cycle 2 dev shots (2026-12-31 00:04 / map 23:52)
+
+Measured with the same PIL method on the dev `-lfvisualqa` set captured after the other session's
+next cook (map 23:52, shots 00:04):
+
+| Shot | luma | shadow % | bright % | sat | warm | palette |
+|---|---|---|---|---|---|---|
+| LFQA_01_spawn_ground | 126 | 1 | 15 | 0.25 | +13 | `#5D6642 #BCC2C6 #4D533C #7E876B` |
+| LFQA_02_basin_wide | 124 | 1 | 2 | 0.26 | +23 | `#848266 #6E7350 #5B5F45 #9DA494` |
+| LFQA_03_ferrite_close | 123 | 0 | 2 | 0.25 | +29 | `#706C52 #8A866B #5B543F #AAA790` |
+| LFQA_04_scenery_line | 121 | 6 | 11 | 0.29 | +29 | `#6E5E43 #8E816D #BDBBB5 #4B402C` |
+| LFQA_05_from_range | 113 | 5 | 1 | 0.30 | +30 | `#6D6141 #A4A29C #50482E #7C785A` |
+
+Against the 19:43 baseline (luma 119-122, shadow 0-4 %, sat 0.27-0.34, warm +15..+34) the palettes
+are still khaki/olive; none of the four target rows is reached yet:
+
+- **Vegetation**: sat 0.25-0.30 vs 0.48, shadow 0-6 % vs 56 %, no deep-green foliage mass
+  (`#14190B..#5C7141` absent from the dominant colours).
+- **Landscape**: still warm +13..+30 vs cool -8, sat ~0.26 vs 0.14, no violet-grey haze ramp.
+- **Rendering**: still high-key (shadow 0-6 % vs 63 %), no rose specular accent.
+- **Crystals**: bright share 1-15 % (spawn shot 15 % from the pale sky highlight, not gold);
+  no `#C7925E..#F3DBA4` warm-gold read.
+
+Next cycle must move the dominant-colour rows, not just detail: exposure/sun-vs-skylight contrast
+and a cool fog tint first (raises shadow % and cools the landscape), then a deep-green canopy
+texture + denser/larger foliage masses, then gold faceted crystal material/geometry.
