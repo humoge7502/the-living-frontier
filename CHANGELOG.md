@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-12-31 - VISUAL_TARGET.md: owner's four visual-target references captured as palette specs (T-255)
+- New `Documentation/VISUAL_TARGET.md` for the four reference images the owner supplied (`trip-ice-shell.png` alien vegetation, `wise-gold-word.png` landscape, `drive-gray-white.png` rendering, `power-sun-mark.png` crystals). The vision tool returned no-support at the time, so the character of each image was extracted with PIL: deep saturated green canopy (mean luma 68, 56 % shadow, `#14190B..#94AC80`); pale cool violet-grey haze (luma 133, sat 0.14, `#4F515C..#DED4DD`); low-key charcoal with rose specular (luma 62, 63 % shadow, `#1B1A25..#B1878A`); warm amber-gold crystal/rock with cream highlights (luma 129, warm +71, `#433428..#F3DBA4`). Each mapped to the pipeline knobs (textures, meshes, M_Terrain/fog/sky, crystal emissive) with an acceptance rule (before/after -lfvisualqa pair + measured palette). Semantic read of the images owed once vision is available.
+- Coordination note recorded: the same visual target is being executed by the concurrent session in this tree (uncommitted art pass, audit `2026-12-31-visual-perf-report.md` 20:11) - one session should drive the art pipeline at a time.
+
 ## 2026-12-31 - packaged visual QA on candidate 19:43 (T-254)
 - `-lfvisualqa` on the packaged exe: 20 shots, exit 0 (`.git/lfqa_pkg1943.log`) into `Dist/Windows/LivingFrontier/Saved/Screenshots/Windows/`. Pixel probes on LFQA_06: HUD panel luma 76 at (40,30), banner 85 at (460,16), reticle bright 2x2 (239) inside dark patch 81-100 at x 638-641 / y 357-362 -> HUD v2 + banner + reticle render in the package. Vision review of the packaged set was unavailable (vision tool returned no-support) - owed. Soak not re-run. Audit addendum in `Documentation/AUDITS/2026-12-31-package-1943-verification.md`.
 
