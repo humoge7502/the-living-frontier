@@ -793,3 +793,5 @@ Supersedes the snapshots above.
 ## 2026-12-31 - packaged candidate 19:43 verified 30/30 (T-254)
 - `package_windows.ps1` -> RunUAT BUILD SUCCESSFUL, exit 0 (`.git/package_1900.log`); `Dist\Windows\LivingFrontier.exe` 19:43.
 - **Packaged 2-client 100 s harness 30/30 gates PASS** (`.git/harness_pkg_1943.md`), 2/2 welcomed, authority 18 passed / 0 failed. First package with T-246..T-250 + T-252 + T-253 + current art cook. Owed: packaged `-lfvisualqa`, soak, RELEASE_CHECKLIST packaged-version refresh. Audit `Documentation/AUDITS/2026-12-31-package-1943-verification.md`.
+## 2026-12-31 - packaged visual QA on candidate 19:43 (T-254)
+- `-lfvisualqa` on `Dist/Windows/LivingFrontier/Binaries/Win64/LivingFrontier.exe`: 20 shots, exit 0 (`.git/lfqa_pkg1943.log`). Pixel probes on `LFQA_06_spawn_hud.png` confirm HUD v2 panel (luma 76), world-event banner (85) and reticle (bright 2x2, 239, inside dark patch at 638-641 x 357-362) render in the package; `LFQA_20_controls_overlay.png` present. Vision review of the packaged set unavailable at the time (tool returned no-support) - owed; soak on the package not re-run.

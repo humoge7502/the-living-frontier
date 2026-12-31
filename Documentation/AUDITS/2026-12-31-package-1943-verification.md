@@ -17,11 +17,21 @@ marker (T-246..248), 12 discovery sites (T-250), the Deep Survey contract (T-252
 trade escrow refund backend (T-251, backend side) and the star-dome no-collision fix (T-253)
 together with the current art cook.
 
+## Packaged visual QA (19:55)
+
+- `-lfvisualqa` on the packaged exe: **20 shots**, exit 0 (`.git/lfqa_pkg1943.log`) into
+  `Dist/Windows/LivingFrontier/Saved/Screenshots/Windows/`.
+- Pixel probes on `LFQA_06_spawn_hud.png`: left HUD panel dark at (40,30) luma 76, world-event
+  banner dark at (460,16) luma 85, reticle bright 2x2 centre (239) inside a dark patch (81-100)
+  at x 638-641, y 357-362 — the HUD v2 column, banner and reticle render in the package.
+  `LFQA_20_controls_overlay.png` present (controls overlay shot).
+- Image-tool vision review of the packaged set was unavailable at the time (vision model returned
+  no-support); the pixel probes above are the visual evidence for this package — a vision review
+  of the packaged shots with the new art is owed.
+
 ## Not done in this cycle
 
-- Packaged visual QA (`-lfvisualqa` on the packaged exe) not re-run — the 20-shot set on the dev
-  exe from the same content cook is the latest visual evidence (`.git/lfqa_hud10.log` predates the
-  art pass; the 19:20 cook changed the art).
+- Soak test on the new package.
 - Soak test on the new package not re-run.
 - `RELEASE_CHECKLIST.md` / `CURRENT_STATUS.md` packaged-version references (exe 02:22:39) were not
   bulk-rewritten; they should be refreshed together with the next evidence pass.
