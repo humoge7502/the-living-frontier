@@ -785,7 +785,7 @@ var health = function (ctx, logger, nk, payload) {
     return JSON.stringify({
         ok: true,
         module: 'livingfrontier-persistence',
-        version: 9,
+        version: 10,
         collection: COLLECTION,
         ledger: LEDGER_COLLECTION,
         trades: TRADE_COLLECTION,
@@ -1390,6 +1390,52 @@ var tradeOffer = function (ctx, logger, nk, payload) {
 };
 
 /**
+ * refundExpiredTrade (T-251): returns an expired pending trade's escrow to the offerer.
+ *
+ * Same writes as lf_trade_cancel (character record CAS + trade record CAS, status 'expired',
+ * economyRevision bump) but callable from lf_trade_accept, which used to only refuse an expired
+ * offer and leave the offerer's escrowed credits/items locked until they cancelled by hand.
+ * Returns { ok: true } or { ok: false, error: 'character_not_found' | 'inventory_full' | 'conflict' }.
+ */
+var refundExpiredTrade = function (nk, logger, actorUserId, trade, tradeRec) {
+    var fromRec = readCharacter(nk, trade.fromUserId, trade.fromCharacterId);
+    if (!fromRec) {
+        return { ok: false, error: 'character_not_found' };
+    }
+    var fromValue = fromRec.value || {};
+    var now = Math.floor(Date.now() / 1000);
+    var giveItems = trade.giveItems || [];
+    if (!fromValue.inventory) fromValue.inventory = [];
+    if (!addStacks(fromValue.inventory, giveItems)) {
+        return { ok: false, error: 'inventory_full' };
+    }
+    fromValue.credits = (typeof fromValue.credits === 'number' ? fromValue.credits : 0) + trade.giveCredits;
+    fromValue.economyRevision = nextEconomyRevision(fromValue);
+    fromValue.updatedAt = now;
+    trade.status = 'expired';
+    trade.closedAt = now;
+
+    try {
+        nk.storageWrite([
+            {
+                collection: COLLECTION, key: trade.fromCharacterId, userId: trade.fromUserId,
+                value: fromValue, version: fromRec.version, permissionRead: 1, permissionWrite: 0
+            },
+            {
+                collection: TRADE_COLLECTION, key: trade.tradeId, userId: trade.fromUserId,
+                value: trade, version: tradeRec.version, permissionRead: 1, permissionWrite: 0
+            }
+        ]);
+    } catch (e) {
+        logger.warn('expired trade refund failed for %s: %s', trade.tradeId, e);
+        return { ok: false, error: 'conflict' };
+    }
+
+    audit(logger, nk, actorUserId, trade.fromCharacterId, -1, 'trade_expire_refund:' + trade.giveCredits);
+    return { ok: true };
+};
+
+/**
  * lf_trade_accept
  * Body: { tradeId, ownerUserId, toCharacterId }
  *
@@ -1429,7 +1475,17 @@ var tradeAccept = function (ctx, logger, nk, payload) {
     }
     var now = Math.floor(Date.now() / 1000);
     if (now > trade.expiresAt) {
-        return JSON.stringify(fail('trade_expired', 'the offer expired; the offerer can cancel it to reclaim the escrow'));
+        // T-251 expired-offer sweep: accepting an expired offer used to only refuse, leaving the
+        // offerer's escrowed credits/items locked until they noticed and cancelled by hand.
+        // Refund the escrow here (same writes as lf_trade_cancel, status 'expired'); the caller
+        // still gets trade_expired.
+        var expiredRefund = refundExpiredTrade(nk, logger, ctx.userId, trade, tradeRec);
+        if (expiredRefund.ok) {
+            return JSON.stringify(fail('trade_expired', 'the offer expired; the escrow was refunded to the offerer'));
+        }
+        return JSON.stringify(fail('trade_expired',
+            'the offer expired; the escrow could not be refunded (' + expiredRefund.error +
+            ') - the offerer can cancel it to reclaim the escrow'));
     }
 
     var fromRec = readCharacter(nk, trade.fromUserId, trade.fromCharacterId);

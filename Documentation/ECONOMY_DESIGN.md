@@ -46,8 +46,9 @@ restart check (`alice=300 bob=400` before and after `docker restart`).
   batch: pay the offerer `requestCredits`, debit the counterparty, add `requestItems` to the
   offerer, release `giveCredits`/`giveItems` to the counterparty, mark `accepted`.
 - **Cancel** — either party, pending trades only; refunds the escrow (credits and items).
-  An offer also carries `expiresAt = createdAt + 300 s`; after that it is `expired` and only the
-  offerer can still cancel to reclaim the escrow (no sweeper).
+  An offer also carries `expiresAt = createdAt + 300 s`; after that an accept answers
+  `trade_expired` and refunds the escrow to the offerer in the same call (T-251), and either
+  party can still cancel it explicitly. There is no background sweeper for offers nobody touches.
 - An accepted trade can be neither accepted nor cancelled again (`trade_not_pending`).
 
 Evidence: `Tests/Integration/nakama_trade_smoke.mjs` — **43/43** on three real accounts (alice,
@@ -149,13 +150,14 @@ and `Restored ... level=2 xp=100` after a restart (`edf0e50`).
 
 ## Not implemented (as of 2026-12-26)
 
-- No **market UI / market board surface** in the game client yet (the Frontier Exchange backend RPCs
-  exist, 2026-12-30, but no panel or C++ client calls them); no price list or market-maker, no
+- The **Frontier Exchange** has an in-game panel (P, T-223); there is still no market-maker, no
   listing expiry or fees, and browse scans at most 100 records.
 - No item durability, equipment, storage containers, or item rarity/economy taxonomy.
 - Trade UI exists (the `Trade` input action opens the trade panel; it drives the escrow through server RPCs), but there is no trade history UI, market board or price discovery.
-- No expired-offer sweeper, no rate limit on trade RPCs, and no transaction-history UI (the audit
-  table exists but is not surfaced).
+- No background expired-offer sweeper (an expired offer is refunded when someone tries to accept
+  it, T-251, or when either party cancels it), and no transaction-history UI (the audit table
+  exists but is not surfaced). Trade/transfer/market RPCs share the 120-per-60 s account rate
+  limit (T-191).
 - No economy balancing data, telemetry, or analytics beyond the audit log.
 - Trade creation requires the partner's Nakama account id (`partnerUserId`); there is no friends,
   presence or directory lookup to obtain it.
