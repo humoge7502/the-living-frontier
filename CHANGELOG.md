@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 2026-12-31 - AC-powered rendered packaged harness on exe 02:22:39: frame times recovered, 29/29 - the T-241/T-242 shift was the power state (T-245)
+- Same exe, same harness, now on AC (Win32_Battery BatteryStatus 2): **29/29 PASS**, server avg **5.24-10.73 ms (93-191 fps)**, p95 8.2-21.2, >33 ms frames 31 of 12,789; client1 6.76-9.71 ms, client2 7.26-9.43 ms; HUD first-tick all three; 0 fatal/ensure (`.git/harness_pkg239_rendered_ac.md`, 11:33:45).
+- On battery at 03:1x the same exe gave server 19.7-63.3 ms and clients 39-74 ms (T-241); GPU clocks were normal (T-242). So the frame-time shift was the power state (battery vs AC) - not code.
+- PERFORMANCE_REPORT note updated (measure perf on AC only); T-241 audit addendum 2. Audit `Documentation/AUDITS/2026-12-31-rendered-harness-ac-power.md`.
+
 ## 2026-12-31 - 5-minute 2-client soak PASS on exe 02:22:39; very slow client welcome (T-244)
 - `soak_test.ps1 -Minutes 5 -ClientCount 2 -SampleSeconds 30` on exe **02:22:39**: **PASS** (`.git/soak_r147.md`) - 10 samples, 3 processes at every sample, 2/2 clients welcomed, **0 fatal/ensure** on server and clients, working set 1014.6 -> 1023.5 MB (+8.9 MB; peak 1024.3 MB), DB 14.60 MB unchanged, storage rows 2893 -> 2893, characters 1478 -> 1478.
 - Anomaly: first sample at t=234 s; the server start + client welcome took ~200 s (previous soaks ~28 s; total 521 s). Sampling covered t=234..521 s. Consistent with the slow machine state on battery (T-241/T-242); not investigated further.

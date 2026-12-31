@@ -28,7 +28,7 @@ when UBA retries under memory pressure, one heavy process at a time.
 
 - No GPU/Insights capture at high scalability, no VRAM/texture-streaming measurement, no draw-call
   or triangle budgets per zone yet.
-- **Machine-state variance (T-241, 2026-12-31 ~03:10-03:25):** the same rendered harness on the T-239 package exe 02:22:39 gave server avg 19.7-63.3 ms (16-44 fps) and clients 39-74 ms, and a control run on the older exe 21:47:00 gave the same slow times (server 16.9-65.5 ms) - so this is the machine/GPU state (thermal/load, not investigated), not a code regression; the ~00:00 numbers (T-229) are the best-case figures.
+- **Machine-state variance (T-241, 2026-12-31 ~03:10-03:25):** the same rendered harness on the T-239 package exe 02:22:39 gave server avg 19.7-63.3 ms (16-44 fps) and clients 39-74 ms, and a control run on the older exe 21:47:00 gave the same slow times (server 16.9-65.5 ms) - so this is the machine/GPU state, not a code regression. **Confirmed (T-245, 11:33): the power state** - on battery at 03:1x vs on AC at 11:33: the same exe on AC gave server 5.24-10.73 ms (93-191 fps), clients 6.8-9.7 ms, 29/29 PASS, ~0.2% frames >33 ms; the ~00:00 numbers (T-229) are the AC best-case figures. Measure perf on AC only.
 - Real-renderer numbers now include the post-art build (T-227 dev exe, T-229 packaged exe, both
   exe 23:01:23): single 100 s runs at 640x480 with **three rendered processes on one dev laptop**,
   not a benchmark; the two runs differ a lot (T-229: 0-1 frames >33 ms; T-227: ~2 %, p95 up to

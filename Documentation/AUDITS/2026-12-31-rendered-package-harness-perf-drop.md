@@ -62,3 +62,7 @@ For comparison: the same rendered harness on exe 23:01:23 at ~00:00 gave server 
 - `nvidia-smi` while idle: 40 C, 9.8 W, SM clock 0. During a rendered `-lfvisualqa` capture (PID 114516) sampled every 3 s: SM clock **2600-2720 MHz** (max 3090), power 26-32 W, 45-51 C, util 44-55 % - **the GPU is not clock-throttled**; adapter selected in both fast (T-229) and slow (T-241) logs is D3D12 adapter 0 = NVIDIA RTX 5050 (same).
 - Machine is **on battery** (Win32_Battery BatteryStatus 1 = discharging, charge 23 % -> 20 % during the probe, power plan Balanced). `Win32_Processor` CurrentClockSpeed reports 2500 = MaxClockSpeed 2500 (nominal - not informative). The battery-mode CPU frequency policy is the remaining plausible explanation but is **not confirmed**; no code change, cause of the frame-time shift still undetermined.
 - No leftover processes after the probe.
+
+## Addendum 2 (11:35) - AC power: recovered
+
+The same exe 02:22:39 on AC power (11:33): 29/29 PASS, server avg 5.24-10.73 ms (93-191 fps), clients 6.8-9.7 ms, ~0.2 % frames >33 ms - the degradation was the power state (battery vs AC). See `2026-12-31-rendered-harness-ac-power.md`.
