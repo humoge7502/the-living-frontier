@@ -1120,46 +1120,88 @@ def build_rain_streak():
 
 
 def build_workbench():
-    """Crafting bench: hard-surface slab with tool rail, so crafting has a real object."""
-    body = make_material("M_Bench_Body", (0.34, 0.36, 0.40), roughness=0.45, metallic=0.55)
+    """Frontier survey workshop: braced field bench with angled instrument console, tool rail,
+    canisters, stabiliser feet and amber indicator strips (not a flat office desk)."""
+    body = make_material("M_Bench_Body", (0.30, 0.33, 0.37), roughness=0.46, metallic=0.62)
     trim = make_material("M_Bench_Trim", (0.92, 0.62, 0.16), roughness=0.30, metallic=0.30,
                          emission=(1.0, 0.55, 0.10), emission_strength=1.0)
     bm = bmesh.new()
 
-    assign(0, bm_box(bm, (1.40, 0.80, 0.12), loc=(0, 0, 0.95)))
-    assign(0, bm_box(bm, (1.20, 0.66, 0.10), loc=(0, 0, 0.52)))
+    # Heavy field-bench top on four splayed A-frame stabilisers (industrial survey rig).
+    assign(0, bm_box(bm, (1.52, 0.86, 0.11), loc=(0, 0, 0.98)))
+    assign(0, bm_box(bm, (1.34, 0.70, 0.07), loc=(0, 0, 0.88)))
     for sx in (-1, 1):
         for sy in (-1, 1):
-            assign(0, bm_cyl(bm, 0.06, 0.92, loc=(sx * 0.60, sy * 0.30, 0.46), segments=6))
-    assign(0, bm_box(bm, (1.40, 0.08, 0.60), loc=(0, 0.34, 1.30)))
-    for sx in (-1, 1):
-        assign(1, bm_box(bm, (0.16, 0.05, 0.05), loc=(sx * 0.45, 0.29, 1.50)))
-    for i in range(3):
-        assign(1, bm_box(bm, (0.10, 0.28, 0.03), loc=(-0.42 + i * 0.42, -0.10, 1.02)))
+            assign(0, bm_box(bm, (0.10, 0.10, 0.92), loc=(sx * 0.62, sy * 0.32, 0.44),
+                             rot=(0.0, 0.0, math.radians(sx * 6.0)), taper=0.86))
+            # Foot pads with rocker profile so the bench reads grounded, not floating.
+            assign(0, bm_cyl(bm, 0.13, 0.07, loc=(sx * 0.65, sy * 0.34, 0.035), segments=10))
+        # Diagonal gusset braces under the top on both flanks.
+        assign(0, bm_box(bm, (0.06, 0.76, 0.06), loc=(sx * 0.60, 0.0, 0.80),
+                         rot=(math.radians(18), 0.0, 0.0)))
+    assign(0, bm_box(bm, (1.28, 0.08, 0.08), loc=(0, -0.34, 0.46)))
+    assign(0, bm_box(bm, (1.28, 0.08, 0.08), loc=(0, 0.34, 0.46)))
 
-    uv_box(bm, bm.faces[:], tile=0.9)
-    return finish("SM_Workbench", bm, [body, trim], shade_smooth_angle=math.radians(30))
+    # Rear instrument mast: slanted backboard + overhead tool rail + side canister rack.
+    assign(0, bm_box(bm, (1.44, 0.07, 0.72), loc=(0, 0.36, 1.32), rot=(math.radians(-8), 0.0, 0.0)))
+    assign(0, bm_cyl(bm, 0.045, 1.46, loc=(0, 0.40, 1.68), rot=(0.0, math.radians(90), 0.0), segments=8))
+    for k in range(3):
+        # Hanging tool silhouettes (probe wand, cutter head, wrench) off the overhead rail.
+        tx = -0.46 + k * 0.42
+        assign(1, bm_box(bm, (0.05, 0.05, 0.20), loc=(tx, 0.40, 1.56)))
+        assign(0, bm_box(bm, (0.10, 0.08, 0.28), loc=(tx, 0.40, 1.33), taper=0.7))
+    # Angled holographic console arm on the right side of the bench.
+    assign(0, bm_box(bm, (0.36, 0.30, 0.14), loc=(0.52, -0.10, 1.12), rot=(math.radians(-22), 0.0, 0.0)))
+    assign(1, bm_box(bm, (0.30, 0.02, 0.20), loc=(0.52, -0.11, 1.22), rot=(math.radians(-22), 0.0, 0.0)))
+    # Sample canisters on the left shelf.
+    for c in range(3):
+        assign(0, bm_cyl(bm, 0.07, 0.26, loc=(-0.56 + c * 0.17, 0.16, 1.16), segments=10))
+        assign(1, bm_cyl(bm, 0.035, 0.045, loc=(-0.56 + c * 0.17, 0.16, 1.31), segments=8))
+    # Front amber status strip + drawer handles.
+    assign(1, bm_box(bm, (1.10, 0.025, 0.035), loc=(0.0, -0.435, 0.93)))
+    for sx in (-1, 1):
+        assign(1, bm_box(bm, (0.20, 0.03, 0.03), loc=(sx * 0.30, -0.36, 0.70)))
+
+    uv_box(bm, bm.faces[:], tile=0.85)
+    return finish("SM_Workbench", bm, [body, trim], shade_smooth_angle=math.radians(28))
 
 
 def build_vendor_terminal():
-    """Frontier Supply Terminal: plinth, tapered pedestal, tilted lit screen, amber trim."""
-    body = make_material("M_Vendor_Body", (0.22, 0.24, 0.27), roughness=0.42, metallic=0.55)
+    """Frontier supply terminal: weighted base plinth, ribbed pedestal column, cantilevered
+    hood over a tilted dual-bay lit screen, side conduits and amber status bars (field kiosk
+    silhouette, not an office desk terminal)."""
+    body = make_material("M_Vendor_Body", (0.20, 0.22, 0.26), roughness=0.42, metallic=0.60)
     screen = make_material("M_Vendor_Screen", (0.05, 0.07, 0.09), roughness=0.18,
                            emission=(0.10, 0.42, 0.48), emission_strength=0.9)
     trim = make_material("M_Vendor_Trim", (0.95, 0.62, 0.16), roughness=0.30, metallic=0.20,
                          emission=(1.0, 0.55, 0.12), emission_strength=1.1)
     bm = bmesh.new()
-    assign(0, bm_box(bm, (1.20, 0.72, 0.20), loc=(0, 0, 0.10)))
-    assign(0, bm_box(bm, (0.82, 0.46, 0.95), loc=(0, 0, 0.675), taper=0.92))
-    assign(0, bm_box(bm, (1.02, 0.40, 0.12), loc=(0, -0.02, 1.24)))
-    assign(2, bm_box(bm, (0.86, 0.06, 0.52), loc=(0, -0.10, 1.56),
-                     rot=(math.radians(-14), 0, 0)))
-    assign(1, bm_box(bm, (0.76, 0.03, 0.42), loc=(0, -0.15, 1.55),
-                     rot=(math.radians(-14), 0, 0)))
-    assign(2, bm_box(bm, (0.92, 0.05, 0.05), loc=(0, -0.24, 1.20)))
+
+    # Wide weighted base with chamfered footprint and bolt lugs.
+    assign(0, bm_box(bm, (1.36, 0.86, 0.14), loc=(0, 0, 0.07)))
+    assign(0, bm_box(bm, (1.12, 0.64, 0.12), loc=(0, 0, 0.20), taper=0.86))
     for sx in (-1, 1):
-        assign(2, bm_box(bm, (0.04, 0.30, 0.04), loc=(sx * 0.43, 0.0, 0.92)))
-    uv_box(bm, bm.faces[:], tile=0.9)
+        for sy in (-1, 1):
+            assign(0, bm_cyl(bm, 0.075, 0.05, loc=(sx * 0.56, sy * 0.36, 0.16), segments=8))
+
+    # Ribbed pedestal column (three stacked collars narrow -> wide).
+    assign(0, bm_box(bm, (0.70, 0.40, 0.44), loc=(0, 0, 0.48), taper=0.88))
+    assign(0, bm_box(bm, (0.82, 0.46, 0.07), loc=(0, 0, 0.72)))
+    assign(0, bm_box(bm, (0.62, 0.36, 0.40), loc=(0, 0, 0.95), taper=1.08))
+    # Slanted screen bay: backing plate + angled display + hood visor.
+    assign(0, bm_box(bm, (1.02, 0.10, 0.62), loc=(0, -0.04, 1.38), rot=(math.radians(-16), 0.0, 0.0)))
+    assign(1, bm_box(bm, (0.86, 0.025, 0.44), loc=(0, -0.095, 1.385), rot=(math.radians(-16), 0.0, 0.0)))
+    assign(0, bm_box(bm, (1.10, 0.26, 0.06), loc=(0, -0.10, 1.70), rot=(math.radians(12), 0.0, 0.0)))
+    # Side conduit tubes arcing from pedestal into the screen bay.
+    for sx in (-1, 1):
+        assign(0, bm_cyl(bm, 0.035, 0.52, loc=(sx * 0.38, 0.02, 1.12), rot=(0.0, 0.0, math.radians(sx * 12)),
+                         segments=8))
+    # Lower interaction shelf and amber scanner strip.
+    assign(0, bm_box(bm, (0.78, 0.32, 0.06), loc=(0, -0.24, 0.86), rot=(math.radians(-12), 0.0, 0.0)))
+    assign(2, bm_box(bm, (0.66, 0.025, 0.035), loc=(0, -0.395, 0.865), rot=(math.radians(-12), 0.0, 0.0)))
+    assign(2, bm_box(bm, (0.90, 0.04, 0.045), loc=(0, -0.10, 1.72), rot=(math.radians(12), 0.0, 0.0)))
+
+    uv_box(bm, bm.faces[:], tile=0.85)
     return finish("SM_VendorTerminal", bm, [body, screen, trim], shade_smooth_angle=math.radians(30))
 
 
