@@ -8,15 +8,19 @@
 #include "Components/CanvasPanelSlot.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
+#include "Components/Image.h"
 #include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
+#include "Engine/Font.h"
+#include "Engine/Texture2D.h"
 #include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/ConfigCacheIni.h"
 #include "LFAutoTestReporter.h"
 #include "LFClientSettings.h"
+#include "LFWidgetStyle.h"
 #include "LFDiscoverySite.h"
 #include "LFPersistenceComponent.h"
 #include "LFMissionComponent.h"
@@ -40,18 +44,111 @@ namespace
 	 */
 	constexpr float LFBarWidth = 380.f;
 
+	/**
+	 * Central premium survey-instrument palette for the all-C++ HUD.
+	 * Tokens mirror Documentation/VISUAL_OVERHAUL/01_ART_DIRECTION.md §11 so the
+	 * HUD, capture grade and art direction share one visual language.
+	 */
+	namespace LFUI
+	{
+		const FLinearColor PanelBg      = FLinearColor(0.024f, 0.040f, 0.056f, 0.84f); // deep teal-black glass
+		const FLinearColor PanelFrame   = FLinearColor(0.38f, 0.85f, 1.00f, 0.80f);  // crisp cyan hairline
+		const FLinearColor TextPrimary  = FLinearColor(0.91f, 0.96f, 0.98f, 1.0f);   // cool off-white
+		const FLinearColor AccentCyan   = FLinearColor(0.34f, 0.86f, 1.00f, 1.0f);
+		const FLinearColor Health       = FLinearColor(1.00f, 0.36f, 0.30f, 0.98f);
+		const FLinearColor Stamina      = FLinearColor(0.42f, 0.85f, 0.60f, 0.98f);
+		const FLinearColor Xp           = FLinearColor(0.34f, 0.86f, 1.00f, 0.98f);
+		const FLinearColor Track        = FLinearColor(0.014f, 0.021f, 0.029f, 0.95f);
+	}
+
+	UFont* LoadHudFont()
+	{
+		static UFont* CachedFont = nullptr;
+		static bool bTriedLoad = false;
+		if (!bTriedLoad)
+		{
+			bTriedLoad = true;
+			static const TCHAR* CandidatePaths[] = {
+				TEXT("/Game/UI/Fonts/LF_HudFont.LF_HudFont"),
+				TEXT("/Game/UI/Fonts/Rajdhani-SemiBold.Rajdhani-SemiBold"),
+				TEXT("/Game/UI/Fonts/Rajdhani-Medium.Rajdhani-Medium"),
+				TEXT("/Game/UI/Fonts/Rajdhani-Regular.Rajdhani-Regular"),
+			};
+			for (const TCHAR* Path : CandidatePaths)
+			{
+				CachedFont = LoadObject<UFont>(nullptr, Path);
+				if (CachedFont)
+				{
+					break;
+				}
+			}
+		}
+		return CachedFont;
+	}
+
 	UTextBlock* MakeText(UWidgetTree* Tree, const FString& InitialText, int32 FontSize)
 	{
 		UTextBlock* Text = Tree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
 		Text->SetText(FText::FromString(InitialText));
 		FSlateFontInfo Font = Text->GetFont();
+		if (UFont* HudFont = LoadHudFont())
+		{
+			Font.FontObject = HudFont;
+		}
 		Font.Size = FontSize;
+		Font.LetterSpacing = 1;
 		// 1px dark glyph outline: labels can sit over bright sky, pale props and lit terrain.
 		Font.OutlineSettings.OutlineSize = 1;
-		Font.OutlineSettings.OutlineColor = FLinearColor(0.f, 0.f, 0.f, 0.85f);
+		Font.OutlineSettings.OutlineColor = FLinearColor(0.f, 0.f, 0.f, 0.72f);
 		Text->SetFont(Font);
-		Text->SetColorAndOpacity(FSlateColor(FLinearColor::White));
-		Text->SetShadowOffset(FVector2D(1.5f, 1.5f));
+		Text->SetColorAndOpacity(FSlateColor(LFUITheme::TextPrimary));
+		Text->SetShadowOffset(FVector2D(1.f, 1.f));
+		Text->SetShadowColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 0.55f));
+		return Text;
+	}
+
+	UImage* MakeIconImage(UWidgetTree* Tree, const TCHAR* IconName, float IconSize, const FLinearColor& Tint)
+	{
+		UTexture2D* IconTexture = LoadObject<UTexture2D>(
+			nullptr, *FString::Printf(TEXT("/Game/Art/UI/Icons/%s.%s"), IconName, IconName));
+		UImage* Icon = Tree->ConstructWidget<UImage>(UImage::StaticClass());
+		if (IconTexture)
+		{
+			Icon->SetBrushFromTexture(IconTexture, false);
+		}
+		FSlateBrush Brush = Icon->GetBrush();
+		Brush.ImageSize = FVector2D(IconSize, IconSize);
+		Icon->SetBrush(Brush);
+		Icon->SetColorAndOpacity(Tint);
+		Icon->SetRenderTransformPivot(FVector2D(0.5f, 0.5f));
+		return Icon;
+	}
+
+	/** Creates a top-aligned icon + text row and returns the text block for later updates. */
+	UTextBlock* MakeIconLabel(UWidgetTree* Tree, UPanelWidget* Parent, const TCHAR* IconName,
+		const FString& InitialText, int32 FontSize, const FLinearColor& Tint, float IconSize = 18.f)
+	{
+		UHorizontalBox* Row = Tree->ConstructWidget<UHorizontalBox>();
+
+		USizeBox* IconBox = Tree->ConstructWidget<USizeBox>();
+		IconBox->SetWidthOverride(IconSize + 3.f);
+		IconBox->SetHeightOverride(IconSize + 3.f);
+		IconBox->SetContent(MakeIconImage(Tree, IconName, IconSize, Tint));
+		if (UHorizontalBoxSlot* IconSlot = Row->AddChildToHorizontalBox(IconBox))
+		{
+			IconSlot->SetSize(FSlateChildSize(ESlateSizeRule::Automatic));
+			IconSlot->SetVerticalAlignment(VAlign_Top);
+			IconSlot->SetPadding(FMargin(0.f, 2.f, 7.f, 0.f));
+		}
+
+		UTextBlock* Text = MakeText(Tree, InitialText, FontSize);
+		if (UHorizontalBoxSlot* TextSlot = Row->AddChildToHorizontalBox(Text))
+		{
+			TextSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+			TextSlot->SetVerticalAlignment(VAlign_Top);
+		}
+
+		Parent->AddChild(Row);
 		return Text;
 	}
 
@@ -78,8 +175,8 @@ namespace
 	UBorder* MakePanel(UWidgetTree* Tree, UVerticalBox* Column, UVerticalBox*& OutBody)
 	{
 		UBorder* Panel = Tree->ConstructWidget<UBorder>(UBorder::StaticClass());
-		Panel->SetBrushColor(FLinearColor(0.015f, 0.03f, 0.05f, 0.62f));
-		Panel->SetPadding(FMargin(12.f, 8.f));
+		Panel->SetBrushColor(LFUITheme::CyanFrame);
+		Panel->SetPadding(FMargin(1.5f));
 		Panel->SetHorizontalAlignment(HAlign_Left);
 		Panel->SetVerticalAlignment(VAlign_Top);
 		if (UVerticalBoxSlot* PanelSlot = Cast<UVerticalBoxSlot>(Column->AddChild(Panel)))
@@ -93,7 +190,11 @@ namespace
 		USizeBox* BodyBox = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass());
 		BodyBox->SetWidthOverride(LFBarWidth);
 		BodyBox->SetContent(OutBody);
-		Panel->SetContent(BodyBox);
+		UBorder* InnerPanel = Tree->ConstructWidget<UBorder>(UBorder::StaticClass());
+	InnerPanel->SetBrushColor(LFUITheme::GlassBg);
+	InnerPanel->SetPadding(FMargin(12.f, 8.f));
+	InnerPanel->SetContent(BodyBox);
+	Panel->SetContent(InnerPanel);
 		return Panel;
 	}
 
@@ -283,42 +384,56 @@ void ULFGameHUDWidget::NativeOnInitialized()
 			SlotL->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 			SlotL->SetHorizontalAlignment(HAlign_Left);
 		}
+		UImage* CreditsIcon = MakeIconImage(WidgetTree, TEXT("T_Icon_Credits"), 18.f,
+			FLinearColor(0.95f, 0.85f, 0.45f, 1.f));
+		if (UHorizontalBoxSlot* CreditsIconSlot = HeaderRow->AddChildToHorizontalBox(CreditsIcon))
+		{
+			CreditsIconSlot->SetSize(FSlateChildSize(ESlateSizeRule::Automatic));
+			CreditsIconSlot->SetVerticalAlignment(VAlign_Center);
+			CreditsIconSlot->SetPadding(FMargin(0.f, 0.f, 6.f, 0.f));
+		}
 		CreditsText = MakeText(WidgetTree, TEXT("CREDITS 0"), 19);
 		CreditsText->SetColorAndOpacity(FSlateColor(FLinearColor(0.95f, 0.85f, 0.45f)));
 		if (UHorizontalBoxSlot* SlotR = HeaderRow->AddChildToHorizontalBox(CreditsText))
 		{
 			SlotR->SetSize(FSlateChildSize(ESlateSizeRule::Automatic));
 			SlotR->SetHorizontalAlignment(HAlign_Right);
+			SlotR->SetVerticalAlignment(VAlign_Center);
 		}
 	}
 
 	// XP bar: thin cyan line under the header row.
 	XpBarFill = MakeBar(WidgetTree, VitalsBody, 5.f,
-		FLinearColor(0.08f, 0.1f, 0.13f, 0.92f), FLinearColor(0.35f, 0.78f, 0.98f, 0.98f));
+		LFUI::Track, LFUI::Xp);
 
-	HealthText = MakeLabel(WidgetTree, VitalsBody, TEXT("HEALTH 100 / 100"), 16);
+	HealthText = MakeIconLabel(WidgetTree, VitalsBody, TEXT("T_Icon_Health"),
+		TEXT("HEALTH 100 / 100"), 16, FLinearColor(1.f, 0.42f, 0.36f, 1.f));
 	HealthText->SetColorAndOpacity(FSlateColor(FLinearColor(1.f, 0.62f, 0.58f)));
 	HealthBarFill = MakeBar(WidgetTree, VitalsBody, 12.f,
-		FLinearColor(0.08f, 0.09f, 0.11f, 0.92f), FLinearColor(0.92f, 0.3f, 0.26f, 0.98f));
+		LFUI::Track, LFUI::Health);
 
-	StaminaText = MakeLabel(WidgetTree, VitalsBody, TEXT("STAMINA 100 / 100"), 16);
+	StaminaText = MakeIconLabel(WidgetTree, VitalsBody, TEXT("T_Icon_Stamina"),
+		TEXT("STAMINA 100 / 100"), 16, FLinearColor(0.50f, 0.95f, 0.68f, 1.f));
 	StaminaText->SetColorAndOpacity(FSlateColor(FLinearColor(0.72f, 0.9f, 0.6f)));
 	StaminaBarFill = MakeBar(WidgetTree, VitalsBody, 8.f,
-		FLinearColor(0.08f, 0.09f, 0.11f, 0.92f), FLinearColor(0.55f, 0.84f, 0.42f, 0.98f));
+		LFUI::Track, LFUI::Stamina);
 
-	FerriteText = MakeLabel(WidgetTree, VitalsBody, TEXT("Ferrite 0  |  Medkit 0"), 16);
+	FerriteText = MakeIconLabel(WidgetTree, VitalsBody, TEXT("T_Icon_Ferrite"),
+		TEXT("Ferrite 0  |  Medkit 0"), 16, FLinearColor(0.72f, 0.92f, 1.0f, 1.f));
 	FerriteText->SetColorAndOpacity(FSlateColor(FLinearColor(0.95f, 0.96f, 0.98f)));
 
-	ScannerText = MakeLabel(WidgetTree, VitalsBody, TEXT("Scanner: not crafted"), 15);
+	ScannerText = MakeIconLabel(WidgetTree, VitalsBody, TEXT("T_Icon_Scanner"),
+		TEXT("Scanner: not crafted"), 15, FLinearColor(0.45f, 0.88f, 0.82f, 1.f), 17.f);
 	ScannerText->SetColorAndOpacity(FSlateColor(FLinearColor(0.62f, 0.86f, 0.82f)));
 	ScannerText->SetAutoWrapText(true);
-	ScannerText->SetWrapTextAt(LFBarWidth);
+	ScannerText->SetWrapTextAt(LFBarWidth - 34.f);
 
 	// --- NAVIGATION panel ----------------------------------------------------------
 	UVerticalBox* NavBody = nullptr;
 	MakePanel(WidgetTree, Column, NavBody);
 
-	HeadingText = MakeLabel(WidgetTree, NavBody, TEXT("HEADING  N 000"), 16);
+	HeadingText = MakeIconLabel(WidgetTree, NavBody, TEXT("T_Icon_Compass"),
+		TEXT("HEADING  N 000"), 16, FLinearColor(0.55f, 0.86f, 1.0f, 1.f));
 	HeadingText->SetColorAndOpacity(FSlateColor(FLinearColor(0.78f, 0.88f, 0.98f)));
 
 	CompassText = MakeLabel(WidgetTree, NavBody, TEXT(""), 15);
@@ -326,22 +441,25 @@ void ULFGameHUDWidget::NativeOnInitialized()
 	CompassText->SetAutoWrapText(true);
 	CompassText->SetWrapTextAt(LFBarWidth);
 
-	JournalText = MakeLabel(WidgetTree, NavBody, TEXT("SITES  0 charted"), 15);
+	JournalText = MakeIconLabel(WidgetTree, NavBody, TEXT("T_Icon_Location"),
+		TEXT("SITES  0 charted"), 15, FLinearColor(0.55f, 0.95f, 0.85f, 1.f), 17.f);
 	JournalText->SetColorAndOpacity(FSlateColor(FLinearColor(0.55f, 0.95f, 0.85f)));
 
 	// --- OBJECTIVES panel ----------------------------------------------------------
 	UVerticalBox* ObjectivesBody = nullptr;
 	MakePanel(WidgetTree, Column, ObjectivesBody);
 
-	ObjectivesText = MakeLabel(WidgetTree, ObjectivesBody, TEXT("OBJECTIVES"), 15);
+	ObjectivesText = MakeIconLabel(WidgetTree, ObjectivesBody, TEXT("T_Icon_Objective"),
+		TEXT("OBJECTIVES"), 15, FLinearColor(0.72f, 1.0f, 0.78f, 1.f), 17.f);
 	ObjectivesText->SetColorAndOpacity(FSlateColor(FLinearColor(0.78f, 0.92f, 0.74f)));
 	ObjectivesText->SetAutoWrapText(true);
-	ObjectivesText->SetWrapTextAt(LFBarWidth);
+	ObjectivesText->SetWrapTextAt(LFBarWidth - 34.f);
 
-	ContractText = MakeLabel(WidgetTree, ObjectivesBody, TEXT(""), 15);
+	ContractText = MakeIconLabel(WidgetTree, ObjectivesBody, TEXT("T_Icon_Contract"),
+		TEXT(""), 15, FLinearColor(0.96f, 0.86f, 0.55f, 1.f), 17.f);
 	ContractText->SetColorAndOpacity(FSlateColor(FLinearColor(0.96f, 0.86f, 0.55f)));
 	ContractText->SetAutoWrapText(true);
-	ContractText->SetWrapTextAt(LFBarWidth);
+	ContractText->SetWrapTextAt(LFBarWidth - 34.f);
 	ContractText->SetVisibility(ESlateVisibility::Collapsed);
 
 	// --- Diagnostics + shortcut hint (no panel) -------------------------------------
@@ -354,7 +472,7 @@ void ULFGameHUDWidget::NativeOnInitialized()
 
 	{
 		UBorder* HintPanel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
-		HintPanel->SetBrushColor(FLinearColor(0.015f, 0.03f, 0.05f, 0.55f));
+		HintPanel->SetBrushColor(FLinearColor(0.020f, 0.032f, 0.046f, 0.72f));
 		HintPanel->SetPadding(FMargin(8.f, 3.f));
 		HintPanel->SetHorizontalAlignment(HAlign_Left);
 		HintPanel->SetVerticalAlignment(VAlign_Center);
@@ -396,7 +514,7 @@ void ULFGameHUDWidget::NativeOnInitialized()
 	ReticleSlot = Cast<UCanvasPanelSlot>(Root->AddChild(ReticleDot));
 
 	TargetMarkerPanel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("TargetMarkerPanel"));
-	TargetMarkerPanel->SetBrushColor(FLinearColor(0.02f, 0.03f, 0.04f, 0.72f));
+	TargetMarkerPanel->SetBrushColor(FLinearColor(0.030f, 0.050f, 0.070f, 0.88f));
 	TargetMarkerPanel->SetPadding(FMargin(8.f, 2.f));
 	TargetMarkerPanel->SetVisibility(ESlateVisibility::Collapsed);
 	TargetMarkerSlot = Cast<UCanvasPanelSlot>(Root->AddChild(TargetMarkerPanel));
@@ -407,7 +525,7 @@ void ULFGameHUDWidget::NativeOnInitialized()
 
 	// --- World-event banner (top-centre pill) ---------------------------------------
 	WorldEventPanel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("WorldEventPanel"));
-	WorldEventPanel->SetBrushColor(FLinearColor(0.02f, 0.04f, 0.06f, 0.62f));
+	WorldEventPanel->SetBrushColor(FLinearColor(0.050f, 0.075f, 0.095f, 0.90f));
 	WorldEventPanel->SetPadding(FMargin(14.f, 4.f));
 	WorldEventPanel->SetHorizontalAlignment(HAlign_Center);
 	WorldEventPanel->SetVerticalAlignment(VAlign_Center);
@@ -423,7 +541,7 @@ void ULFGameHUDWidget::NativeOnInitialized()
 	// Every discovery site already carries a title and a paragraph of lore; this panel is its
 	// reader. Positioned by UpdateAnchoredLayout so it stays centred at any HUD scale.
 	ArchivePanel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("ArchivePanel"));
-	ArchivePanel->SetBrushColor(FLinearColor(0.02f, 0.05f, 0.07f, 0.92f));
+	ArchivePanel->SetBrushColor(FLinearColor(0.018f, 0.032f, 0.046f, 0.97f));
 	ArchivePanel->SetPadding(FMargin(24.f, 18.f));
 	ArchivePanel->SetHorizontalAlignment(HAlign_Left);
 	ArchivePanel->SetVerticalAlignment(VAlign_Top);
@@ -438,7 +556,7 @@ void ULFGameHUDWidget::NativeOnInitialized()
 
 	// --- Controls overlay (F1) ------------------------------------------------------
 	ControlsPanel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("ControlsPanel"));
-	ControlsPanel->SetBrushColor(FLinearColor(0.015f, 0.03f, 0.05f, 0.94f));
+	ControlsPanel->SetBrushColor(FLinearColor(0.018f, 0.032f, 0.046f, 0.97f));
 	ControlsPanel->SetPadding(FMargin(24.f, 18.f));
 	ControlsPanel->SetHorizontalAlignment(HAlign_Left);
 	ControlsPanel->SetVerticalAlignment(VAlign_Top);
@@ -557,6 +675,8 @@ void ULFGameHUDWidget::ShowDiscoveryToast(const FString& SiteId)
 	DiscoveryToastText->SetText(FText::FromString(Text));
 	DiscoveryToastText->SetVisibility(ESlateVisibility::HitTestInvisible);
 	DiscoveryToastRemaining = 6.f;
+	DiscoveryToastDuration = 6.f;
+	DiscoveryToastText->SetRenderOpacity(0.f);
 
 	const float ChimeVolume = FLFClientSettings::GetSfxVolume();
 	if (DiscoveryChimeSound && ChimeVolume > 0.f)
@@ -577,6 +697,8 @@ void ULFGameHUDWidget::ShowRespawnToast(bool bAtBeacon)
 	DiscoveryToastText->SetText(FText::FromString(Text));
 	DiscoveryToastText->SetVisibility(ESlateVisibility::HitTestInvisible);
 	DiscoveryToastRemaining = 4.f;
+	DiscoveryToastDuration = 4.f;
+	DiscoveryToastText->SetRenderOpacity(0.f);
 	UE_LOG(LogLFGameplay, Log, TEXT("LF HUD: respawn toast shown (%s)"), bAtBeacon ? TEXT("Aether Beacon") : TEXT("basin landing site"));
 }
 
@@ -589,6 +711,8 @@ void ULFGameHUDWidget::ShowPrivateMessageToast(const FString& FromName, const FS
 	DiscoveryToastText->SetText(FText::FromString(FormatPrivateMessageToast(FromName, Text)));
 	DiscoveryToastText->SetVisibility(ESlateVisibility::HitTestInvisible);
 	DiscoveryToastRemaining = 5.f;
+	DiscoveryToastDuration = 5.f;
+	DiscoveryToastText->SetRenderOpacity(0.f);
 }
 
 FString ULFGameHUDWidget::FormatPrivateMessageToast(const FString& FromName, const FString& Text)
@@ -763,8 +887,17 @@ void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 	{
 		const int32 HealthNow = Character->GetHealth();
 		const int32 MaxHealth = FMath::Max(1, Character->GetMaxHealth());
+		const float TargetHealthFraction = static_cast<float>(HealthNow) / static_cast<float>(MaxHealth);
+		if (!bBarFractionsInitialized)
+		{
+			DisplayHealthFraction = TargetHealthFraction;
+			DisplayStaminaFraction = 1.f;
+			DisplayXpFraction = 0.f;
+			bBarFractionsInitialized = true;
+		}
+		DisplayHealthFraction = FMath::FInterpTo(DisplayHealthFraction, TargetHealthFraction, InDeltaTime, 13.f);
 		HealthText->SetText(FText::FromString(FString::Printf(TEXT("HEALTH %d / %d"), HealthNow, MaxHealth)));
-		SetBarFill(HealthBarFill, 12.f, static_cast<float>(HealthNow) / static_cast<float>(MaxHealth));
+		SetBarFill(HealthBarFill, 12.f, DisplayHealthFraction);
 
 		// Damage flash: a fall in the replicated health is the one signal of being hit every
 		// machine shares (the damage itself is server-only). The bar and readout blink bright
@@ -794,7 +927,7 @@ void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 			HealthText->SetColorAndOpacity(FSlateColor(FLinearColor(1.f, 0.62f, 0.58f)));
 			if (HealthBarFill)
 			{
-				HealthBarFill->SetBrushColor(FLinearColor(0.92f, 0.3f, 0.26f, 0.98f));
+				HealthBarFill->SetBrushColor(LFUI::Health);
 			}
 		}
 	}
@@ -815,8 +948,10 @@ void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 	{
 		const float StaminaNow = Character->GetStamina();
 		const float MaxStamina = FMath::Max(1.f, Character->GetMaxStamina());
+		const float TargetStaminaFraction = StaminaNow / MaxStamina;
+		DisplayStaminaFraction = FMath::FInterpTo(DisplayStaminaFraction, TargetStaminaFraction, InDeltaTime, 16.f);
 		StaminaText->SetText(FText::FromString(FString::Printf(TEXT("STAMINA %.0f / %.0f"), StaminaNow, MaxStamina)));
-		SetBarFill(StaminaBarFill, 8.f, StaminaNow / MaxStamina);
+		SetBarFill(StaminaBarFill, 8.f, DisplayStaminaFraction);
 	}
 
 	if (LevelText)
@@ -824,10 +959,12 @@ void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 		const int32 Level = Character->GetProgressionLevel();
 		const int32 Xp = Character->GetXp();
 		const int32 ToNext = Character->GetXpToNextLevel();
+		const float TargetXpFraction = ToNext > 0 ? static_cast<float>(Xp) / static_cast<float>(Xp + ToNext) : 1.f;
+		DisplayXpFraction = FMath::FInterpTo(DisplayXpFraction, TargetXpFraction, InDeltaTime, 8.f);
 		LevelText->SetText(FText::FromString(ToNext > 0
 			? FString::Printf(TEXT("LV %d  |  XP %d / %d"), Level, Xp, Xp + ToNext)
 			: FString::Printf(TEXT("LV %d  |  MAX"), Level)));
-		SetBarFill(XpBarFill, 5.f, ToNext > 0 ? static_cast<float>(Xp) / static_cast<float>(Xp + ToNext) : 1.f);
+		SetBarFill(XpBarFill, 5.f, DisplayXpFraction);
 	}
 	if (CreditsText)
 	{
@@ -885,6 +1022,7 @@ void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 		ScannerText->SetText(FText::FromString(Character->HasScanner()
 			? TEXT("Scanner ONLINE  -  [F] survey")
 			: TEXT("Scanner: not crafted (Workbench)")));
+		ScannerText->SetWrapTextAt(LFBarWidth - 34.f);
 	}
 
 	// --- Navigation ----------------------------------------------------------------
@@ -1269,9 +1407,18 @@ void ULFGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 	if (DiscoveryToastRemaining > 0.f && DiscoveryToastText)
 	{
 		DiscoveryToastRemaining -= InDeltaTime;
+		const float ToastAge = FMath::Max(0.f, DiscoveryToastDuration - DiscoveryToastRemaining);
+		const float EnterAlpha = FMath::Clamp(ToastAge / 0.18f, 0.f, 1.f);
+		const float ExitAlpha = FMath::Clamp(DiscoveryToastRemaining / 0.45f, 0.f, 1.f);
+		const float ToastAlpha = FMath::Min(EnterAlpha, ExitAlpha);
+		const float ToastOffsetY = -10.f * (1.f - EnterAlpha) + 7.f * (1.f - ExitAlpha);
+		DiscoveryToastText->SetRenderOpacity(ToastAlpha);
+		DiscoveryToastText->SetRenderTranslation(FVector2D(0.f, ToastOffsetY));
 		if (DiscoveryToastRemaining <= 0.f)
 		{
 			DiscoveryToastText->SetVisibility(ESlateVisibility::Collapsed);
+			DiscoveryToastText->SetRenderOpacity(0.f);
+			DiscoveryToastText->SetRenderTranslation(FVector2D::ZeroVector);
 		}
 	}
 

@@ -83,6 +83,9 @@ void ALFCreature::BeginPlay()
 
 	HomeLocation = GetActorLocation();
 	MoveTarget = HomeLocation;
+	CreatureBaseZ = -GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	LastCreatureYaw = GetActorRotation().Yaw;
+	CreatureAnimPhase = FMath::Fmod(FMath::Abs(HomeLocation.X * 0.013f + HomeLocation.Y * 0.017f), 2.f * PI);
 	UE_LOG(LogLFAI, Display, TEXT("%s spawned at %s"), *GetClass()->GetName(), *HomeLocation.ToString());
 
 	// Creature voices (T-157): original synthesized sounds imported by Art/Source/import_audio.py.
@@ -95,7 +98,31 @@ void ALFCreature::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
-	// Clients receive replicated movement; only the server simulates behaviour.
+	if (BodyMesh && !bPredated && GetNetMode() != NM_DedicatedServer && DeltaSeconds > 0.f)
+	{
+		const float Speed = GetVelocity().Size2D();
+		const float RefSpeed = bIsPredator ? ChaseSpeed : FleeSpeed;
+		const float MoveAlpha = FMath::Clamp(Speed / FMath::Max(RefSpeed, 1.f), 0.f, 1.f);
+		const float CurrentYaw = GetActorRotation().Yaw;
+		const float YawRate = FMath::FindDeltaAngleDegrees(LastCreatureYaw, CurrentYaw) / FMath::Max(DeltaSeconds, 0.001f);
+		LastCreatureYaw = CurrentYaw;
+		SmoothedCreatureBank = FMath::FInterpTo(SmoothedCreatureBank, FMath::Clamp(YawRate * (bIsPredator ? 0.045f : 0.025f), -12.f, 12.f) * MoveAlpha, DeltaSeconds, 8.f);
+
+		const float Freq = bIsPredator ? FMath::Lerp(7.5f, 14.0f, MoveAlpha) : FMath::Lerp(4.8f, 9.5f, MoveAlpha);
+		if (MoveAlpha > 0.04f)
+		{
+			CreatureAnimPhase += DeltaSeconds * Freq;
+		}
+		const float IdleBreath = FMath::Sin(GetWorld()->GetTimeSeconds() * (bIsPredator ? 2.6f : 1.7f) + CreatureAnimPhase);
+		const float BobAmp = bIsPredator ? (4.0f + 7.5f * MoveAlpha) : (2.2f + 4.2f * MoveAlpha);
+		const float BobZ = MoveAlpha > 0.04f ? FMath::Abs(FMath::Sin(CreatureAnimPhase)) * BobAmp : IdleBreath * 0.9f;
+		const float SwayRoll = MoveAlpha > 0.04f ? FMath::Sin(CreatureAnimPhase) * (bIsPredator ? 3.8f : 2.6f) * MoveAlpha : IdleBreath * 0.6f;
+		const float PitchLean = MoveAlpha > 0.04f ? -(bIsPredator ? 10.5f : 4.5f) * MoveAlpha : IdleBreath * 0.8f;
+		const FVector CurLoc = BodyMesh->GetRelativeLocation();
+		BodyMesh->SetRelativeLocation(FVector(0.f, 0.f, FMath::FInterpTo(CurLoc.Z, CreatureBaseZ + BobZ, DeltaSeconds, 14.f)));
+		BodyMesh->SetRelativeRotation(FMath::RInterpTo(BodyMesh->GetRelativeRotation(), FRotator(PitchLean, 0.f, SwayRoll + SmoothedCreatureBank), DeltaSeconds, 12.f));
+	}
+
 	if (!HasAuthority())
 	{
 		return;

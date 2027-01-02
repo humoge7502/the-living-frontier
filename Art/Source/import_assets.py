@@ -26,21 +26,82 @@ ASSETS = [
     "SM_Predator",
     "SM_FerriteCluster",
     "SM_Rock",
+    "SM_RockOutcrop",
+    "SM_CliffWall",
+    "SM_ShoreRocks",
     "SM_AlienTree",
+    "SM_SpireTree",
+    "SM_Shrub",
+    "SM_GrassTuft",
+    "SM_BioFlora",
+    "SM_FallenLog",
+    "SM_HangingVineArch",
     "SM_Workbench",
     "SM_VendorTerminal",
+    "SM_HabitatPod",
+    "SM_AetherBeacon",
+    "SM_HeroCrystalSpire",
+    "SM_AlienRuinArch",
     "SM_BasinTerrain",
+    "SM_DistantMountains",
+    "SM_StarDome",
+    "SM_RuinPillar",
+    "SM_Monolith",
+    "SM_DustMote",
+    "SM_WaterPlane",
+    "SM_RainStreak",
+    "SM_AlienTreeB",
+    "SM_FernTree",
+    "SM_FallenBranch",
 ]
 
 # (asset name, is normal map)
 TEXTURES = [
     ("T_Regolith_BC", False),
     ("T_Regolith_N", True),
+    ("T_Regolith_M", False),
+    ("T_Rock_BC", False),
+    ("T_Rock_N", True),
+    ("T_Rock_M", False),
+    ("T_Moss_BC", False),
+    ("T_Moss_N", True),
+    ("T_Moss_M", False),
+    ("T_DampSoil_BC", False),
+    ("T_DampSoil_N", True),
+    ("T_DampSoil_M", False),
+    ("T_Bark_BC", False),
+    ("T_Bark_N", True),
+    ("T_Bark_M", False),
+    ("T_Crystal_BC", False),
+    ("T_Crystal_N", True),
+    ("T_Crystal_M", False),
+    ("T_Leaf_CL", False),
+    ("T_Frond_CL", False),
+    ("T_Grass_CL", False),
+    ("T_Water_N", True),
+    ("T_Stars", False),
+    ("T_Suit_BC", False),
+    ("T_Suit_N", True),
+    ("T_Suit_M", False),
+    ("T_Metal_BC", False),
+    ("T_Metal_N", True),
+    ("T_Metal_M", False),
+    ("T_Chitin_BC", False),
+    ("T_Chitin_N", True),
+    ("T_Chitin_M", False),
+    ("T_Dust", False),
+    ("T_Rain", False),
 ]
 
-# The terrain is a 960 m heightfield driven by complex collision; every other mesh keeps the
+# The terrain is a heightfield driven by complex collision; every other mesh keeps the
 # simple box collider (KI-024: FBX convex collision comes out 100x oversized).
 COMPLEX_COLLISION_ASSETS = {"SM_BasinTerrain"}
+
+# Meshes that must have NO collision at all (KI-052): sky/particle/distant-mountain/ground-cover meshes.
+NO_COLLISION_ASSETS = {"SM_StarDome", "SM_DustMote", "SM_DistantMountains", "SM_GrassTuft", "SM_BioFlora", "SM_WaterPlane", "SM_RainStreak", "SM_HangingVineArch", "SM_ShoreRocks"}
+
+# Normal-map compression for the newer normal/alpha maps that need explicit tuning.
+NORMAL_TEXTURES = {n for n, is_normal in TEXTURES if is_normal}
 
 
 def log(msg):
@@ -146,6 +207,11 @@ def import_texture(name, is_normal):
         try_editor_set(tex, "compression_settings", unreal.TextureCompressionSettings.TC_NORMALMAP)
         try_editor_set(tex, "srgb", False)
         try_editor_set(tex, "lod_group", unreal.TextureGroup.TEXTUREGROUP_WORLD_NORMAL_MAP)
+    elif name.endswith("_M"):
+        # Packed PBR mask map (R=AO, G=roughness, B=height): linear data, masks compression.
+        try_editor_set(tex, "compression_settings", unreal.TextureCompressionSettings.TC_MASKS)
+        try_editor_set(tex, "srgb", False)
+        try_editor_set(tex, "lod_group", unreal.TextureGroup.TEXTUREGROUP_WORLD)
     else:
         try_editor_set(tex, "compression_settings", unreal.TextureCompressionSettings.TC_DEFAULT)
         try_editor_set(tex, "srgb", True)
@@ -225,6 +291,9 @@ def main():
             configure_terrain_collision(mesh, name)
             continue
         lib.remove_collisions(mesh)
+        if name in NO_COLLISION_ASSETS:
+            log(f"collision left EMPTY for {name} (sky/particle mesh, KI-052)")
+            continue
         lib.add_simple_collisions(mesh, unreal.ScriptingCollisionShapeType.BOX)
         log(f"collision rebuilt as BOX for {name} (simple={lib.get_simple_collision_count(mesh)})")
 

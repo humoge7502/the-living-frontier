@@ -34,6 +34,7 @@ void ULFTradeWidget::NativeOnInitialized()
 
 	UVerticalBox* Box = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("TradeBox"));
 	Panel->SetContent(Box);
+	LFApplyFramedGlassPanel(WidgetTree, Root, Panel);
 
 	auto AddText = [this, Box](const FString& Text, int32 Size, const FLinearColor& Color) -> UTextBlock*
 	{

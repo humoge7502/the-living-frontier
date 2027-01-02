@@ -49,6 +49,7 @@ void ULFMainMenuWidget::NativeOnInitialized()
 
 	UVerticalBox* Box = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("MainMenuBox"));
 	Panel->SetContent(Box);
+	LFApplyFramedGlassPanel(WidgetTree, Root, Panel);
 
 	auto AddText = [this](UVerticalBox* Parent, const FString& Text, int32 Size, const FLinearColor& Color) -> UTextBlock*
 	{

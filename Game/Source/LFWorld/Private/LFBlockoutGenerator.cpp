@@ -1,5 +1,6 @@
 #include "LFBlockoutGenerator.h"
 
+#include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
 #include "LFDiscoverySite.h"
@@ -14,13 +15,17 @@
 
 namespace
 {
-	// Authored scenery (Art/Source/generate_assets.py) replaces the Phase 1 primitives. These
-	// meshes are authored at real size, so the scale ranges in BeginPlay are ~0.5-2.0x rather
-	// than the 1.5-9x the basic shapes needed to read at the same distance.
 	const TCHAR* RockMesh = TEXT("/Game/Art/Meshes/SM_Rock");
+	const TCHAR* RockOutcropMesh = TEXT("/Game/Art/Meshes/SM_RockOutcrop");
 	const TCHAR* TreeMesh = TEXT("/Game/Art/Meshes/SM_AlienTree");
+	const TCHAR* SpireTreeMesh = TEXT("/Game/Art/Meshes/SM_SpireTree");
+	const TCHAR* ShrubMesh = TEXT("/Game/Art/Meshes/SM_Shrub");
+	const TCHAR* GrassMesh = TEXT("/Game/Art/Meshes/SM_GrassTuft");
+	const TCHAR* BioFloraMesh = TEXT("/Game/Art/Meshes/SM_BioFlora");
+	const TCHAR* PillarMesh = TEXT("/Game/Art/Meshes/SM_RuinPillar");
+	const TCHAR* MonolithMesh = TEXT("/Game/Art/Meshes/SM_Monolith");
+	const TCHAR* KeepAuthoredMaterials = TEXT("");
 
-	/** Actor labels are editor-only (AActor::SetActorLabel lives behind WITH_EDITOR). */
 	void SetSpawnedLabel(AActor* Actor, const FString& Label)
 	{
 #if WITH_EDITOR
@@ -34,16 +39,307 @@ namespace
 #endif
 	}
 
-	// Empty override: the authored rock/tree meshes carry their own materials from the FBX,
-	// and forcing the old flat M_Rock/M_Trunk over slot 0 would throw that detail away.
-	// SpawnBlock() skips the override when the path does not resolve, so "" is the signal.
-	const TCHAR* KeepAuthoredMaterials = TEXT("");
+	bool IsInsidePondOrSpawnClear(const FVector& Pos, float PondMarginCm = 3000.f, float SpawnMarginCm = 1100.f)
+	{
+		if (FVector2D(Pos.X, Pos.Y).Size() < SpawnMarginCm)
+		{
+			return true;
+		}
+		if (FVector2D::Distance(FVector2D(Pos.X, Pos.Y), FVector2D(4500.f, 7800.f)) < PondMarginCm)
+		{
+			return true;
+		}
+		return false;
+	}
+
+	// Real shoreline radius (cm) of SM_WaterPlane at a world bearing around the pond centre:
+	// same wobbly polar outline authored in generate_assets.py (mean 28 m, reaches ~33 m).
+	float PondOutlineRadiusCm(float AngleRad)
+	{
+		return 2800.f * (1.f + 0.12f * FMath::Sin(3.f * AngleRad + 0.4f) + 0.07f * FMath::Cos(5.f * AngleRad - 0.9f));
+	}
 }
 
 ALFBlockoutGenerator::ALFBlockoutGenerator()
 {
 	PrimaryActorTick.bCanEverTick = false;
 	SetActorEnableCollision(false);
+
+	USceneComponent* Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+	RootComponent = Root;
+}
+
+UHierarchicalInstancedStaticMeshComponent* ALFBlockoutGenerator::CreateSceneryHISM(
+	const TCHAR* CompName, const TCHAR* MeshPath, bool bEnableCollision, float CullStartCm, float CullEndCm)
+{
+	UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, MeshPath);
+	if (!Mesh)
+	{
+		return nullptr;
+	}
+
+	UHierarchicalInstancedStaticMeshComponent* HISM = NewObject<UHierarchicalInstancedStaticMeshComponent>(this, CompName);
+	if (!HISM)
+	{
+		return nullptr;
+	}
+
+	HISM->SetupAttachment(RootComponent);
+	HISM->SetStaticMesh(Mesh);
+	HISM->SetMobility(EComponentMobility::Static);
+	HISM->SetCullDistances(FMath::RoundToInt(CullStartCm), FMath::RoundToInt(CullEndCm));
+	HISM->SetCollisionResponseToChannel(ECC_Visibility, ECR_Ignore);
+	if (bEnableCollision)
+	{
+		HISM->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+		HISM->SetCollisionObjectType(ECC_WorldStatic);
+		HISM->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
+	}
+	else
+	{
+		HISM->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		HISM->SetCastShadow(CullEndCm > 16000.f);
+	}
+	HISM->RegisterComponent();
+	return HISM;
+}
+
+void ALFBlockoutGenerator::BuildEcologicalScenery()
+{
+	UHierarchicalInstancedStaticMeshComponent* RockHISM = CreateSceneryHISM(TEXT("HISM_Rocks"), RockMesh, true, 16000.f, 24000.f);
+	UHierarchicalInstancedStaticMeshComponent* OutcropHISM = CreateSceneryHISM(TEXT("HISM_Outcrops"), RockOutcropMesh, true, 28000.f, 42000.f);
+	UHierarchicalInstancedStaticMeshComponent* TreeHISM = CreateSceneryHISM(TEXT("HISM_AlienTrees"), TreeMesh, true, 24000.f, 36000.f);
+	UHierarchicalInstancedStaticMeshComponent* SpireHISM = CreateSceneryHISM(TEXT("HISM_SpireTrees"), SpireTreeMesh, true, 28000.f, 40000.f);
+	UHierarchicalInstancedStaticMeshComponent* ShrubHISM = CreateSceneryHISM(TEXT("HISM_Shrubs"), ShrubMesh, false, 11000.f, 18000.f);
+	UHierarchicalInstancedStaticMeshComponent* GrassHISM = CreateSceneryHISM(TEXT("HISM_Grass"), GrassMesh, false, 7000.f, 12500.f);
+	UHierarchicalInstancedStaticMeshComponent* BioHISM = CreateSceneryHISM(TEXT("HISM_BioFlora"), BioFloraMesh, false, 9000.f, 16000.f);
+
+	FRandomStream Eco(20261231);
+
+	const TArray<FVector2D> GroveCenters = {
+		FVector2D(4500.f, 7800.f),
+		FVector2D(-5200.f, 6400.f),
+		FVector2D(8600.f, -3800.f),
+		FVector2D(-7800.f, -5400.f),
+		FVector2D(2600.f, -9200.f),
+		FVector2D(-11200.f, 2200.f),
+		FVector2D(12400.f, 6200.f),
+		FVector2D(-3400.f, 12800.f),
+		FVector2D(10200.f, -10800.f),
+		FVector2D(-12600.f, -8800.f),
+	};
+
+	for (const FVector2D& Center : GroveCenters)
+	{
+		const bool bIsPond = FVector2D::Distance(Center, FVector2D(4500.f, 7800.f)) < 200.f;
+		const float MinR = bIsPond ? 3050.f : 400.f;
+		const float MaxR = bIsPond ? 5800.f : 3600.f;
+
+		const int32 TreesInGrove = bIsPond ? 14 : 10;
+		for (int32 i = 0; i < TreesInGrove; ++i)
+		{
+			const float A = Eco.FRandRange(0.f, 2.f * PI);
+			const float R = Eco.FRandRange(MinR, MaxR);
+			const FVector Pos(Center.X + FMath::Cos(A) * R, Center.Y + FMath::Sin(A) * R, 0.f);
+			if (IsInsidePondOrSpawnClear(Pos, 2950.f, 1400.f) || FVector2D(Pos.X, Pos.Y).Size() > 19200.f)
+			{
+				continue;
+			}
+			const FRotator Rot(Eco.FRandRange(-3.f, 3.f), Eco.FRandRange(0.f, 360.f), Eco.FRandRange(-3.f, 3.f));
+			if (Eco.FRand() < 0.62f && TreeHISM)
+			{
+				const float S = Eco.FRandRange(0.75f, 1.55f);
+				TreeHISM->AddInstance(FTransform(Rot, Pos + FVector(0.f, 0.f, -12.f * S), FVector(S)));
+			}
+			else if (SpireHISM)
+			{
+				const float S = Eco.FRandRange(0.80f, 1.45f);
+				SpireHISM->AddInstance(FTransform(Rot, Pos + FVector(0.f, 0.f, -12.f * S), FVector(S)));
+			}
+		}
+
+		const int32 ShrubsInGrove = bIsPond ? 54 : 36;
+		for (int32 i = 0; i < ShrubsInGrove; ++i)
+		{
+			const float A = Eco.FRandRange(0.f, 2.f * PI);
+			const float R = Eco.FRandRange(bIsPond ? 2850.f : 200.f, MaxR + 900.f);
+			const FVector Pos(Center.X + FMath::Cos(A) * R, Center.Y + FMath::Sin(A) * R, 0.f);
+			if (IsInsidePondOrSpawnClear(Pos, 2800.f, 950.f) || FVector2D(Pos.X, Pos.Y).Size() > 19400.f)
+			{
+				continue;
+			}
+			if (ShrubHISM)
+			{
+				const float S = Eco.FRandRange(0.70f, 1.65f);
+				ShrubHISM->AddInstance(FTransform(FRotator(0.f, Eco.FRandRange(0.f, 360.f), 0.f), Pos + FVector(0.f, 0.f, -5.f * S), FVector(S)));
+			}
+		}
+
+		const int32 GrassInGrove = bIsPond ? 180 : 120;
+		for (int32 i = 0; i < GrassInGrove; ++i)
+		{
+			const float A = Eco.FRandRange(0.f, 2.f * PI);
+			const float R = Eco.FRandRange(bIsPond ? 2750.f : 150.f, MaxR + 1400.f);
+			const FVector Pos(Center.X + FMath::Cos(A) * R, Center.Y + FMath::Sin(A) * R, 0.f);
+			if (IsInsidePondOrSpawnClear(Pos, 2700.f, 700.f) || FVector2D(Pos.X, Pos.Y).Size() > 19500.f)
+			{
+				continue;
+			}
+			if (GrassHISM)
+			{
+				const float S = Eco.FRandRange(0.85f, 1.85f);
+				GrassHISM->AddInstance(FTransform(FRotator(0.f, Eco.FRandRange(0.f, 360.f), 0.f), Pos + FVector(0.f, 0.f, -4.f), FVector(S, S, S * Eco.FRandRange(0.8f, 1.3f))));
+			}
+		}
+
+		const int32 BioInGrove = bIsPond ? 24 : 16;
+		for (int32 i = 0; i < BioInGrove; ++i)
+		{
+			const float A = Eco.FRandRange(0.f, 2.f * PI);
+			const float R = Eco.FRandRange(bIsPond ? 2900.f : 250.f, MaxR * 0.85f);
+			const FVector Pos(Center.X + FMath::Cos(A) * R, Center.Y + FMath::Sin(A) * R, 0.f);
+			if (IsInsidePondOrSpawnClear(Pos, 2850.f, 1100.f) || FVector2D(Pos.X, Pos.Y).Size() > 19200.f)
+			{
+				continue;
+			}
+			if (BioHISM)
+			{
+				const float S = Eco.FRandRange(0.75f, 1.55f);
+				BioHISM->AddInstance(FTransform(FRotator(0.f, Eco.FRandRange(0.f, 360.f), 0.f), Pos + FVector(0.f, 0.f, -4.f), FVector(S)));
+			}
+		}
+	}
+
+	for (int32 i = 0; i < 42; ++i)
+	{
+		const FVector Pos = RandomGroundPoint(Eco, 2400.f, 19500.f);
+		if (IsInsidePondOrSpawnClear(Pos, 3200.f, 1600.f))
+		{
+			continue;
+		}
+		if (OutcropHISM)
+		{
+			const float S = Eco.FRandRange(0.75f, 1.65f);
+			const FRotator Rot(Eco.FRandRange(-4.f, 4.f), Eco.FRandRange(0.f, 360.f), Eco.FRandRange(-4.f, 4.f));
+			OutcropHISM->AddInstance(FTransform(Rot, Pos + FVector(0.f, 0.f, -35.f * S), FVector(S, S * Eco.FRandRange(0.8f, 1.25f), S * Eco.FRandRange(0.75f, 1.3f))));
+		}
+		for (int32 k = 0; k < 3; ++k)
+		{
+			if (RockHISM)
+			{
+				const float A = Eco.FRandRange(0.f, 2.f * PI);
+				const float D = Eco.FRandRange(220.f, 650.f);
+				const FVector RPos = Pos + FVector(FMath::Cos(A) * D, FMath::Sin(A) * D, 0.f);
+				const float RS = Eco.FRandRange(0.55f, 1.65f);
+				RockHISM->AddInstance(FTransform(FRotator(0.f, Eco.FRandRange(0.f, 360.f), 0.f), RPos + FVector(0.f, 0.f, -10.f * RS), FVector(RS, RS * Eco.FRandRange(0.8f, 1.25f), RS * Eco.FRandRange(0.7f, 1.15f))));
+			}
+		}
+	}
+
+	for (int32 i = 0; i < 65; ++i)
+	{
+		const FVector Pos = RandomGroundPoint(Eco, 1400.f, 19000.f);
+		if (IsInsidePondOrSpawnClear(Pos, 2850.f, 1200.f))
+		{
+			continue;
+		}
+		if (RockHISM)
+		{
+			const float S = Eco.FRandRange(0.45f, 1.55f);
+			RockHISM->AddInstance(FTransform(FRotator(0.f, Eco.FRandRange(0.f, 360.f), 0.f), Pos + FVector(0.f, 0.f, -8.f * S), FVector(S, S * Eco.FRandRange(0.75f, 1.25f), S * Eco.FRandRange(0.7f, 1.15f))));
+		}
+	}
+
+	for (int32 i = 0; i < 45; ++i)
+	{
+		const FVector Pos = RandomGroundPoint(Eco, 2200.f, 19000.f);
+		if (IsInsidePondOrSpawnClear(Pos, 3050.f, 1600.f))
+		{
+			continue;
+		}
+		const FRotator Rot(Eco.FRandRange(-2.f, 2.f), Eco.FRandRange(0.f, 360.f), Eco.FRandRange(-2.f, 2.f));
+		if (Eco.FRand() < 0.55f && TreeHISM)
+		{
+			const float S = Eco.FRandRange(0.75f, 1.45f);
+			TreeHISM->AddInstance(FTransform(Rot, Pos + FVector(0.f, 0.f, -10.f * S), FVector(S)));
+		}
+		else if (SpireHISM)
+		{
+			const float S = Eco.FRandRange(0.80f, 1.35f);
+			SpireHISM->AddInstance(FTransform(Rot, Pos + FVector(0.f, 0.f, -10.f * S), FVector(S)));
+		}
+	}
+
+	for (int32 i = 0; i < 650; ++i)
+	{
+		const FVector Pos = RandomGroundPoint(Eco, 850.f, 19200.f);
+		if (IsInsidePondOrSpawnClear(Pos, 2750.f, 700.f))
+		{
+			continue;
+		}
+		if (GrassHISM)
+		{
+			const float S = Eco.FRandRange(0.75f, 1.65f);
+			GrassHISM->AddInstance(FTransform(FRotator(0.f, Eco.FRandRange(0.f, 360.f), 0.f), Pos + FVector(0.f, 0.f, -4.f), FVector(S)));
+		}
+	}
+
+	for (int32 i = 0; i < 180; ++i)
+	{
+		const FVector Pos = RandomGroundPoint(Eco, 1000.f, 19000.f);
+		if (IsInsidePondOrSpawnClear(Pos, 2850.f, 950.f))
+		{
+			continue;
+		}
+		if (ShrubHISM)
+		{
+			const float S = Eco.FRandRange(0.70f, 1.50f);
+			ShrubHISM->AddInstance(FTransform(FRotator(0.f, Eco.FRandRange(0.f, 360.f), 0.f), Pos + FVector(0.f, 0.f, -5.f * S), FVector(S)));
+		}
+	}
+
+	// Cycle 10 pond-rim understory: dense reed/grass, shrubs and bio-flora hugging the real
+	// wobbly shoreline outline (R(a)..R(a)+650 cm), placed on the existing HISM components so
+	// draw calls stay flat. Damp moss band + water edge now read as a living riparian zone.
+	{
+		const FVector2D Pond(4500.f, 7800.f);
+		const int32 RimGrass = 260;
+		for (int32 i = 0; i < RimGrass; ++i)
+		{
+			const float A = Eco.FRandRange(0.f, 2.f * PI);
+			const float R = PondOutlineRadiusCm(A) + Eco.FRandRange(140.f, 680.f);
+			const FVector Pos(Pond.X + FMath::Cos(A) * R, Pond.Y + FMath::Sin(A) * R, 0.f);
+			if (GrassHISM)
+			{
+				const float S = Eco.FRandRange(0.85f, 1.75f);
+				GrassHISM->AddInstance(FTransform(FRotator(0.f, Eco.FRandRange(0.f, 360.f), 0.f), Pos + FVector(0.f, 0.f, -4.f), FVector(S, S, S * Eco.FRandRange(0.9f, 1.4f))));
+			}
+		}
+		const int32 RimShrubs = 64;
+		for (int32 i = 0; i < RimShrubs; ++i)
+		{
+			const float A = Eco.FRandRange(0.f, 2.f * PI);
+			const float R = PondOutlineRadiusCm(A) + Eco.FRandRange(260.f, 900.f);
+			const FVector Pos(Pond.X + FMath::Cos(A) * R, Pond.Y + FMath::Sin(A) * R, 0.f);
+			if (ShrubHISM)
+			{
+				const float S = Eco.FRandRange(0.65f, 1.25f);
+				ShrubHISM->AddInstance(FTransform(FRotator(0.f, Eco.FRandRange(0.f, 360.f), 0.f), Pos + FVector(0.f, 0.f, -5.f * S), FVector(S)));
+			}
+		}
+		const int32 RimBio = 34;
+		for (int32 i = 0; i < RimBio; ++i)
+		{
+			const float A = Eco.FRandRange(0.f, 2.f * PI);
+			const float R = PondOutlineRadiusCm(A) + Eco.FRandRange(220.f, 560.f);
+			const FVector Pos(Pond.X + FMath::Cos(A) * R, Pond.Y + FMath::Sin(A) * R, 0.f);
+			if (BioHISM)
+			{
+				const float S = Eco.FRandRange(0.70f, 1.35f);
+				BioHISM->AddInstance(FTransform(FRotator(0.f, Eco.FRandRange(0.f, 360.f), 0.f), Pos + FVector(0.f, 0.f, -4.f), FVector(S)));
+			}
+		}
+	}
 }
 
 void ALFBlockoutGenerator::BeginPlay()
@@ -56,26 +352,15 @@ void ALFBlockoutGenerator::BeginPlay()
 		return;
 	}
 
-	// The basin is server-built and replicated to clients. Without this gate every client
-	// spawns its own unowned copy (observed 2026-12-25: duplicate creatures on the client).
+	BuildEcologicalScenery();
+
 	if (!HasAuthority())
 	{
 		return;
 	}
 
-	FRandomStream Stream(1337); // deterministic basin layout for reproducible playtests
+	FRandomStream Stream(1337);
 
-	// Ground: the flat 400 m blockout slab was replaced by the authored SM_BasinTerrain
-	// heightfield placed in LandingBasin (flat Z=0 out to r=205 m so every gameplay position
-	// stays valid, crater rim beyond it to close the horizon). Terrain collision is
-	// complex-as-simple on the asset, built by Art/Source/import_assets.py.
-	//
-	// Spawn pad: the 12.8 MB terrain mesh's collision bulk data streams in asynchronously on a
-	// cooked build, so for the first ~2 s of a session the basin floor has no collision yet
-	// (observed 2026-12-30: the pawn fell from Z=250 to Z=-2388 and was recovered once the
-	// bulk data arrived). A hidden 40 m slab under the landing site - top surface at Z=0,
-	// exactly the terrain floor plane, visibility ignored - holds spawn until the terrain
-	// collider is resident. Pawn-only: it never occludes interaction traces.
 	if (UStaticMesh* PadMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube")))
 	{
 		FActorSpawnParameters PadParams;
@@ -95,81 +380,61 @@ void ALFBlockoutGenerator::BeginPlay()
 		}
 	}
 
-	// Rocks: authored boulders (~2m wide) with random yaw and size. Non-uniform Y scale and
-	// varying yaw stop the seven-blade silhouette reading as a repeated stamp.
 	for (int32 i = 0; i < 70; ++i)
 	{
-		const FVector Pos = RandomGroundPoint(Stream, 1200.f, 18000.f);
-		const float S = Stream.FRandRange(0.5f, 1.8f);
-		const FRotator Rot(0.f, Stream.FRandRange(0.f, 360.f), 0.f);
-		// Origin is at the mesh's base, so no vertical offset is needed to sit on the ground.
-		const FVector Loc = Pos + FVector(0.f, 0.f, -8.f * S); // sink slightly so no visible gap
-		const FVector Scale(S, S * Stream.FRandRange(0.75f, 1.25f), S * Stream.FRandRange(0.7f, 1.15f));
-		SpawnBlock(RockMesh, KeepAuthoredMaterials, FTransform(Rot, Loc, Scale));
+		RandomGroundPoint(Stream, 1200.f, 18000.f);
+		Stream.FRandRange(0.5f, 1.8f);
+		Stream.FRandRange(0.f, 360.f);
+		Stream.FRandRange(0.75f, 1.25f);
+		Stream.FRandRange(0.7f, 1.15f);
 	}
 
-	// Trees: one authored mesh (~3.5m tall) carrying its own trunk and canopy materials.
 	for (int32 i = 0; i < 90; ++i)
 	{
-		const FVector Pos = RandomGroundPoint(Stream, 1500.f, 18500.f);
-		const float S = Stream.FRandRange(0.7f, 1.5f);
-		const FRotator Rot(0.f, Stream.FRandRange(0.f, 360.f), 0.f);
-		const FVector Loc = Pos + FVector(0.f, 0.f, -10.f * S);
-		SpawnBlock(TreeMesh, KeepAuthoredMaterials, FTransform(Rot, Loc, FVector(S)));
+		RandomGroundPoint(Stream, 1500.f, 18500.f);
+		Stream.FRandRange(0.7f, 1.5f);
+		Stream.FRandRange(0.f, 360.f);
 	}
 
-	// Harvestable ferrite crystal nodes (the Phase 1 gather verb target).
 	for (int32 i = 0; i < 26; ++i)
 	{
 		const FVector Pos = RandomGroundPoint(Stream, 900.f, 14000.f);
 		FActorSpawnParameters Params;
 		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 		ALFResourceNode* Node = World->SpawnActor<ALFResourceNode>(ALFResourceNode::StaticClass(),
-			FTransform(FRotator(0.f, Stream.FRandRange(0.f, 360.f), 0.f), Pos + FVector(0.f, 0.f, 130.f), FVector::OneVector), Params);
+			FTransform(FRotator(0.f, Stream.FRandRange(0.f, 360.f), 0.f), Pos + FVector(0.f, 0.f, -8.f), FVector::OneVector), Params);
 		if (Node)
 		{
 			SetSpawnedLabel(Node, FString::Printf(TEXT("LF_Ferrite_%02d"), i));
 		}
 	}
 
-	// Workbench near spawn: craft the Survey Scanner from 3x FerriteShard.
 	{
 		FActorSpawnParameters Params;
 		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	// Rest on the terrain (authored meshes have their origin at the base; the old blockout
-	// Z=55 lifted both the bench and the kiosks 55 cm off the ground).
 		const FTransform BenchT = FTransform(FRotator(0.f, 180.f, 0.f), FVector(420.f, 0.f, 0.f), FVector::OneVector);
-	// Frontier Supply Terminal beside the workbench: the basin's first currency sink. One Field
-	// Medkit costs 30 credits (the price lives on the actor; the server charges it). Placed clear
-	// of the bench (y +180) so the aim trace picks the one the player is looking at.
-	{
-		FActorSpawnParameters VendorParams;
-		VendorParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-		const FTransform VendorT = FTransform(FRotator(0.f, 180.f, 0.f), FVector(420.f, 180.f, 0.f), FVector::OneVector);
-		if (ALFVendorTerminal* Vendor = World->SpawnActor<ALFVendorTerminal>(ALFVendorTerminal::StaticClass(), VendorT, VendorParams))
 		{
-			SetSpawnedLabel(Vendor, TEXT("LF_Vendor"));
-
-			// Second kiosk on the other side of the workbench: a Ferrite cache (5 Ferrite Shard for 20
-			// credits). Same actor class; bSellsFerrite selects the item (replicated for the HUD prompt).
-			if (ALFVendorTerminal* CacheVendor = World->SpawnActor<ALFVendorTerminal>(ALFVendorTerminal::StaticClass(),
-				FTransform(FRotator(0.f, 180.f, 0.f), FVector(420.f, -180.f, 0.f), FVector::OneVector), VendorParams))
+			FActorSpawnParameters VendorParams;
+			VendorParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			const FTransform VendorT = FTransform(FRotator(0.f, 180.f, 0.f), FVector(420.f, 180.f, 0.f), FVector::OneVector);
+			if (ALFVendorTerminal* Vendor = World->SpawnActor<ALFVendorTerminal>(ALFVendorTerminal::StaticClass(), VendorT, VendorParams))
 			{
-				CacheVendor->bSellsFerrite = true;
-				SetSpawnedLabel(CacheVendor, TEXT("LF_Vendor_Ferrite"));
+				SetSpawnedLabel(Vendor, TEXT("LF_Vendor"));
+
+				if (ALFVendorTerminal* CacheVendor = World->SpawnActor<ALFVendorTerminal>(ALFVendorTerminal::StaticClass(),
+					FTransform(FRotator(0.f, 180.f, 0.f), FVector(420.f, -180.f, 0.f), FVector::OneVector), VendorParams))
+				{
+					CacheVendor->bSellsFerrite = true;
+					SetSpawnedLabel(CacheVendor, TEXT("LF_Vendor_Ferrite"));
+				}
 			}
 		}
-	}
 		if (ALFWorkbench* Bench = World->SpawnActor<ALFWorkbench>(ALFWorkbench::StaticClass(), BenchT, Params))
 		{
 			SetSpawnedLabel(Bench, TEXT("LF_Workbench"));
 		}
 	}
 
-
-	// Discovery sites: the scan verb's targets. Placed at authored bearings and radii so the
-	// basin always has chartable points of interest in a deterministic order (seed 1337), which
-	// keeps a saved journal meaningful across restarts and across machines.
 	struct FLFSiteSeed
 	{
 		const TCHAR* Id;
@@ -207,7 +472,6 @@ void ALFBlockoutGenerator::BeginPlay()
 		{ TEXT("Site_Quiet_Monolith"), TEXT("Quiet Monolith"),
 		  TEXT("A single black slab, taller than the survey mast. Every instrument aimed at it reports the same temperature as the observer's hand."),
 		  225.f, 14200.f },
-		// T-250: three more authored sites, same voice and basin flat zone (r <= 205 m).
 		{ TEXT("Site_Ember_Causeway"), TEXT("Ember Causeway"),
 		  TEXT("A causeway of fitted stone runs arrow-straight for sixty paces, then stops mid-basin as if the ground it crossed had been removed. Its joints still hold a faint warmth no survey has explained."),
 		  0.f, 12200.f },
@@ -230,19 +494,57 @@ void ALFBlockoutGenerator::BeginPlay()
 			FTransform(FRotator(0.f, Seed.BearingDeg, 0.f), Pos, FVector::OneVector), Params);
 		if (Site)
 		{
-			// Assigned after spawn: SiteId is what the persisted journal stores, so it must be
-			// the stable authored id and never a generated actor name.
 			Site->SiteId = FName(Seed.Id);
 			Site->DisplayName = FText::FromString(Seed.Name);
 			Site->Lore = FText::FromString(Seed.Lore);
 			SetSpawnedLabel(Site, FString::Printf(TEXT("LF_Site_%s"), Seed.Id));
+
+			const FString SiteKey(Seed.Id);
+			const FVector Ground(FMath::Cos(Rad) * Seed.RadiusCm, FMath::Sin(Rad) * Seed.RadiusCm, 0.f);
+			if (SiteKey == TEXT("Site_Ruin_Spire"))
+			{
+				for (int32 k = 0; k < 3; ++k)
+				{
+					const float A = 2.1f * k + 0.4f;
+					const FVector Off(FMath::Cos(A) * 260.f, FMath::Sin(A) * 260.f, 0.f);
+					const float S = 0.85f + 0.18f * k;
+					SpawnBlock(PillarMesh, KeepAuthoredMaterials,
+						FTransform(FRotator(0.f, Seed.BearingDeg + 37.f * k, 0.f),
+							Ground + Off + FVector(0.f, 0.f, -3.f), FVector(S)));
+				}
+			}
+			else if (SiteKey == TEXT("Site_Choir_Ruins"))
+			{
+				for (int32 k = 0; k < 9; ++k)
+				{
+					const float A = 2.f * PI * k / 9.f;
+					const FVector Off(FMath::Cos(A) * 700.f, FMath::Sin(A) * 700.f, 0.f);
+					const float S = 0.75f + 0.08f * (k % 4);
+					SpawnBlock(PillarMesh, KeepAuthoredMaterials,
+						FTransform(FRotator(0.f, Seed.BearingDeg + 41.f * k, 0.f),
+							Ground + Off + FVector(0.f, 0.f, -3.f), FVector(S)));
+				}
+			}
+			else if (SiteKey == TEXT("Site_Quiet_Monolith"))
+			{
+				SpawnBlock(MonolithMesh, KeepAuthoredMaterials,
+					FTransform(FRotator(0.f, Seed.BearingDeg, 0.f),
+						Ground + FVector(260.f, 0.f, -4.f), FVector(1.f)));
+			}
+			else if (SiteKey == TEXT("Site_Obsidian_Arch"))
+			{
+				for (int32 k = -1; k <= 1; k += 2)
+				{
+					SpawnBlock(MonolithMesh, KeepAuthoredMaterials,
+						FTransform(FRotator(0.f, Seed.BearingDeg + 20.f, 0.f),
+							Ground + FVector(0.f, k * 420.f, -4.f), FVector(1.05f)));
+				}
+			}
+
 			++SpawnedSiteCount;
 		}
 	}
 
-	// Creatures: a grazer herd near the basin, one predator deeper out. The grazers share a herd
-	// centre (within HerdAlarmRadiusCm of each other) instead of being scattered over the whole
-	// 2500-7000 band, so they graze together and a herd alarm can actually reach a herd-mate.
 	{
 		const FVector HerdCentre = RandomGroundPoint(Stream, 2600.f, 4200.f);
 		for (int32 i = 0; i < 4; ++i)
@@ -268,10 +570,10 @@ void ALFBlockoutGenerator::BeginPlay()
 		}
 	}
 
-	UE_LOG(LogLFWorld, Display, TEXT("LFBlockoutGenerator: landing basin spawned (seed 1337) + workbench + creatures; %d discovery sites."), SpawnedSiteCount);
+	UE_LOG(LogLFWorld, Display, TEXT("LFBlockoutGenerator: landing basin spawned (seed 1337) + ecological HISM scenery + workbench + creatures; %d discovery sites."), SpawnedSiteCount);
 }
 
-void ALFBlockoutGenerator::SpawnBlock(const FString& MeshPath, const FString& MaterialPath, const FTransform& Transform)
+void ALFBlockoutGenerator::SpawnBlock(const FString& MeshPath, const FString& MaterialPath, const FTransform& Transform, bool bEnableCollision)
 {
 	UWorld* World = GetWorld();
 	if (!World)
@@ -290,8 +592,6 @@ void ALFBlockoutGenerator::SpawnBlock(const FString& MeshPath, const FString& Ma
 	if (AStaticMeshActor* Actor = World->SpawnActor<AStaticMeshActor>(AStaticMeshActor::StaticClass(), Transform, Params))
 	{
 		Actor->GetStaticMeshComponent()->SetStaticMesh(Mesh);
-		// A blank path means "keep the mesh's authored materials"; LoadObject("") would only log
-		// a resolution warning for no benefit.
 		if (!MaterialPath.IsEmpty())
 		{
 			if (UMaterialInterface* Mat = LoadObject<UMaterialInterface>(nullptr, *MaterialPath))
@@ -300,17 +600,12 @@ void ALFBlockoutGenerator::SpawnBlock(const FString& MeshPath, const FString& Ma
 			}
 		}
 		SetSpawnedLabel(Actor, TEXT("LF_Blockout"));
-
-		// Blockout scenery is solid to pawns (you cannot walk through a boulder) but it must not
-		// occlude interaction traces. TraceInteractTarget uses ECC_Visibility, and a decorative
-		// rock standing in front of a deposit swallowed the trace: the server re-trace resolved
-		// 'StaticMeshActor_...' instead of the LFResourceNode, so the client's ServerInteract
-		// harvested nothing and the RPC probe reported a broken RPC path that was in fact a
-		// visibility collision problem (KI-008). This is the behaviour the old comment below
-		// claimed to have ("collision stays off") without any code enforcing it.
 		Actor->GetStaticMeshComponent()->SetCollisionResponseToChannel(ECC_Visibility, ECR_Ignore);
+		if (!bEnableCollision)
+		{
+			Actor->GetStaticMeshComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		}
 	}
-	// Resource nodes keep their own pawn/visibility collision; scenery only ignores visibility.
 }
 
 FVector ALFBlockoutGenerator::RandomGroundPoint(FRandomStream& Stream, float MinRadiusCm, float MaxRadiusCm) const

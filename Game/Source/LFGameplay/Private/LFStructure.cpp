@@ -48,24 +48,37 @@ ALFStructure::ALFStructure()
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeMesh(TEXT("/Engine/BasicShapes/Cube"));
 	if (CubeMesh.Succeeded())
 	{
-		Mesh->SetStaticMesh(CubeMesh.Object);
+		FallbackCubeMesh = CubeMesh.Object;
 	}
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> RockMat(TEXT("/Game/Materials/M_Rock"));
-	if (RockMat.Succeeded())
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> HabMesh(TEXT("/Game/Art/Meshes/SM_HabitatPod.SM_HabitatPod"));
+	if (HabMesh.Succeeded())
 	{
-		Mesh->SetMaterial(0, RockMat.Object);
+		HabitatMeshAsset = HabMesh.Object;
+	}
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> BeaconMesh(TEXT("/Game/Art/Meshes/SM_AetherBeacon.SM_AetherBeacon"));
+	if (BeaconMesh.Succeeded())
+	{
+		BeaconMeshAsset = BeaconMesh.Object;
 	}
 
-	// Default (habitat) footprint and cost; ConfigureAsBeacon() swaps them before the charge.
+	if (HabitatMeshAsset)
+	{
+		Mesh->SetStaticMesh(HabitatMeshAsset);
+		Mesh->SetRelativeScale3D(FVector(1.f, 1.f, 1.f));
+	}
+	else if (FallbackCubeMesh)
+	{
+		Mesh->SetStaticMesh(FallbackCubeMesh);
+		static ConstructorHelpers::FObjectFinder<UMaterialInterface> RockMat(TEXT("/Game/Materials/M_Rock"));
+		if (RockMat.Succeeded())
+		{
+			Mesh->SetMaterial(0, RockMat.Object);
+		}
+		Mesh->SetRelativeScale3D(FVector(4.f, 4.f, 3.f));
+	}
+
 	CostAmount = GetCostForType(StructureType);
 	XpPerBuild = XpForType(StructureType);
-	// The cube's origin is its centre, so this root offset lifts it half its height above the spawn
-	// site. SpawnActor adds this offset to the requested site; the actor's GetActorLocation() is the
-	// box centre. NEVER call SetRelativeLocation on this root after spawn: on a live actor it sets
-	// the world position outright (it moved restored buildings to (0,0,150) - the bug that made the
-	// demolish probe miss its target). ConfigureAsBeacon() and RestoreOwnership() adjust with
-	// SetActorLocation instead.
-	Mesh->SetRelativeScale3D(FVector(4.f, 4.f, 3.f));
 	Mesh->SetRelativeLocation(FVector(0.f, 0.f, 150.f));
 
 	Mesh->SetCollisionObjectType(ECC_WorldDynamic);
@@ -85,6 +98,11 @@ void ALFStructure::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
 	DOREPLIFETIME(ALFStructure, StructureType);
 }
 
+void ALFStructure::OnRep_StructureType()
+{
+	ApplyVisualForType();
+}
+
 void ALFStructure::ApplyVisualForType()
 {
 	if (!Mesh)
@@ -94,14 +112,37 @@ void ALFStructure::ApplyVisualForType()
 
 	if (StructureType == ELFStructureType::Beacon)
 	{
-		// A tall, narrow mast: half the footprint, roughly twice the height of the hut, so the
-		// silhouette alone tells the two structures apart at distance.
-		Mesh->SetRelativeScale3D(FVector(1.5f, 1.5f, 8.f));
+		if (BeaconMeshAsset)
+		{
+			Mesh->SetStaticMesh(BeaconMeshAsset);
+			Mesh->EmptyOverrideMaterials();
+			Mesh->SetRelativeScale3D(FVector(1.f, 1.f, 1.f));
+		}
+		else
+		{
+			if (FallbackCubeMesh)
+			{
+				Mesh->SetStaticMesh(FallbackCubeMesh);
+			}
+			Mesh->SetRelativeScale3D(FVector(1.5f, 1.5f, 8.f));
+		}
 	}
 	else
 	{
-		// A habitable hut footprint: wide enough to walk around, low enough to see over.
-		Mesh->SetRelativeScale3D(FVector(4.f, 4.f, 3.f));
+		if (HabitatMeshAsset)
+		{
+			Mesh->SetStaticMesh(HabitatMeshAsset);
+			Mesh->EmptyOverrideMaterials();
+			Mesh->SetRelativeScale3D(FVector(1.f, 1.f, 1.f));
+		}
+		else
+		{
+			if (FallbackCubeMesh)
+			{
+				Mesh->SetStaticMesh(FallbackCubeMesh);
+			}
+			Mesh->SetRelativeScale3D(FVector(4.f, 4.f, 3.f));
+		}
 	}
 }
 

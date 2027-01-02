@@ -1,0 +1,4 @@
+START SM_DistantMountains
+collision EMPTY for SM_DistantMountains (NO_COLLISION_ASSETS)
+EXTENT x=370000.0 y=370000.0 z=62204.4
+OK SM_DistantMountains

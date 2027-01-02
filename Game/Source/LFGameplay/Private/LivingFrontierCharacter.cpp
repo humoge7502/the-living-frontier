@@ -44,24 +44,25 @@ ALivingFrontierCharacter::ALivingFrontierCharacter()
 	// Placeholder blockout body (engine basic-shape cube). TODO(Phase 1 art): real character mesh.
 	UStaticMeshComponent* BlockoutMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("BlockoutMesh"));
 	BlockoutMesh->SetupAttachment(RootComponent);
-	// Authored explorer mesh (Art/Source/generate_assets.py, ~190cm tall, origin at the feet).
-	// The FBX importer gives us a static mesh at unit scale, so it needs no rescaling here; it
-	// only has to be dropped so its feet meet the capsule base.
+	ExplorerBodyMesh = BlockoutMesh;
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> ExplorerMesh(TEXT("/Game/Art/Meshes/SM_Explorer"));
 	if (ExplorerMesh.Succeeded())
 	{
 		BlockoutMesh->SetStaticMesh(ExplorerMesh.Object);
-		BlockoutMesh->SetRelativeLocation(FVector(0.f, 0.f, -96.f));
+		BodyBaseZ = -96.f;
+		BodyBaseScale = FVector::OneVector;
+		BlockoutMesh->SetRelativeLocation(FVector(0.f, 0.f, BodyBaseZ));
 	}
 	else
 	{
-		// Fall back to the primitive rather than leaving an invisible player.
 		static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeMesh(TEXT("/Engine/BasicShapes/Cube"));
 		if (CubeMesh.Succeeded())
 		{
 			BlockoutMesh->SetStaticMesh(CubeMesh.Object);
-			BlockoutMesh->SetRelativeLocation(FVector(0.f, 0.f, -92.f));
-			BlockoutMesh->SetRelativeScale3D(FVector(0.72f, 0.72f, 1.86f));
+			BodyBaseZ = -92.f;
+			BodyBaseScale = FVector(0.72f, 0.72f, 1.86f);
+			BlockoutMesh->SetRelativeLocation(FVector(0.f, 0.f, BodyBaseZ));
+			BlockoutMesh->SetRelativeScale3D(BodyBaseScale);
 		}
 	}
 	BlockoutMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -74,18 +75,29 @@ ALivingFrontierCharacter::ALivingFrontierCharacter()
 	Movement->bOrientRotationToMovement = true;
 	Movement->RotationRate = FRotator(0.f, 540.f, 0.f);
 	Movement->MaxWalkSpeed = WalkSpeed;
+	// Crouch (LeftControl): ACharacter::Crouch refuses to work unless the movement component
+	// allows it; NavAgentProps is where UCharacterMovementComponent reads the flag.
+	Movement->NavAgentProps.bCanCrouch = true;
 	Movement->JumpZVelocity = 420.f;
 
 	CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
 	CameraBoom->SetupAttachment(RootComponent);
-	CameraBoom->SetRelativeLocation(FVector(0.f, 0.f, 55.f));
-	CameraBoom->TargetArmLength = 450.f;
+	CameraBoom->SetRelativeLocation(FVector(0.f, 0.f, 64.f));
+	CameraBoom->TargetArmLength = 410.f;
+	CameraBoom->SocketOffset = FVector(0.f, 44.f, 18.f);
+	CameraBoom->ProbeSize = 14.f;
 	CameraBoom->bUsePawnControlRotation = true;
 	CameraBoom->bDoCollisionTest = true;
+	CameraBoom->bEnableCameraLag = true;
+	CameraBoom->CameraLagSpeed = 10.f;
+	CameraBoom->CameraLagMaxDistance = 40.f;
+	CameraBoom->bEnableCameraRotationLag = true;
+	CameraBoom->CameraRotationLagSpeed = 14.f;
 
 	FollowCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("FollowCamera"));
 	FollowCamera->SetupAttachment(CameraBoom, USpringArmComponent::SocketName);
 	FollowCamera->bUsePawnControlRotation = false;
+	FollowCamera->FieldOfView = 78.f;
 
 	// Server-authoritative save/load (Backend/nakama). Inert on clients and when disabled.
 	PersistenceComponent = CreateDefaultSubobject<ULFPersistenceComponent>(TEXT("Persistence"));
@@ -155,6 +167,8 @@ void ALivingFrontierCharacter::SetupPlayerInputComponent(UInputComponent* Player
 	PlayerInputComponent->BindAction(TEXT("Jump"), IE_Released, this, &ACharacter::StopJumping);
 	PlayerInputComponent->BindAction(TEXT("Sprint"), IE_Pressed, this, &ALivingFrontierCharacter::BeginSprint);
 	PlayerInputComponent->BindAction(TEXT("Sprint"), IE_Released, this, &ALivingFrontierCharacter::EndSprint);
+	PlayerInputComponent->BindAction(TEXT("Crouch"), IE_Pressed, this, &ALivingFrontierCharacter::OnCrouchPressed);
+	PlayerInputComponent->BindAction(TEXT("Crouch"), IE_Released, this, &ALivingFrontierCharacter::OnCrouchReleased);
 	PlayerInputComponent->BindAction(TEXT("Interact"), IE_Pressed, this, &ALivingFrontierCharacter::Interact);
 	PlayerInputComponent->BindAction(TEXT("Build"), IE_Pressed, this, &ALivingFrontierCharacter::BuildStructure);
 	PlayerInputComponent->BindAction(TEXT("BuildBeacon"), IE_Pressed, this, &ALivingFrontierCharacter::BuildBeacon);
@@ -248,6 +262,25 @@ void ALivingFrontierCharacter::EndSprint()
 	{
 		ServerSetSprinting(false);
 	}
+}
+
+void ALivingFrontierCharacter::OnCrouchPressed()
+{
+	// Hold-to-crouch. ACharacter::Crouch drives the CharacterMovementComponent, which sends the
+	// held state to the server with the movement moves (no custom RPC needed) and restores the
+	// previous speed on UnCrouch. Crouch speed is the component default (MaxWalkSpeedCrouched).
+	Crouch();
+	UE_LOG(LogLFGameplay, Log, TEXT("LF crouch: pressed crouched=%d halfHeight=%.0f"),
+		GetCharacterMovement() && GetCharacterMovement()->IsCrouching() ? 1 : 0,
+		GetCapsuleComponent() ? GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 0.f);
+}
+
+void ALivingFrontierCharacter::OnCrouchReleased()
+{
+	UnCrouch();
+	UE_LOG(LogLFGameplay, Log, TEXT("LF crouch: released crouched=%d halfHeight=%.0f"),
+		GetCharacterMovement() && GetCharacterMovement()->IsCrouching() ? 1 : 0,
+		GetCapsuleComponent() ? GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 0.f);
 }
 
 AActor* ALivingFrontierCharacter::TraceInteractTarget() const
@@ -1409,6 +1442,45 @@ void ALivingFrontierCharacter::Tick(float DeltaSeconds)
 		{
 			FootstepTimer = 0.f;
 		}
+
+		if (FollowCamera && CameraBoom)
+		{
+			const bool bSprintCamera = bSprinting && Speed > 50.f;
+			const bool bCrouchCamera = GetCharacterMovement() && GetCharacterMovement()->IsCrouching();
+			const float DesiredFov = bSprintCamera ? 84.f : (bCrouchCamera ? 74.f : 78.f);
+			const float DesiredArm = bSprintCamera ? 445.f : (bCrouchCamera ? 355.f : 410.f);
+			FollowCamera->SetFieldOfView(FMath::FInterpTo(FollowCamera->FieldOfView, DesiredFov, DeltaSeconds, 6.f));
+			CameraBoom->TargetArmLength = FMath::FInterpTo(CameraBoom->TargetArmLength, DesiredArm, DeltaSeconds, 6.f);
+		}
+	}
+
+	if (ExplorerBodyMesh && Health > 0 && GetNetMode() != NM_DedicatedServer && DeltaSeconds > 0.f)
+	{
+		const float Speed = GetVelocity().Size2D();
+		const bool bOnGround = GetCharacterMovement() && GetCharacterMovement()->IsMovingOnGround();
+		const bool bCrouch = GetCharacterMovement() && GetCharacterMovement()->IsCrouching();
+		const float MoveAlpha = bOnGround ? FMath::Clamp(Speed / SprintSpeed, 0.f, 1.f) : 0.f;
+		const float CurrentYaw = GetActorRotation().Yaw;
+		const float YawRate = FMath::FindDeltaAngleDegrees(LastBodyYaw, CurrentYaw) / FMath::Max(DeltaSeconds, 0.001f);
+		LastBodyYaw = CurrentYaw;
+		SmoothedBank = FMath::FInterpTo(SmoothedBank, FMath::Clamp(YawRate * 0.035f, -10.f, 10.f) * MoveAlpha, DeltaSeconds, 8.f);
+
+		if (MoveAlpha > 0.05f)
+		{
+			LocomotionPhase += DeltaSeconds * FMath::Lerp(6.5f, 11.5f, MoveAlpha);
+		}
+		const float Breath = FMath::Sin(GetWorld()->GetTimeSeconds() * 2.0f);
+		const float StrideBob = MoveAlpha > 0.05f ? FMath::Abs(FMath::Sin(LocomotionPhase)) * (3.5f + 4.5f * MoveAlpha) : Breath * 0.6f;
+		const float StrideRoll = MoveAlpha > 0.05f ? FMath::Sin(LocomotionPhase) * (2.0f + 2.5f * MoveAlpha) : 0.f;
+		const float ForwardLean = -(MoveAlpha * (bSprinting ? 8.5f : 4.0f) + (bCrouch ? 5.0f : 0.f));
+		const float TargetZ = BodyBaseZ + (bCrouch ? 12.f : 0.f) + StrideBob;
+		const FVector CurLoc = ExplorerBodyMesh->GetRelativeLocation();
+		ExplorerBodyMesh->SetRelativeLocation(FVector(0.f, 0.f, FMath::FInterpTo(CurLoc.Z, TargetZ, DeltaSeconds, 14.f)));
+		const FRotator TargetRot(ForwardLean, 0.f, StrideRoll + SmoothedBank);
+		ExplorerBodyMesh->SetRelativeRotation(FMath::RInterpTo(ExplorerBodyMesh->GetRelativeRotation(), TargetRot, DeltaSeconds, 12.f));
+		const float TargetScaleZ = BodyBaseScale.Z * (bCrouch ? 0.80f : (1.0f + Breath * 0.008f * (1.f - MoveAlpha)));
+		const FVector CurScale = ExplorerBodyMesh->GetRelativeScale3D();
+		ExplorerBodyMesh->SetRelativeScale3D(FVector(BodyBaseScale.X, BodyBaseScale.Y, FMath::FInterpTo(CurScale.Z, TargetScaleZ, DeltaSeconds, 10.f)));
 	}
 
 	// Out-of-world recovery is a server decision (KI-024). A client must never be able to

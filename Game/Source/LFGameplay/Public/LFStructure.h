@@ -139,14 +139,25 @@ protected:
 	UFUNCTION()
 	void OnRep_ConstructionComplete();
 
+	UFUNCTION()
+	void OnRep_StructureType();
+
 private:
-	/** Applies per-type mesh scale/height. Shared by the constructor defaults and ConfigureAsBeacon. */
 	void ApplyVisualForType();
 
 	UPROPERTY(VisibleAnywhere, Category = "LF|Build")
 	TObjectPtr<UStaticMeshComponent> Mesh;
 
-	UPROPERTY(Replicated)
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> HabitatMeshAsset;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> BeaconMeshAsset;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> FallbackCubeMesh;
+
+	UPROPERTY(ReplicatedUsing = OnRep_StructureType)
 	ELFStructureType StructureType = ELFStructureType::Habitat;
 
 	UPROPERTY(ReplicatedUsing = OnRep_ConstructionComplete)

@@ -4,6 +4,7 @@
 #include "Components/Border.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
+#include "LFWidgetStyle.h"
 #include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
@@ -53,6 +54,7 @@ void ULFMapWidget::NativeOnInitialized()
 
 	UVerticalBox* Box = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("MapBox"));
 	Panel->SetContent(Box);
+	LFApplyFramedGlassPanel(WidgetTree, Root, Panel);
 
 	auto AddText = [this, Box](const FString& Text, int32 Size, const FLinearColor& Color) -> UTextBlock*
 	{

@@ -1,0 +1,9 @@
+OK T_Regolith_M comp=<TextureCompressionSettings.TC_MASKS: 2> srgb=False
+OK T_Rock_M comp=<TextureCompressionSettings.TC_MASKS: 2> srgb=False
+OK T_Moss_M comp=<TextureCompressionSettings.TC_MASKS: 2> srgb=False
+OK T_DampSoil_M comp=<TextureCompressionSettings.TC_MASKS: 2> srgb=False
+OK T_Bark_M comp=<TextureCompressionSettings.TC_MASKS: 2> srgb=False
+OK T_Crystal_M comp=<TextureCompressionSettings.TC_MASKS: 2> srgb=False
+OK T_Suit_M comp=<TextureCompressionSettings.TC_MASKS: 2> srgb=False
+OK T_Metal_M comp=<TextureCompressionSettings.TC_MASKS: 2> srgb=False
+OK T_Chitin_M comp=<TextureCompressionSettings.TC_MASKS: 2> srgb=False

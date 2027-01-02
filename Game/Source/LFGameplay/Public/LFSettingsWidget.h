@@ -35,6 +35,7 @@ private:
 	UFUNCTION() void OnLowClicked();
 	UFUNCTION() void OnMediumClicked();
 	UFUNCTION() void OnHighClicked();
+	UFUNCTION() void OnEpicClicked();
 	UFUNCTION() void OnCloseClicked();
 	UFUNCTION() void OnQuitClicked();
 	UFUNCTION() void OnHudNormalClicked();

@@ -1,0 +1,1 @@
+First run with ULFArtDirectionSubsystem active. Game log line: 'LFArtDirection: gameplay post grade volume created (priority 100).' 20 LFQA shots completed; clean RequestExit(0).

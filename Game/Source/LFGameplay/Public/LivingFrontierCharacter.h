@@ -269,6 +269,10 @@ protected:
 	void LookUpAtRate(float Value);
 	void BeginSprint();
 	void EndSprint();
+	/** Hold-to-crouch (LeftControl). Standard ACharacter crouch - the CharacterMovementComponent
+	 *  carries the held crouch state to the server like jump; no custom RPC. */
+	void OnCrouchPressed();
+	void OnCrouchReleased();
 
 	/**
 	 * Client -> server interaction request. The server re-runs the trace itself, so a client
@@ -451,6 +455,15 @@ private:
 
 	/** Seconds until the next footstep; 0 means ready to step. Client presentation only. */
 	float FootstepTimer = 0.f;
+
+	UPROPERTY()
+	TObjectPtr<class UStaticMeshComponent> ExplorerBodyMesh;
+
+	float BodyBaseZ = -96.f;
+	FVector BodyBaseScale = FVector::OneVector;
+	float LocomotionPhase = 0.f;
+	float LastBodyYaw = 0.f;
+	float SmoothedBank = 0.f;
 
 	UPROPERTY(VisibleAnywhere, Category = "LF|Camera")
 	TObjectPtr<USpringArmComponent> CameraBoom;

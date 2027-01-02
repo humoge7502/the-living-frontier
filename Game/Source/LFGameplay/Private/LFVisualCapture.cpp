@@ -2,16 +2,64 @@
 
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
+#include "DynamicRHI.h"
 #include "Engine/World.h"
 #include "GameFramework/GameUserSettings.h"
 #include "GenericPlatform/GenericWindow.h"
 #include "HAL/PlatformFileManager.h"
+#include "HAL/PlatformMemory.h"
 #include "Kismet/GameplayStatics.h"
 #include "LFGameplay.h"
 #include "LFPlayerController.h"
 #include "Misc/App.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "Misc/Paths.h"
+#include "RHIStats.h"
 #include "UnrealClient.h"
+
+namespace
+{
+	// Perf sampling collected while the 19-shot capture runs (real rendered frames, 1280x720).
+	TArray<float> GPerfFrameMs;
+	int32 GPerfDrawCallsMax = 0;
+	int32 GPerfPrimsMax = 0;
+
+	void LogCapturePerf()
+	{
+		if (GPerfFrameMs.Num() == 0)
+		{
+			return;
+		}
+		TArray<float> Sorted = GPerfFrameMs;
+		Sorted.Sort();
+		float Sum = 0.f;
+		for (float V : Sorted)
+		{
+			Sum += V;
+		}
+		const float Avg = Sum / Sorted.Num();
+		const float P50 = Sorted[Sorted.Num() / 2];
+		const float P95 = Sorted[FMath::Clamp(FMath::FloorToInt(Sorted.Num() * 0.95f), 0, Sorted.Num() - 1)];
+		const float Max = Sorted.Last();
+
+		FTextureMemoryStats TexStats;
+		RHIGetTextureMemoryStats(TexStats);
+		const double TexMB = double(TexStats.StreamingMemorySize + TexStats.NonStreamingMemorySize) / (1024.0 * 1024.0);
+		const FPlatformMemoryStats Mem = FPlatformMemory::GetStats();
+		int32 ScalLevel = -1;
+		if (UGameUserSettings* Settings = UGameUserSettings::GetGameUserSettings())
+		{
+			ScalLevel = Settings->GetOverallScalabilityLevel();
+		}
+
+		UE_LOG(LogLFGameplay, Log,
+			TEXT("LF_PERF rendered capture: frames=%d avg=%.2fms p50=%.2f p95=%.2f max=%.2f avgFps=%.1f | scal=%d | drawCallsMax=%d primsMax=%d | texMem=%.1fMB | procMemUsed=%.0fMB peak=%.0fMB"),
+			Sorted.Num(), Avg, P50, P95, Max, Avg > 0.f ? 1000.f / Avg : 0.f, ScalLevel,
+			GPerfDrawCallsMax, GPerfPrimsMax, TexMB,
+			double(Mem.UsedPhysical) / (1024.0 * 1024.0), double(Mem.PeakUsedPhysical) / (1024.0 * 1024.0));
+	}
+}
 
 ALFVisualCapture::ALFVisualCapture()
 {
@@ -64,6 +112,22 @@ ALFVisualCapture::ALFVisualCapture()
 void ALFVisualCapture::BeginPlay()
 {
 	Super::BeginPlay();
+
+	GPerfFrameMs.Reset();
+	GPerfDrawCallsMax = 0;
+	GPerfPrimsMax = 0;
+
+	// Optional scalability override for the preset sweep: -lfscal=0..3 (0 Low, 1 Medium, 2 High, 3 Epic).
+	int32 ScalOverride = -1;
+	if (FParse::Value(FCommandLine::Get(), TEXT("lfscal="), ScalOverride) && ScalOverride >= 0 && ScalOverride <= 3)
+	{
+		if (UGameUserSettings* Settings = UGameUserSettings::GetGameUserSettings())
+		{
+			Settings->SetOverallScalabilityLevel(ScalOverride);
+			Settings->ApplyNonResolutionSettings();
+			UE_LOG(LogLFGameplay, Log, TEXT("LFVisualCapture: scalability forced to %d"), ScalOverride);
+		}
+	}
 
 	UE_LOG(LogLFGameplay, Log,
 		TEXT("LFVisualCapture: %d vantage points queued (dwell %.1fs). Real renderer required."),
@@ -124,6 +188,13 @@ void ALFVisualCapture::Tick(float DeltaSeconds)
 	}
 
 	DwellTimer += DeltaSeconds;
+
+	// Perf sampling: frame time + current draw calls/primitives while shots are captured.
+	{
+		GPerfFrameMs.Add(DeltaSeconds * 1000.f);
+		GPerfDrawCallsMax = FMath::Max(GPerfDrawCallsMax, GNumDrawCallsRHI[0]);
+		GPerfPrimsMax = FMath::Max(GPerfPrimsMax, GNumPrimitivesDrawnRHI[0]);
+	}
 
 	if (!bShotRequested && DwellTimer >= DwellSeconds)
 	{
@@ -209,6 +280,7 @@ void ALFVisualCapture::Advance()
 	if (!Shots.IsValidIndex(ShotIndex))
 	{
 		const FString Dir = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Screenshots/Windows"));
+		LogCapturePerf();
 		UE_LOG(LogLFGameplay, Log, TEXT("LFVisualCapture: done - %d shot(s) requested into %s"),
 			ShotsCaptured, *Dir);
 		// Quit so an unattended visual-QA run terminates on its own. Guarded so the same code

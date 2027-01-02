@@ -6,8 +6,10 @@
 
 class ADirectionalLight;
 class AExponentialHeightFog;
+class ASkyLight;
 class UDirectionalLightComponent;
 class UExponentialHeightFogComponent;
+class USkyLightComponent;
 
 /**
  * Phase 1 atmosphere-lite: a slow sun cycle (pitch sweep + warm low-sun tint)
@@ -42,5 +44,25 @@ private:
 	UPROPERTY()
 	TObjectPtr<UExponentialHeightFogComponent> FogComponent;
 
+	UPROPERTY()
+	TObjectPtr<ASkyLight> SkyLightActor;
+
+	UPROPERTY()
+	TObjectPtr<USkyLightComponent> SkyLightComponent;
+
+	/** Star dome actor (tag LF_Stars), shown only once the sky darkens. */
+	UPROPERTY()
+	TObjectPtr<AActor> StarsActor;
+
+	/** Rain streak actor (tag LF_Rain), shown only during a rain shower. */
+	UPROPERTY()
+	TObjectPtr<AActor> RainActor;
+
 	float TimeOfDay = 0.35f; // 0..1 fraction through the cycle
+
+	/** Edge detector for the periodic dust-front log line. */
+	bool bFrontWasActive = false;
+
+	/** Edge detector for the rain-shower log line. */
+	bool bRainWasActive = false;
 };

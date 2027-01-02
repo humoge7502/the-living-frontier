@@ -1,0 +1,40 @@
+﻿LFART_ART_01_spawn_morning.png       luma 116.4  sh%   3.1  br%   3.7  sat 0.31  warm +25.0  #676845 #677749 #665A44 #57593B
+LFART_ART_02_basin_wide_golden.png   luma  85.8  sh%  32.6  br%   9.6  sat 0.26  warm  +9.7  #2B3625 #35372A #3A3934 #453C36
+LFART_ART_03_crystal_close.png       luma  93.5  sh%  21.1  br%   9.7  sat 0.26  warm +19.2  #463A34 #362C28 #3C322D #564B45
+LFART_ART_04_scenery_line.png        luma 110.7  sh%   8.6  br%   1.3  sat 0.29  warm +23.3  #A79778 #484A5A #998767 #596844
+LFART_ART_05_from_range.png          luma 112.5  sh%   3.6  br%   0.8  sat 0.27  warm +20.4  #596846 #64764D #878679 #667A53
+LFART_ART_06_basin_sunset.png        luma  46.7  sh%  70.0  br%   0.9  sat 0.25  warm +10.3  #161714 #241A1B #292523 #342A27
+LFART_ART_07_range_sunset.png        luma  65.9  sh%  50.5  br%   2.5  sat 0.22  warm +11.5  #1A1916 #292523 #251C1A #24231D
+LFART_ART_08_crystal_night.png       luma  21.9  sh%  87.4  br%   0.9  sat 0.60  warm  +0.5  #030707 #080C14 #06110C #0B1218
+LFART_ART_09_basin_night.png         luma  13.9  sh%  97.2  br%   0.3  sat 0.61  warm  -9.6  #04090B #090C13 #04130D #0A1316
+LFART_ART_10_spawn_dawn.png          luma 107.2  sh%   5.0  br%  14.9  sat 0.20  warm +14.1  #464939 #555648 #3C4734 #48553B
+LFART_ART_11_pond_canopy.png         luma 108.2  sh%  13.1  br%   4.3  sat 0.34  warm +13.0  #586845 #040403 #676748 #657954
+LFART_ART_12_hero_crystal_spire.png  luma 101.7  sh%  21.2  br%   9.9  sat 0.29  warm -30.0  #272527 #5C5456 #5174AC #383838
+LFART_ART_13_alien_ruin_dusk.png     luma  84.0  sh%  46.1  br%  11.1  sat 0.41  warm -30.1  #141519 #141C23 #16232A #162B35
+LFART_ART_14_new_species_grove.png   luma 108.6  sh%   9.9  br%   3.7  sat 0.32  warm +18.2  #77664A #6A5B44 #857657 #7B7458
+LFQA_01_spawn_ground.png             luma 115.8  sh%   2.5  br%   6.1  sat 0.21  warm  +3.8  #57674A #565849 #597754 #647856
+LFQA_02_basin_wide.png               luma 112.9  sh%   2.4  br%   1.4  sat 0.24  warm  +8.6  #5A7754 #54694C #65865A #4C6648
+LFQA_03_ferrite_close.png            luma 112.7  sh%   2.7  br%   0.5  sat 0.23  warm +20.1  #595446 #746A58 #6B6455 #645B4B
+LFQA_04_scenery_line.png             luma 110.6  sh%   7.0  br%   3.2  sat 0.23  warm +14.1  #47563A #877B65 #796A55 #86858A
+LFQA_05_from_range.png               luma 104.6  sh%   6.5  br%   1.4  sat 0.25  warm +13.3  #576746 #4A573A #575A45 #989697
+LFQA_06_spawn_hud.png                luma 110.0  sh%   1.5  br%   7.6  sat 0.28  warm +14.8  #56583A #495636 #586844 #394C56
+LFQA_07_inventory_panel.png          luma 101.3  sh%  31.1  br%  20.0  sat 0.20  warm  -1.9  #28352B #333A36 #344538 #232C26
+LFQA_08_map.png                      luma  95.7  sh%  17.2  br%  14.8  sat 0.23  warm  -8.9  #3F555D #2B362A #2B3C48 #374636
+LFQA_09_crafting.png                 luma  99.6  sh%  29.8  br%  18.7  sat 0.23  warm  +4.0  #35372A #2C3425 #394B56 #2C3B47
+LFQA_10_social.png                   luma  45.6  sh%  65.3  br%   0.8  sat 0.51  warm  +5.8  #040301 #384954 #2A3A47 #937C69
+LFQA_11_character_sheet.png          luma  29.3  sh%  76.6  br%   1.7  sat 0.23  warm  -2.0  #000000 #2A3A46 #374954 #46545A
+LFQA_12_settlement.png               luma  36.1  sh%  73.4  br%   1.6  sat 0.46  warm  -9.4  #040807 #2A3A47 #07120D #374954
+LFQA_13_mission.png                  luma  50.9  sh%  55.9  br%   0.9  sat 0.43  warm -20.1  #2A3B47 #142724 #0D191A #010203
+LFQA_14_settings.png                 luma  75.3  sh%  51.0  br%   4.3  sat 0.36  warm -15.6  #BBBBBB #142725 #0D191A #2A3B47
+LFQA_15_trade.png                    luma  39.7  sh%  76.2  br%   2.1  sat 0.50  warm -14.0  #0B1718 #010204 #374A55 #090D14
+LFQA_16_chat.png                     luma  33.9  sh%  75.9  br%   1.9  sat 0.55  warm -12.2  #030608 #081513 #070C12 #374A55
+LFQA_17_main_menu.png                luma  41.0  sh%  71.6  br%   2.5  sat 0.53  warm -12.3  #030809 #081514 #374A55 #05110E
+LFQA_18_guild_panel.png              luma  45.1  sh%  69.1  br%   2.1  sat 0.50  warm -13.4  #081514 #030708 #374A55 #070D12
+LFQA_19_market_panel.png             luma  47.0  sh%  69.9  br%   2.2  sat 0.47  warm -14.4  #0B1718 #010203 #374A55 #2A3A47
+LFQA_20_controls_overlay.png         luma  44.2  sh%  78.5  br%   1.7  sat 0.46  warm -16.7  #23323C #142724 #010204 #0D181A
+
+Reference targets (VISUAL_TARGET.md):
+  vegetation_target    {'luma': 68, 'shadow_pct': 56, 'sat': 0.48, 'warm': -7.0}
+  landscape_target     {'luma': 133, 'shadow_pct': 2, 'sat': 0.14, 'warm': -8.0}
+  rendering_target     {'luma': 62, 'shadow_pct': 63, 'sat': 0.25, 'warm': -1.0}
+  crystal_target       {'luma': 129, 'shadow_pct': 12, 'bright_pct': 17, 'sat': 0.44, 'warm': 71.0}

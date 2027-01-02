@@ -39,3 +39,9 @@ artifacts/
 # Blender temp
 *.blend1
 *.blend2
+
+# Raw 1280x720 capture frames (keep local; JPG previews are tracked via LFS)
+Documentation/VISUAL_OVERHAUL/gallery/**/*.png
+
+# Local scratch workspace
+Work/

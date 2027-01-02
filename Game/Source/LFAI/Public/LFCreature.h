@@ -195,4 +195,9 @@ private:
 
 	/** World time of the last vocalisation (server throttle). */
 	double LastVoiceTime = -100.0;
+
+	float CreatureBaseZ = -70.f;
+	float CreatureAnimPhase = 0.f;
+	float LastCreatureYaw = 0.f;
+	float SmoothedCreatureBank = 0.f;
 };

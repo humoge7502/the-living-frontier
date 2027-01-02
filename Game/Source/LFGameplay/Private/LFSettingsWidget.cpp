@@ -13,6 +13,7 @@
 #include "LFGameHUDWidget.h"
 #include "LFLandingHUD.h"
 #include "LFPlayerController.h"
+#include "LFWidgetStyle.h"
 
 void ULFSettingsWidget::NativeOnInitialized()
 {
@@ -24,16 +25,20 @@ void ULFSettingsWidget::NativeOnInitialized()
 	UCanvasPanel* Root = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("SettingsRoot"));
 	WidgetTree->RootWidget = Root;
 
-	Panel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("SettingsPanel"));
-	Panel->SetBrushColor(FLinearColor(0.02f, 0.04f, 0.06f, 0.95f));
-	Panel->SetPadding(FMargin(18.f));
-	if (UCanvasPanelSlot* PanelSlot = Cast<UCanvasPanelSlot>(Root->AddChild(Panel)))
+	UBorder* Frame = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("SettingsFrame"));
+	Frame->SetBrushColor(LFUITheme::CyanFrame);
+	Frame->SetPadding(FMargin(1.5f));
+	if (UCanvasPanelSlot* PanelSlot = Cast<UCanvasPanelSlot>(Root->AddChild(Frame)))
 	{
 		PanelSlot->SetAnchors(FAnchors(0.5f, 0.5f));
 		PanelSlot->SetAlignment(FVector2D(0.5f, 0.5f));
 		PanelSlot->SetAutoSize(true);
 		PanelSlot->SetPosition(FVector2D(0.f, 0.f));
 	}
+
+	Panel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("SettingsPanel"));
+	LFApplyGlassPanelStyle(Panel, FMargin(18.f));
+	Frame->SetContent(Panel);
 
 	UVerticalBox* Box = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("SettingsBox"));
 	Panel->SetContent(Box);
@@ -112,12 +117,14 @@ void ULFSettingsWidget::NativeOnInitialized()
 	AddText(TEXT("GRAPHICS QUALITY"), 13, FLinearColor(0.95f, 0.9f, 0.55f));
 	QualityText = AddText(FString(), 12, FLinearColor(0.8f, 0.95f, 0.85f));
 
-	UButton* LowButton = AddButton(TEXT("Low"));
+	UButton* LowButton = AddButton(TEXT("Low (60 FPS perf)"));
 	LowButton->OnClicked.AddDynamic(this, &ULFSettingsWidget::OnLowClicked);
-	UButton* MediumButton = AddButton(TEXT("Medium"));
+	UButton* MediumButton = AddButton(TEXT("Medium (Balanced)"));
 	MediumButton->OnClicked.AddDynamic(this, &ULFSettingsWidget::OnMediumClicked);
-	UButton* HighButton = AddButton(TEXT("High"));
+	UButton* HighButton = AddButton(TEXT("High (Lumen + TSR)"));
 	HighButton->OnClicked.AddDynamic(this, &ULFSettingsWidget::OnHighClicked);
+	UButton* EpicButton = AddButton(TEXT("Epic (Cinematic)"));
+	EpicButton->OnClicked.AddDynamic(this, &ULFSettingsWidget::OnEpicClicked);
 	AddText(TEXT("ACCESSIBILITY"), 13, FLinearColor(0.95f, 0.9f, 0.55f));
 	HudScaleText = AddText(FString(), 12, FLinearColor(0.8f, 0.95f, 0.85f));
 	UButton* HudNormalButton = AddButton(TEXT("HUD size: Normal"));
@@ -194,13 +201,14 @@ void ULFSettingsWidget::RefreshQualityLabel()
 	{
 		Current = Settings->GetOverallScalabilityLevel();
 	}
-	const TCHAR* Name = Current <= 0 ? TEXT("Low") : (Current == 1 ? TEXT("Medium") : TEXT("High"));
+	const TCHAR* Name = Current <= 0 ? TEXT("Low") : (Current == 1 ? TEXT("Medium") : (Current == 2 ? TEXT("High") : TEXT("Epic")));
 	QualityText->SetText(FText::FromString(FString::Printf(TEXT("Current preset: %s"), Name)));
 }
 
 void ULFSettingsWidget::OnLowClicked() { ApplyQuality(0); }
 void ULFSettingsWidget::OnMediumClicked() { ApplyQuality(1); }
 void ULFSettingsWidget::OnHighClicked() { ApplyQuality(2); }
+void ULFSettingsWidget::OnEpicClicked() { ApplyQuality(3); }
 
 void ULFSettingsWidget::OnCloseClicked()
 {

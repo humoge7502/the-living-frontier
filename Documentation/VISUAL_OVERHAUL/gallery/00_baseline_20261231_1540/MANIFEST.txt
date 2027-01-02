@@ -1,0 +1,86 @@
+baseline captured 2026-12-31T15:47:59.6465356+05:30
+branch feat/phase0-foundation head 7fc9cfa
+source C:\Users\shubh\game\Game\Saved\Cooked\Windows\LivingFrontier\Saved\Screenshots\Windows
+png_count 20
+--- git status --short ---
+ M Art/Source/fbx/SM_AlienTree.fbx
+ M Art/Source/fbx/SM_BasinTerrain.fbx
+ M Art/Source/fbx/SM_Explorer.fbx
+ M Art/Source/fbx/SM_FerriteCluster.fbx
+ M Art/Source/fbx/SM_Grazer.fbx
+ M Art/Source/fbx/SM_Predator.fbx
+ M Art/Source/fbx/SM_Rock.fbx
+ M Art/Source/fbx/SM_VendorTerminal.fbx
+ M Art/Source/fbx/SM_Workbench.fbx
+ M Art/Source/generate_assets.py
+ M Art/Source/generate_textures.py
+ M Art/Source/import_assets.py
+ M Art/Source/textures/T_Regolith_BC.png
+ M Art/Source/textures/T_Regolith_N.png
+ M Game/Config/DefaultInput.ini
+ M Game/Content/Art/Meshes/M_Bench_Body.uasset
+ M Game/Content/Art/Meshes/M_Bench_Trim.uasset
+ M Game/Content/Art/Meshes/M_Explorer_Suit.uasset
+ M Game/Content/Art/Meshes/M_Explorer_Under.uasset
+ M Game/Content/Art/Meshes/M_Explorer_Visor.uasset
+ M Game/Content/Art/Meshes/M_Ferrite_Crystal.uasset
+ M Game/Content/Art/Meshes/M_Ferrite_Rock.uasset
+ M Game/Content/Art/Meshes/M_Grazer_Belly.uasset
+ M Game/Content/Art/Meshes/M_Grazer_Chitin.uasset
+ M Game/Content/Art/Meshes/M_Grazer_Glow.uasset
+ M Game/Content/Art/Meshes/M_Predator_Eye.uasset
+ M Game/Content/Art/Meshes/M_Predator_Hide.uasset
+ M Game/Content/Art/Meshes/M_Predator_Plate.uasset
+ M Game/Content/Art/Meshes/M_Rock_Stone.uasset
+ M Game/Content/Art/Meshes/M_Terrain.uasset
+ M Game/Content/Art/Meshes/M_Tree_Bark.uasset
+ M Game/Content/Art/Meshes/M_Tree_Canopy.uasset
+ M Game/Content/Art/Meshes/M_Vendor_Body.uasset
+ M Game/Content/Art/Meshes/M_Vendor_Screen.uasset
+ M Game/Content/Art/Meshes/M_Vendor_Trim.uasset
+ M Game/Content/Art/Meshes/SM_AlienTree.uasset
+ M Game/Content/Art/Meshes/SM_BasinTerrain.uasset
+ M Game/Content/Art/Meshes/SM_Explorer.uasset
+ M Game/Content/Art/Meshes/SM_FerriteCluster.uasset
+ M Game/Content/Art/Meshes/SM_Grazer.uasset
+ M Game/Content/Art/Meshes/SM_Predator.uasset
+ M Game/Content/Art/Meshes/SM_Rock.uasset
+ M Game/Content/Art/Meshes/SM_VendorTerminal.uasset
+ M Game/Content/Art/Meshes/SM_Workbench.uasset
+ M Game/Content/Art/Textures/T_Regolith_BC.uasset
+ M Game/Content/Art/Textures/T_Regolith_N.uasset
+ M Game/Content/Maps/LandingBasin.umap
+ M Game/Content/Materials/M_Crystal.uasset
+ M Game/Content/Materials/M_Terrain.uasset
+ M Game/Source/LFGameplay/Private/LivingFrontierCharacter.cpp
+ M Game/Source/LFGameplay/Public/LivingFrontierCharacter.h
+ M Game/Source/LFWorld/Private/LFDayCycle.cpp
+ M Tools/world-generator/make_landing_basin.py
+?? Art/Source/textures/T_Bark_BC.png
+?? Art/Source/textures/T_Bark_N.png
+?? Art/Source/textures/T_Crystal_BC.png
+?? Art/Source/textures/T_Crystal_N.png
+?? Art/Source/textures/T_Frond_CL.png
+?? Art/Source/textures/T_Leaf_CL.png
+?? Art/Source/textures/T_Moss_BC.png
+?? Art/Source/textures/T_Moss_N.png
+?? Art/Source/textures/T_Rock_BC.png
+?? Art/Source/textures/T_Rock_N.png
+?? Art/Source/textures/T_Water_N.png
+?? Art/Source/textures/_preview.png
+?? Documentation/VISUAL_OVERHAUL/
+?? Game/Content/Art/Textures/T_Bark_BC.uasset
+?? Game/Content/Art/Textures/T_Bark_N.uasset
+?? Game/Content/Art/Textures/T_Crystal_BC.uasset
+?? Game/Content/Art/Textures/T_Crystal_N.uasset
+?? Game/Content/Art/Textures/T_Frond_CL.uasset
+?? Game/Content/Art/Textures/T_Leaf_CL.uasset
+?? Game/Content/Art/Textures/T_Moss_BC.uasset
+?? Game/Content/Art/Textures/T_Moss_N.uasset
+?? Game/Content/Art/Textures/T_Rock_BC.uasset
+?? Game/Content/Art/Textures/T_Rock_N.uasset
+?? Game/Content/Art/Textures/T_Water_N.uasset
+?? Game/Content/Materials/M_Bark_Tex.uasset
+?? Game/Content/Materials/M_Crystal_Tex.uasset
+?? Game/Content/Materials/M_Leaf_Tex.uasset
+?? Game/Content/Materials/M_Stone_Tex.uasset

@@ -141,6 +141,12 @@ private:
 	/** Seconds remaining on the red damage flash behind the health readout. */
 	float HealthFlashRemaining = 0.f;
 
+	/** Smoothed bar fractions so health/stamina/XP changes ease instead of snapping. */
+	float DisplayHealthFraction = 1.f;
+	float DisplayStaminaFraction = 1.f;
+	float DisplayXpFraction = 0.f;
+	bool bBarFractionsInitialized = false;
+
 	/** Deaths on the previous tick (replicated RespawnCount); a rise is a respawn. -1 until first tick. */
 	int32 RespawnCountSeen = -1;
 
@@ -161,6 +167,9 @@ private:
 
 	/** Seconds the toast stays on screen; counts down in NativeTick. */
 	float DiscoveryToastRemaining = 0.f;
+
+	/** Total lifetime of the active toast, used to drive its fade/slide envelope. */
+	float DiscoveryToastDuration = 6.f;
 
 	/** Journal size on the previous tick; a rise is a new discovery. -1 until first tick. */
 	int32 DiscoveryCountSeen = -1;

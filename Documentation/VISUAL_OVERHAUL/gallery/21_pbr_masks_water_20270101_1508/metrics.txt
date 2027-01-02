@@ -1,0 +1,20 @@
+﻿LFART_ART_01_spawn_morning.png       luma 117.1  sh%   4.7  br%   5.4  sat 0.31  warm +21.4  #676846 #677749 #665B48 #5A7647
+LFART_ART_02_basin_wide_golden.png   luma  94.4  sh%  26.6  br%   3.0  sat 0.38  warm +30.2  #0E130C #12160E #161912 #687744
+LFART_ART_03_crystal_close.png       luma  94.3  sh%  33.6  br%  10.6  sat 0.26  warm +21.3  #352B27 #453A35 #2C2522 #3B322D
+LFART_ART_04_scenery_line.png        luma 111.5  sh%   9.0  br%   2.2  sat 0.30  warm +24.0  #A89779 #988768 #897657 #586843
+LFART_ART_05_from_range.png          luma 112.8  sh%   3.6  br%   1.6  sat 0.27  warm +18.3  #586846 #5B754A #868679 #64774C
+LFART_ART_06_basin_sunset.png        luma  47.5  sh%  72.3  br%   2.3  sat 0.24  warm  +7.9  #161614 #241A1B #292524 #342A28
+LFART_ART_07_range_sunset.png        luma  63.8  sh%  56.8  br%   4.4  sat 0.21  warm  +9.8  #191715 #241A1A #292523 #494544
+LFART_ART_08_crystal_night.png       luma  23.2  sh%  86.0  br%   1.3  sat 0.60  warm  -0.7  #030706 #0B1319 #080D14 #897656
+LFART_ART_09_basin_night.png         luma  11.4  sh%  95.8  br%   1.3  sat 0.65  warm  -7.5  #020506 #070A13 #021209 #061518
+LFART_ART_10_spawn_dawn.png          luma 114.4  sh%   9.6  br%   8.5  sat 0.33  warm +31.1  #756848 #697846 #767749 #6B6843
+LFART_ART_11_pond_canopy.png         luma 112.2  sh%  14.3  br%  10.1  sat 0.35  warm  +0.0  #485939 #566946 #050604 #57573A
+LFART_ART_12_hero_crystal_spire.png  luma 107.9  sh%  31.2  br%  18.7  sat 0.47  warm -49.0  #1A3559 #152848 #1E3C64 #090D15
+LFART_ART_13_alien_ruin_dusk.png     luma 103.7  sh%  34.7  br%  17.6  sat 0.54  warm -54.7  #0B141B #FCFFFF #0B1B25 #0C2936
+LFART_ART_14_new_species_grove.png   luma 111.9  sh%  15.4  br%   8.1  sat 0.36  warm  +7.2  #77664A #867657 #6A5B44 #16213D
+
+Reference targets (VISUAL_TARGET.md):
+  vegetation_target    {'luma': 68, 'shadow_pct': 56, 'sat': 0.48, 'warm': -7.0}
+  landscape_target     {'luma': 133, 'shadow_pct': 2, 'sat': 0.14, 'warm': -8.0}
+  rendering_target     {'luma': 62, 'shadow_pct': 63, 'sat': 0.25, 'warm': -1.0}
+  crystal_target       {'luma': 129, 'shadow_pct': 12, 'bright_pct': 17, 'sat': 0.44, 'warm': 71.0}
